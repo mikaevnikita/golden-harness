@@ -1,0 +1,109 @@
+name: tdd-clean
+version: 1
+description: >-
+  spec-driven + an owner-approved test plan, for TDD with clean architecture.
+  proposal → specs → design → test-plan → tasks. A superset of spec-driven: a change made
+  with it validates and archives with the plain OpenSpec CLI.
+
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Why the change is needed, what it changes, which capabilities, which lane
+    template: proposal.md
+    instruction: |
+      Write in the documents language (owner.documents in .claude/gh/defaults.ini).
+      Explain WHY (the problem, who has it) and WHAT changes in behaviour, not HOW.
+      List the capabilities touched: new ones and existing ones from openspec/specs/.
+      Record the lane: S (bugfix / refactor, no behaviour change in specs),
+      M (feature in an existing system) or L (new project or large feature).
+      No technology names. Use the terms from openspec/glossary.md when it exists.
+    requires: []
+
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Delta specs per capability with requirements and scenarios
+    template: spec.md
+    instruction: |
+      One file per capability: specs/<capability>/spec.md (capability in English kebab-case).
+      Write in the documents language (owner.documents in .claude/gh/defaults.ini). Whatever the language, the
+      headings, SHALL / MUST in every requirement body and **WHEN** / **THEN** / **AND** stay
+      English ("Система SHALL ..."), and so do the requirement and scenario NAMES: short
+      English phrases ("### Requirement: Execute bulk payment", "#### Scenario: Example from
+      the task") followed by the text in the documents language. The names give the scenario
+      IDs, so they stay readable in tests and the code.
+      A new capability starts with "## Purpose" (what it is for, at least 50 characters); archive copies it into the
+      living spec; a missing or shorter one fails strict validation after archive.
+      Use delta sections: ## ADDED Requirements, ## MODIFIED Requirements (copy the whole
+      requirement from openspec/specs/ and edit it), ## REMOVED Requirements (with Reason and
+      Migration), ## RENAMED Requirements.
+      Each requirement is "### Requirement: <name>" with SHALL/MUST wording and at least one
+      "#### Scenario: <name>" with WHEN / THEN (AND) bullets.
+      No technology. Non-functional requirements (latency, throughput, error rate, volume) are
+      requirements with numbers in THEN.
+      A scenario's ID is <capability>/<requirement-slug>/<scenario-slug>; tests carry it.
+    requires:
+      - proposal
+
+  - id: design
+    generates: design.md
+    description: Technical design for clean architecture, the contract delta and ADR links
+    template: design.md
+    instruction: |
+      HOW the change is built, layer by layer (domain, application, infrastructure,
+      interface): entities and invariants, ports and use cases, DB schema and migrations
+      with its rationale (why this shape, the alternatives of each real choice with pros
+      and cons, what would change the choice),
+      transaction boundaries, the delta of api/openapi.yaml, the delta of the threat model,
+      observability (log fields and events, metrics, spans, health endpoints), rollout
+      (the feature flag the owner accepted, or "no flag" and why).
+      Every significant decision gets an ADR in openspec/adr/ (hard to reverse, surprising without
+      context, a real trade-off); link it here. Only approved stack (.claude/gh/PROJECT.md).
+    requires:
+      - specs
+
+  - id: test-plan
+    generates: test-plan.md
+    description: Minimal owner-approved test set, quality decisions, build mode
+    template: test-plan.md
+    instruction: |
+      The MINIMAL set of tests that proves every scenario, agreed with the owner before code.
+      One row per scenario ID: level (domain / use-case / integration / contract / autotest /
+      load), what is checked, why this level. Test each scenario at the lowest level that can
+      prove it; repeat it higher only with a reason. Add the mandatory groups from WORKFLOW.md
+      and the enabled rule packs.
+      "## Quality decisions" (| Key | Value | Why |) holds all nine keys: process.tdd_cycle,
+      tests.scope, tests.coverage_domain, tests.coverage_other, tests.mutation,
+      tests.integration, stages.security, stages.autotests, stages.load. Start from the project
+      defaults (.claude/gh/defaults.ini); a value looser than the default gets its reason here
+      and is named to the owner at G2b.
+      Build mode: iteratively (recommended) or at-once.
+    requires:
+      - specs
+      - design
+
+  - id: tasks
+    generates: tasks.md
+    description: Vertical slices with scenario and test-plan references
+    template: tasks.md
+    instruction: |
+      Tracer-bullet vertical slices: each task cuts a narrow but complete path through the
+      layers it needs and is verifiable on its own; prefactoring first; each task fits one
+      fresh context window. Each task lists the scenario IDs and test-plan rows it covers and
+      the tasks that block it. Each task has an indented "Demo:" line below it: what a person
+      can see or run when the task is done, concrete (a request and its answer, a command and
+      its output); a task with no demo is not a vertical slice. A wide mechanical refactor is
+      sequenced expand → migrate in batches → contract. Checkbox format "- [ ] N.M <title>"
+      so progress is tracked.
+    requires:
+      - specs
+      - design
+      - test-plan
+
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Before starting, run `make -f .claude/gh/gh.mk gate-fast` when that file exists (a clone
+    without the workflow skips it). Work through the tasks with the workflow's build stage (/gh-build): the domain-scaffolder
+    once for the change, then TDD per task through test-writer and implementer, then review, security, autotests and load
+    as approved in test-plan.md. Mark a task [x] only when `make -f .claude/gh/gh.mk gate-task` is green.

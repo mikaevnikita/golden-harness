@@ -1,0 +1,6 @@
+# Files where lint, type or coverage suppressions (# noqa, # type: ignore, eslint-disable,
+# @ts-ignore, //nolint, # pragma: no cover, ...) are allowed. Elsewhere the path guard refuses
+# a write that adds one. Written in design or with the skeleton; every line cites the ADR approving it.
+#
+# One glob per line, then `# ADR-NNNN: why`. Example:
+#   src/generated/*   # ADR-0004: generated gRPC stubs, not ours to lint

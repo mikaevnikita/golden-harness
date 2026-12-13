@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""PreToolUse guard: which project files Edit/Write may change in the current stage, what the
+written text may contain, and which shell commands are refused.
+
+State (WORKFLOW.md section 4): the stage is the single word in `.claude/phase`, the active
+OpenSpec change is the single word in `.claude/change`. Both are changed only by the main
+agent through the shell. Paths outside the project directory (scratchpad, memory) are not
+governed. Blocking = exit code 2 + reason on stderr.
+
+Patterns are fnmatch globs relative to the project root; `*` also matches `/`. `{c}` stands
+for the active change directory `openspec/changes/<change>`. The stack's own paths (code,
+build files, tests, autotests, load tests) come from `.claude/gh/paths.ini`, filled when the
+skeleton is built (`design:skeleton`), so the guard works for any language. A path matching a
+test group belongs to that group only: it is writable in the group's stage even when it also
+matches `code`.
+
+Stages that set the project up — `init` (the first /gh-shape: languages, channel, OpenSpec)
+and `design:skeleton` (after the first G2a: layout, paths, commands, CI, a green skeleton) —
+are the only ones that write linter, type checker and CI configuration.
+
+Content rules (deterministic, on the text a write adds; .claude/ and the set-up
+stages are exempt):
+- no new skip/focus markers in tests (`.skip`, `.only`, `xit`, `t.Skip`, `#[ignore]`, ...);
+- no new lint, type or coverage suppressions (`# noqa`, `# type: ignore`, `eslint-disable`,
+  `@ts-ignore`, `//nolint`, `# pragma: no cover`, ...) outside the files listed in
+  `.claude/gh/suppressions.txt` (written in design, each line citing its ADR);
+- linter, formatter, type checker and CI configuration (CONFIG below + paths.ini `config`)
+  changes only in the set-up stages;
+- with `process.tdd_cycle = test` (the change's Quality decisions) one write in build:red adds
+  at most one test.
+Visual and snapshot baselines (BASELINES below: screenshots, `.snap` files, goldens) are
+recorded output, not test code: the content rules skip them, so a baseline that happens to
+contain `test(` or `.only(` in rendered text is not counted as new tests or skip markers. Their
+paths still belong to their test group (only the test's writer records them).
+Bash: `--no-verify`, `git commit -n` and `core.hooksPath` overrides are refused.
+"""
+import configparser
+import fnmatch
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "scripts"))
+try:
+    import gh_quality  # .claude/gh/scripts/gh_quality.py: the change's quality decisions (TDD cycle)
+except ImportError:  # pragma: no cover  (a project without the workflow scripts)
+    gh_quality = None
+
+C = "openspec/changes/{c}"
+SETUP = ("init", "design:skeleton")
+PATHS_FILE = ".claude/gh/paths.ini"
+SUPPRESSIONS_FILE = ".claude/gh/suppressions.txt"
+GROUPS = ("code", "build", "tests", "autotests", "loadtests", "config")
+TEST_GROUPS = ("tests", "autotests", "loadtests")
+# Linter, formatter, type checker, architecture, mutation and CI configuration: SETUP only.
+CONFIG = [".golangci.*", ".eslintrc*", "eslint.config.*", ".prettierrc*", "prettier.config.*",
+          "ruff.toml", ".ruff.toml", ".flake8", "mypy.ini", ".mypy.ini", ".pylintrc",
+          ".coveragerc", ".importlinter", ".dependency-cruiser.*", ".go-arch-lint.*",
+          "stryker.conf.*", ".pre-commit-config.yaml", ".gitlab-ci.yml", ".github/*",
+          ".editorconfig", "biome.json", "detekt.yml", "checkstyle.xml",
+          # Ruby
+          ".rubocop*.yml", ".standard.yml", ".simplecov", "Steepfile", "packwerk.yml",
+          # .NET
+          "Directory.Build.props", "Directory.Build.targets", ".globalconfig", "*.ruleset",
+          "stylecop.json", "stryker-config.json",
+          # PHP
+          "phpstan.neon*", "psalm.xml*", "phpcs.xml*", ".phpcs.xml*", ".php-cs-fixer*",
+          "phpunit.xml*", "infection.json*", "deptrac.yaml",
+          # Swift, Dart, Rust
+          ".swiftlint.yml", ".swiftformat", "analysis_options.yaml", "clippy.toml",
+          ".clippy.toml", "rustfmt.toml", ".rustfmt.toml", "deny.toml",
+          ".solhint.json", "slither.config.json"]
+SKIP_MARKERS = re.compile(
+    r"\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe|xcontext|xspecify)\b\s*[(\"']"
+    r"|\bt\.Skip(Now|f)?\s*\("
+    r"|#\[ignore\]|@pytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(skip|xfail)\s*\("
+    r"|@unittest\.(skip|expectedFailure)|@(Disabled|Ignore)\b|\bskip\s*=\s*True"
+    # Ruby (RSpec, Minitest): a bare skip / pending call
+    r"|^\s*(skip|pending)\b\s*(\(|[\"']|$)"
+    # .NET (xUnit Skip = "...", NUnit and MSTest [Ignore], [Explicit])
+    r"|\bSkip\s*=\s*[\"@$]|\[\s*(Ignore|Explicit)\b"
+    # PHP (PHPUnit)
+    r"|->\s*mark(TestSkipped|TestIncomplete)\s*\(|#\[(RequiresPhp|Ignore)\b"
+    # Swift (XCTest, Swift Testing), Dart / Flutter
+    r"|\bXCTSkip(If|Unless)?\s*\(|\.disabled\s*\(|\bskip\s*:\s*(true|[\"'])", re.M)
+SUPPRESSIONS = re.compile(
+    r"#\s*noqa\b|#\s*type:\s*ignore|#\s*pyright:\s*ignore|#\s*pylint:\s*disable"
+    r"|eslint-disable|@ts-(ignore|nocheck|expect-error)|//\s*nolint\b|#!?\[(allow|expect)\("
+    r"|@SuppressWarnings|@Suppress\(|pragma:\s*no\s*cover|(istanbul|c8|v8)\s+ignore"
+    r"|//\s*#nosec|#\s*nosec\b|NOLINT"
+    # Ruby
+    r"|#\s*(rubocop|standard):(disable|todo)\b|#\s*:nocov:|#\s*steep:ignore"
+    # .NET
+    r"|#pragma\s+warning\s+disable|\[\s*(assembly\s*:\s*)?SuppressMessage\b"
+    r"|ReSharper\s+disable|\[\s*ExcludeFromCodeCoverage\b|#nullable\s+disable"
+    # PHP
+    r"|@phpstan-ignore|@psalm-suppress|phpcs:(ignore|disable)|@codeCoverageIgnore"
+    # Swift, Dart, Solidity
+    r"|swiftlint:disable|//\s*ignore(_for_file)?\s*:|slither-disable|solhint-disable")
+TEST_DEFS = re.compile(
+    r"^\s*(async\s+)?def\s+test\w*\b|^\s*(it|test|specify|testWidgets)\s*\(?\s*['\"`]"
+    # Go: top-level func TestX; Swift XCTest: an indented method func testX
+    r"|^\s*func\s+Test\w*\s*\(|^[ \t]+func\s+test\w*\s*\(|^\s*(public\s+)?function\s+test\w*\s*\("
+    r"|@Test\b|#\[(tokio::)?test\]|#\[Test\]|^\s*@pytest\.mark\.parametrize"
+    r"|\[\s*(Fact|Theory|Test|TestMethod)\s*[\](]", re.M)
+NO_VERIFY = re.compile(r"--no-verify\b|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b"
+                       r"|core\.hooksPath|\bHUSKY=0\b|\bSKIP=\S")
+# The stage that owns each test group: only it may write files of the group.
+# Autotests and load tests first: they may also match a broad `tests` glob such as *_test.go.
+TEST_OWNER = {"autotests": "build:e2e", "loadtests": "build:e2e", "tests": "build:red"}
+# Visual regression and snapshot baselines (Playwright, Jest/Vitest, Storybook tools,
+# swift-snapshot-testing, Paparazzi/Roborazzi, Flutter goldens). Exempt from content rules only.
+BASELINES = ["*__screenshots__/*", "*-snapshots/*", "*__snapshots__/*", "*__Snapshots__/*",
+             "*.snap", "goldens/*", "*/goldens/*", "*/snapshots/*.png"]
+REPORTS = ["docs/build/{change}/*"]
+LIVING = ["openspec/architecture.md", "openspec/security-model.md", "openspec/adr/*"]
+
+# Workflow paths per stage; the stack groups each stage may write are in STACK below.
+ALLOWED = {
+    # First /gh-shape in a repository: owner settings, OpenSpec config and schema.
+    "init": [".claude/gh/PROJECT.md", ".gitignore", "openspec/config.yaml", "openspec/schemas/*",
+             ".claude/settings.json"],
+    "idle": [],
+    "shape": [f"{C}/proposal.md", f"{C}/specs/*", f"{C}/notes/*", f"{C}/.openspec.yaml",
+              "openspec/glossary.md"],
+    # Part 1, architecture (G2a): model, interfaces, schema, contract, stack, ADRs.
+    "design": [f"{C}/design.md", f"{C}/notes/*", *LIVING, "api/*", "openspec/glossary.md",
+               ".claude/gh/PROJECT.md", SUPPRESSIONS_FILE],
+    # Once, after the first G2a: the approved stack becomes a green skeleton.
+    "design:skeleton": [".claude/gh/PROJECT.md", "README.md", ".gitignore", ".github/*", *LIVING,
+                        "Makefile", ".claude/gh/gh.mk", ".claude/gh/*", "docs/build/skeleton/*"],
+    # Part 2, the plan (G2b): test plan with the quality decisions, tasks.
+    "design:plan": [f"{C}/test-plan.md", f"{C}/notes/*"],
+    "build:scaffold": REPORTS,
+    "build:red": REPORTS,
+    "build:green": REPORTS,
+    "build:review": REPORTS,
+    "build:security": REPORTS,
+    "build:e2e": REPORTS,
+    "verify": ["docs/verify/{change}/*"],
+    # README/CHANGELOG, merging the design delta into the living docs, release notes.
+    "release": ["README.md", "CHANGELOG.md", "openspec/architecture.md",
+                "openspec/security-model.md", ".gitignore", "docs/release/{change}/*"],
+}
+STACK = {
+    "design:skeleton": GROUPS,
+    "build:scaffold": ("code", "build"),
+    "build:red": ("tests",),
+    "build:green": ("code", "build"),
+    "build:e2e": ("autotests", "loadtests"),
+}
+# Writable in every stage while a change is active: the orchestrator keeps progress current.
+ALWAYS_ALLOWED = [f"{C}/tasks.md", f"{C}/notes/rulings.md"]
+# /gh-explain writes its explanations here in any stage, with or without a change.
+EXPLAIN = ["docs/explain/*"]
+# Never writable by Edit/Write. State files change through the shell; .claude/gh/vendor/ only by
+# re-vendoring; the living specs and the archive change only through `openspec archive`.
+ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round",
+                  ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
+                  ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*"]
+CONTRACT = ["api/*"]
+CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+def expand(patterns, change):
+    """Fill in the active change; drop change-specific patterns when there is none."""
+    out = []
+    for p in patterns:
+        if "{c}" in p or "{change}" in p:
+            if change:
+                out.append(p.replace("{c}", change).replace("{change}", change))
+        else:
+            out.append(p)
+    return out
+
+
+def matches(path, patterns):
+    return any(fnmatch.fnmatch(path, p) for p in patterns)
+
+
+def decide(rel, phase, change, protected=(), readonly=(), paths=None):
+    """Return None if `rel` may be written in `phase`, else the reason it may not.
+
+    `paths` maps each group of GROUPS to its globs (from paths.ini); missing groups are empty.
+    """
+    paths = paths or {}
+    if phase not in ALLOWED:
+        return f"unknown stage '{phase}' in .claude/phase."
+    if change and not CHANGE_NAME.match(change):
+        return f"invalid change name '{change}' in .claude/change (kebab-case only)."
+    if matches(rel, ALWAYS_BLOCKED + list(readonly)):
+        return (f"{rel} is never edited by tools: state files change through the shell, "
+                ".claude/gh/vendor/ by re-vendoring, openspec/specs/ and the archive by `openspec archive`.")
+    if matches(rel, expand(ALWAYS_ALLOWED, change)) or matches(rel, EXPLAIN):
+        return None
+    if matches(rel, CONFIG + paths.get("config", [])) and phase not in SETUP:
+        return (f"{rel} configures the linter, formatter, type checker or CI; it changes only "
+                "when the project is set up (init, design:skeleton), with the owner (fix the "
+                "code, not the check).")
+    if matches(rel, CONTRACT) and phase != "design":
+        return f"{rel} is the API contract; it changes only in the design stage."
+    if phase == "build:green" and matches(rel, list(protected)):
+        return (f"{rel} is a protected interface; the implementer may not change it. "
+                "An interface change goes back to design with the owner (T14).")
+    for group, owner in TEST_OWNER.items():
+        if matches(rel, paths.get(group, [])):
+            if phase in (owner, "design:skeleton"):
+                return None
+            return (f"{rel} belongs to {group} ({PATHS_FILE}); only stage {owner} writes it "
+                    "(test immutability: a wrong test goes back to its writer).")
+    allowed = expand(ALLOWED[phase], change)
+    if phase in SETUP:
+        allowed = allowed + CONFIG
+    for group in STACK.get(phase, ()):
+        allowed = allowed + paths.get(group, [])
+    if not matches(rel, allowed):
+        if STACK.get(phase) and not any(paths.get(g) for g in STACK[phase]):
+            return (f"no {'/'.join(STACK[phase])} paths in {PATHS_FILE}; they are filled "
+                    "when the skeleton is built (design:skeleton, after the first G2a).")
+        if rel.startswith("openspec/changes/") and change:
+            return f"only the active change ({change}) may be edited, and only its stage files."
+        return f"stage '{phase}' may write only {allowed or 'nothing'}, not {rel}."
+    return None
+
+
+def count(pattern, text):
+    return len(pattern.findall(text or ""))
+
+
+def check_content(rel, phase, old, new, paths=None, suppressible=(), tdd_cycle="task"):
+    """Return None if the text a write adds (`new` over `old`) is allowed, else the reason.
+
+    Counting occurrences in `new` against `old` judges only what the write adds: an edit near
+    an existing, approved suppression passes.
+    """
+    paths = paths or {}
+    if phase in SETUP or rel.startswith(".claude/") or matches(rel, BASELINES):
+        return None
+    is_test = any(matches(rel, paths.get(g, [])) for g in TEST_GROUPS)
+    if is_test and count(SKIP_MARKERS, new) > count(SKIP_MARKERS, old):
+        return (f"{rel}: a skipped or focused test (.skip/.only/xit/t.Skip/#[ignore]/skip "
+                "markers). Every test of the plan runs; a test that cannot pass yet is a "
+                "finding for the owner, not a skip.")
+    if (count(SUPPRESSIONS, new) > count(SUPPRESSIONS, old)
+            and not matches(rel, list(suppressible))):
+        return (f"{rel}: a new lint/type/coverage suppression (noqa, type: ignore, "
+                "eslint-disable, ts-ignore, nolint, no cover, ...). Fix the code; an "
+                f"unavoidable one needs an ADR and a line in {SUPPRESSIONS_FILE} (design).")
+    if (tdd_cycle == "test" and phase == "build:red" and is_test
+            and count(TEST_DEFS, new) - count(TEST_DEFS, old) > 1):
+        return (f"{rel}: this write adds {count(TEST_DEFS, new) - count(TEST_DEFS, old)} tests; "
+                "the change's TDD cycle is `test`: one test RED, then GREEN, then the next.")
+    return None
+
+
+def check_command(command):
+    """Return None if the shell command is allowed, else the reason."""
+    if NO_VERIFY.search(command or ""):
+        return ("the command skips git hooks (--no-verify, commit -n, core.hooksPath, HUSKY=0, "
+                "SKIP=). The hooks are the project's checks; fix what they report.")
+    return None
+
+
+def written_text(tool, tool_input, path):
+    """(old, new) text of a write: what the target holds now and what the write puts there."""
+    if tool == "Edit":
+        return tool_input.get("old_string") or "", tool_input.get("new_string") or ""
+    if tool == "MultiEdit":
+        edits = tool_input.get("edits") or []
+        return ("\n".join(e.get("old_string") or "" for e in edits),
+                "\n".join(e.get("new_string") or "" for e in edits))
+    if tool == "NotebookEdit":
+        return "", tool_input.get("new_source") or ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            old = f.read()
+    except (FileNotFoundError, IsADirectoryError):
+        old = ""
+    return old, tool_input.get("content") or ""
+
+
+def read_word(root, name):
+    try:
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return None
+
+
+def read_patterns(root, name):
+    try:
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            lines = (line.split("#", 1)[0].strip() for line in f)
+            return [line for line in lines if line]
+    except FileNotFoundError:
+        return []
+
+
+def read_paths(root):
+    """Globs per group from paths.ini; a missing file means no stack paths yet."""
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        with open(os.path.join(root, PATHS_FILE), encoding="utf-8") as f:
+            parser.read_file(f)
+    except FileNotFoundError:
+        return {}
+    section = parser["paths"] if parser.has_section("paths") else {}
+    return {g: (section.get(g) or "").split() for g in GROUPS}
+
+
+def block(reason):
+    print(f"Blocked by workflow guard: {reason} If this blocks needed work, stop and tell "
+          "the owner; never work around the guard.", file=sys.stderr)
+    sys.exit(2)
+
+
+def tdd_cycle(root, change):
+    """The change's TDD cycle; `task` when it cannot be read (gate-plan reports that)."""
+    if gh_quality is None:
+        return "task"
+    try:
+        return gh_quality.effective(root, change)[0]["process.tdd_cycle"]
+    except Exception:
+        return "task"
+
+
+def main():
+    event = json.load(sys.stdin)
+    tool_input = event.get("tool_input") or {}
+    if event.get("tool_name") == "Bash":
+        reason = check_command(tool_input.get("command"))
+        if reason:
+            block(reason)
+        return
+    target = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if not target:
+        return
+
+    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+    path = os.path.realpath(os.path.join(root, target))
+    if os.path.commonpath([root, path]) != root:
+        return  # outside the project: not governed by the workflow
+    rel = os.path.relpath(path, root)
+
+    phase = read_word(root, ".claude/phase")
+    if phase is None:
+        block(".claude/phase is missing; run /gh-status.")
+    change = read_word(root, ".claude/change") or None
+    if change and not CHANGE_NAME.match(change):
+        change_ok = None
+    else:
+        change_ok = change
+    paths = read_paths(root)
+    reason = decide(rel, phase, change,
+                    read_patterns(root, ".claude/protected-interfaces.txt"),
+                    read_patterns(root, ".claude/readonly-files.txt"),
+                    paths)
+    if reason is None:
+        old, new = written_text(event.get("tool_name"), tool_input, path)
+        reason = check_content(rel, phase, old, new, paths,
+                               read_patterns(root, SUPPRESSIONS_FILE),
+                               tdd_cycle(root, change_ok))
+    if reason:
+        block(reason)
+
+
+if __name__ == "__main__":
+    main()

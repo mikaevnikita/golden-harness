@@ -1,0 +1,11 @@
+# Template of the project CI for a new project (the skeleton copies it to .github/workflows/ci.yml
+# when the repository has no CI; an existing CI is never changed). It stays in pr/* branches, so it
+# runs the project's own commands, not the workflow's: the skeleton writes them and the runtime setup.
+name: ci
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make lint types arch test   # the team Makefile the skeleton writes

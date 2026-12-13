@@ -1,0 +1,265 @@
+"""Tests of gh_install.py: temporary git repositories and a small template tree."""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gh_install  # noqa: E402
+
+SETTINGS = {
+    "hooks": {
+        "SessionStart": [{"hooks": [{"type": "command",
+                                     "command": "python3 -I .claude/hooks/session_start.py"}]}],
+        "PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": "python3 -I .claude/hooks/guard_paths.py"}]}],
+    },
+    "extraKnownMarketplaces": {"trailofbits-vendored": {"source": {"source": "directory"}}},
+    "enabledPlugins": {"sharp-edges@trailofbits-vendored": True},
+    "attribution": {"commit": "", "pr": "", "sessionUrl": False},
+}
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
+                          text=True).stdout
+
+
+def put(root, rel, text):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def read(root, rel):
+    with open(os.path.join(root, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = gh_install.main(list(argv))
+    return code, out.getvalue() + err.getvalue()
+
+
+class InstallTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.src = os.path.join(self.tmp, "template")
+        for rel, text in {
+            ".claude/gh/VERSION": "1.0.0\n",
+            ".claude/gh/WORKFLOW.md": "# workflow\n@PROJECT.md\n",
+            ".claude/gh/PROJECT.md": "# project\n",
+            ".claude/gh/defaults.ini": "[owner]\n",
+            ".claude/gh/scripts/tool.py": "print('v1')\n",
+            ".claude/rules/golden-harness.md": "@../gh/WORKFLOW.md\n",
+            ".claude/hooks/guard_paths.py": "# guard\n",
+            ".claude/hooks/session_start.py": "# start\n",
+            ".claude/agents/reviewer.md": "---\nname: reviewer\nmodel: sonnet\n---\nreview\n",
+            ".claude/skills/gh-shape/SKILL.md": "shape\n",
+            ".claude/phase": "init\n",
+            "openspec/schemas/tdd-clean/schema.yaml": "name: tdd-clean\n",
+            "openspec/glossary.md": "# glossary\n",
+        }.items():
+            put(self.src, rel, text)
+        put(self.src, ".claude/settings.json", json.dumps(SETTINGS))
+        self.repo = os.path.join(self.tmp, "repo")
+        os.makedirs(self.repo)
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.invalid")
+        git(self.repo, "config", "user.name", "t")
+        put(self.repo, "src/app.py", "x = 1\n")
+        put(self.repo, "CLAUDE.md", "# team rules\n")
+        put(self.repo, ".claude/settings.json", json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "init")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def cli(self, command, *extra):
+        return run(command, "--target", self.repo, "--source", self.src, *extra)
+
+    def test_local_install_leaves_the_working_tree_clean(self):
+        code, out = self.cli("apply")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(read(self.repo, "CLAUDE.md"), "# team rules\n")
+        local = json.loads(read(self.repo, ".claude/settings.local.json"))
+        self.assertIn("SessionStart", local["hooks"])
+        team = json.loads(read(self.repo, ".claude/settings.json"))
+        self.assertNotIn("hooks", team)
+        self.assertIn("mode = local", read(self.repo, gh_install.INSTALL_FILE))
+        self.assertEqual(self.cli("doctor")[0], 0)
+
+    def make_legacy(self):
+        """Turn a fresh install into the layout before 1.0: .claude/wf/ and /wf-* skills."""
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/PROJECT.md", "make -f .claude/wf/wf.mk gate-task $$WF_BASE\n")
+        os.rename(os.path.join(self.repo, ".claude/gh"), os.path.join(self.repo, ".claude/wf"))
+        os.rename(os.path.join(self.repo, ".claude/skills/gh-shape"),
+                  os.path.join(self.repo, ".claude/skills/wf-shape"))
+        for rel in (".claude/wf/installed.txt", ".git/info/exclude"):
+            text = read(self.repo, rel).replace(".claude/gh/", ".claude/wf/")
+            put(self.repo, rel, text.replace("skills/gh-shape", "skills/wf-shape"))
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+
+    def test_update_moves_a_legacy_install_to_the_gh_folder(self):
+        self.make_legacy()
+        code, out = self.cli("plan")
+        self.assertEqual(code, 0, out)
+        self.assertIn("legacy layout", out)
+        code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/wf")))
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/skills/wf-shape")))
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".claude/skills/gh-shape/SKILL.md")))
+        self.assertEqual(read(self.repo, ".claude/gh/PROJECT.md"),
+                         "make -f .claude/gh/gh.mk gate-task $$GH_BASE\n")
+        self.assertNotIn(".claude/wf/", read(self.repo, ".claude/gh/installed.txt"))
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(self.cli("doctor")[0], 0)
+
+    def test_local_mode_hides_change_documents_but_not_lasting_docs(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        ignore = read(self.repo, ".git/info/exclude").splitlines()
+        self.assertIn("/openspec/changes/", ignore)
+        self.assertIn("/openspec/schemas/tdd-clean/", ignore)
+        self.assertIn("/openspec/config.yaml", ignore)
+        self.assertNotIn("/openspec/", ignore)  # living specs, ADRs, glossary are committed
+
+    def test_shared_install_merges_into_the_team_settings(self):
+        code, out = self.cli("apply", "--mode", "shared")
+        self.assertEqual(code, 0, out)
+        team = json.loads(read(self.repo, ".claude/settings.json"))
+        self.assertEqual(team["permissions"], {"allow": ["Bash(ls)"]})
+        self.assertIn("PreToolUse", team["hooks"])
+        self.assertIn(gh_install.BLOCK_START, read(self.repo, ".gitignore"))
+        self.assertEqual(self.cli("doctor")[0], 0)
+
+    def test_merge_twice_adds_nothing_and_keeps_user_values(self):
+        current = {"enabledPlugins": {"sharp-edges@trailofbits-vendored": False}}
+        once, _ = gh_install.merge_settings(current, SETTINGS)
+        twice, added = gh_install.merge_settings(once, SETTINGS)
+        self.assertEqual(added, [])
+        self.assertFalse(twice["enabledPlugins"]["sharp-edges@trailofbits-vendored"])
+        self.assertEqual(gh_install.unmerge_settings(twice), {})
+
+    def test_attribution_is_turned_off_unless_the_user_set_their_own(self):
+        merged, added = gh_install.merge_settings({}, SETTINGS)
+        self.assertEqual(merged["attribution"], {"commit": "", "pr": "", "sessionUrl": False})
+        self.assertIn("attribution off (no Claude lines in commits and PRs)", added)
+        own = {"attribution": {"commit": "Reviewed by a human"}}
+        kept, _ = gh_install.merge_settings(own, SETTINGS)
+        self.assertEqual(kept["attribution"], own["attribution"])
+        self.assertEqual(gh_install.unmerge_settings(kept), own)
+
+    def test_a_file_of_the_team_with_the_same_path_blocks_apply(self):
+        put(self.repo, ".claude/agents/reviewer.md", "---\nname: reviewer\n---\nour own\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "team agent")
+        code, out = self.cli("apply")
+        self.assertEqual(code, 2)
+        self.assertIn("reviewer.md", out)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, gh_install.INSTALL_FILE)))
+
+    def test_a_dirty_tree_blocks_apply(self):
+        put(self.repo, "src/app.py", "x = 2\n")
+        code, out = self.cli("apply")
+        self.assertEqual(code, 2)
+        self.assertIn("uncommitted", out)
+
+    def test_update_backs_up_local_edits_keeps_project_files_and_drops_old_files(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/scripts/tool.py", "print('mine')\n")
+        put(self.repo, ".claude/gh/PROJECT.md", "# our project\n")
+        put(self.src, ".claude/gh/VERSION", "1.1.0\n")
+        os.remove(os.path.join(self.src, ".claude/skills/gh-shape/SKILL.md"))
+        put(self.src, ".claude/gh/scripts/new.py", "print('new')\n")
+        code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(self.repo, ".claude/gh/scripts/tool.py"), "print('v1')\n")
+        self.assertEqual(read(self.repo, ".claude/gh/backup/1.0.0/.claude/gh/scripts/tool.py"),
+                         "print('mine')\n")
+        self.assertEqual(read(self.repo, ".claude/gh/PROJECT.md"), "# our project\n")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/skills/gh-shape")))
+        self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/scripts/new.py")))
+        self.assertIn("version = 1.1.0", read(self.repo, gh_install.INSTALL_FILE))
+
+    def test_agent_model_lines_do_not_count_as_local_edits(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/agents/reviewer.md",
+            "---\nname: reviewer\nmodel: opus\neffort: high\n---\nreview\n")
+        plan = gh_install.make_plan(self.repo, self.src, action="update")
+        self.assertNotIn(".claude/agents/reviewer.md", plan["engine"]["modified"])
+
+    def test_switching_mode_moves_settings_and_ignore_block(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        code, out = self.cli("update", "--mode", "shared", "--allow-dirty")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/settings.local.json")))
+        self.assertNotIn(gh_install.BLOCK_START, read(self.repo, ".git/info/exclude"))
+        self.assertIn("hooks", json.loads(read(self.repo, ".claude/settings.json")))
+
+    def test_uninstall_with_purge_restores_the_tree(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        code, out = self.cli("uninstall", "--purge")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.repo, "status", "--porcelain", "--ignored"), "")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/gh")))
+        self.assertEqual(json.loads(read(self.repo, ".claude/settings.json")),
+                         {"permissions": {"allow": ["Bash(ls)"]}})
+
+    def test_uninstall_keeps_files_changed_locally(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/scripts/tool.py", "print('mine')\n")
+        code, out = self.cli("uninstall")
+        self.assertEqual(code, 0)
+        self.assertIn("tool.py", out)
+        self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/scripts/tool.py")))
+
+    def test_doctor_fails_when_an_engine_file_is_missing(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        os.remove(os.path.join(self.repo, ".claude/hooks/guard_paths.py"))
+        code, out = self.cli("doctor")
+        self.assertEqual(code, 1)
+        self.assertIn("guard_paths.py", out)
+
+    def test_plan_json_reports_the_stack_and_does_not_write(self):
+        put(self.repo, "go.mod", "module x\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "go")
+        code, out = self.cli("plan", "--json")
+        self.assertEqual(code, 0, out)
+        plan = json.loads(out)
+        self.assertEqual(plan["mode"], "local")
+        self.assertIn("Go", plan["detect"]["stacks"])
+        self.assertEqual(git(self.repo, "status", "--porcelain", "--ignored"), "")
+
+    def test_a_new_empty_repository_defaults_to_shared(self):
+        empty = os.path.join(self.tmp, "empty")
+        os.makedirs(empty)
+        git(empty, "init", "-q", "-b", "main")
+        plan = gh_install.make_plan(empty, self.src)
+        self.assertEqual(plan["mode"], "shared")
+
+    def test_the_real_template_installs_and_passes_doctor(self):
+        code, out = run("apply", "--target", self.repo)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(run("doctor", "--target", self.repo)[0], 0)
+        dry = subprocess.run(["make", "-n", "-f", ".claude/gh/gh.mk", "gate-fast"],
+                             cwd=self.repo, capture_output=True, text=True)
+        self.assertIn("--no-print-directory -f .claude/gh/gh.mk test-fast", dry.stdout,
+                      dry.stdout + dry.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

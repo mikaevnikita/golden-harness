@@ -1,0 +1,11 @@
+{
+  "name": "mattpocock-vendored",
+  "owner": { "name": "Matt Pocock (vendored copy)" },
+  "plugins": [
+    {
+      "name": "mattpocock",
+      "source": "./plugins/mattpocock",
+      "description": "Vendored subset of mattpocock/skills: grilling, grill-me, grill-with-docs, domain-modeling, diagnosing-bugs, tdd, codebase-design"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "mattpocock",
+  "description": "Vendored subset of mattpocock/skills used by the workflow",
+  "version": "0.0.0+3744ea9",
+  "author": { "name": "Matt Pocock" },
+  "license": "MIT"
+}

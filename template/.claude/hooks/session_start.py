@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""SessionStart hook: prints stage, the owner's settings, the project's quality defaults,
+whether the skeleton is built, the components with their profiles and the enabled rule packs
+(.claude/gh/PROJECT.md), the active change, lane, build mode and progress.
+
+Reads only files; never calls the OpenSpec CLI (session start must be fast and offline).
+"""
+import configparser
+import os
+import re
+import sys
+
+ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "scripts"))
+import gh_quality  # noqa: E402  (.claude/gh/scripts/gh_quality.py, stdlib only)
+import gh_models  # noqa: E402  (.claude/gh/scripts/gh_models.py: models per step)
+
+
+def read(name):
+    try:
+        with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def section_word(text, heading, choices):
+    """First of `choices` that appears in the section `## heading` (outside HTML comments)."""
+    if not text:
+        return None
+    match = re.search(rf"^##\s+{heading}\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S | re.I)
+    if not match:
+        return None
+    body = re.sub(r"<!--.*?-->", "", match.group(1), flags=re.S)
+    found = re.search(r"\b(" + "|".join(choices) + r")\b", body)
+    return found.group(1) if found else None
+
+
+def skeleton_built():
+    """True once paths.ini names the code paths (written when the skeleton is built)."""
+    parser = configparser.ConfigParser(inline_comment_prefixes=(";", "#"))
+    try:
+        parser.read_string(read(".claude/gh/paths.ini") or "")
+    except configparser.Error:
+        return False
+    return any(parser[s].get("code", "").strip() for s in parser.sections())
+
+
+def components():
+    """`name (profile, path)` per filled row of .claude/gh/PROJECT.md -> ## Components; placeholders skip."""
+    body = gh_quality.section(read(".claude/gh/PROJECT.md"), "Components")
+    out = []
+    for line in body.splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if (len(cells) < 3 or not cells[0] or cells[0].lower() == "name" or "<" in line
+                or set(cells[0]) <= set("-: ")):
+            continue
+        out.append(f"{cells[0]} ({cells[2]}, {cells[1] or '.'})")
+    return out
+
+
+def project_lines():
+    """Components and rule packs, one line; profiles are read from .claude/gh/profiles/."""
+    found = components()
+    packs = gh_quality.enabled_packs(ROOT)
+    text = ("Components: " + ", ".join(found) + "." if found
+            else "Components: not set yet (the first /gh-shape writes them to .claude/gh/PROJECT.md).")
+    return [f"{text} Rule packs enabled: {len(packs)} (.claude/gh/PROJECT.md; .claude/gh/rules/README.md)."]
+
+
+def settings(change):
+    """Owner settings, quality values in force and the skeleton, a few lines."""
+    try:
+        v, problems, notes = gh_quality.effective(ROOT, change)
+        recorded = gh_quality.load(ROOT)[2]
+    except Exception as e:  # a broken file must not break the session start
+        return [f"Settings: {gh_quality.DEFAULTS_FILE} does not parse ({e})."]
+    if not (v.get("owner.chat") and v.get("owner.documents")):
+        lines = ["Owner settings: not set; the first /gh-shape asks languages and channel and "
+                 "sets OpenSpec up."]
+    else:
+        lines = [f"Languages: chat {v['owner.chat']}; documents {v['owner.documents']}; "
+                 f"commits {v.get('owner.commits') or 'en'}; code en. "
+                 f"Owner channel: {v.get('owner.channel') or '?'}."]
+    other = v["tests.coverage_other"]
+    source = ("change's Quality decisions" if change and gh_quality.plan_text(ROOT, change)
+              else "project defaults" if recorded
+              else "built-in defaults (recorded after the first G2b)")
+    lines.append(
+        f"Quality ({source}): TDD cycle {v['process.tdd_cycle']}; unit tests "
+        f"{v['tests.scope']}; coverage domain {v['tests.coverage_domain']}%, other "
+        f"{other + '%' if other != '0' else 'not enforced'}; mutation {v['tests.mutation']}%; "
+        f"integration {v['tests.integration']}; stages: "
+        f"{' '.join(gh_quality.stages(v)) or 'none'}.")
+    try:
+        lines.append(gh_models.summary(ROOT))
+    except Exception as e:  # a broken file must not break the session start
+        lines.append(f"Models: cannot be read ({e}).")
+    adopted = v.get("project.kind") == "adopted"
+    if adopted:
+        lines.append("Adopted repository (base " + (v.get("project.base") or "?") + "): " +
+                     ("commands and baseline set; quality on changed code." if skeleton_built()
+                      else "not adopted yet (.claude/gh/adopt.md, after the first G2a)."))
+    else:
+        lines.append("Skeleton: built." if skeleton_built()
+                     else "Skeleton: not built yet (built once, after the first G2a).")
+    lines += [f"Settings problem: {p}" for p in problems]
+    lines += [f"Looser than the project default: {n}" for n in notes]
+    return lines
+
+
+def summary():
+    phase = (read(".claude/phase") or "missing").strip()
+    change = (read(".claude/change") or "").strip()
+    if change and not gh_quality.CHANGE_NAME.match(change):
+        change = ""
+    lines = [f"Workflow stage: {phase} (WORKFLOW.md section 4; /gh-status for the next step).",
+             *settings(change or None), *project_lines()]
+    if phase == "init":
+        lines.append("Workflow not set up yet: run /gh-shape to describe the first change "
+                     "(it asks languages and channel first).")
+    if not change:
+        lines.append("Active change: none.")
+        return lines
+    base = f"{gh_quality.CHANGES}/{change}"
+    meta = read(f"{base}/.openspec.yaml") or ""
+    lane = section_word(read(f"{base}/proposal.md"), "Lane", ["S", "M", "L"])
+    if lane is None and re.search(r"^skip_specs:\s*true", meta, re.M):
+        lane = "S"
+    mode = section_word(gh_quality.plan_text(ROOT, change), "Build mode",
+                        ["iteratively", "at-once"])
+    fix_round = (read(".claude/fix-round") or "0").strip()
+    lines.append(f"Active change: {change}; lane: {lane or '?'}; build mode: {mode or '?'}; "
+                 f"fix round: {fix_round}.")
+    tasks = read(f"{base}/tasks.md")
+    if tasks is None:
+        lines.append("Tasks: tasks.md not written yet.")
+    else:
+        done = len(re.findall(r"^\s*- \[[xX]\]", tasks, re.M))
+        todo = re.findall(r"^\s*- \[ \]\s*(.+)$", tasks, re.M)
+        lines.append(f"Tasks: {done}/{done + len(todo)} done."
+                     + (f" Next: {todo[0].strip()[:100]}" if todo else ""))
+    return lines
+
+
+if __name__ == "__main__":
+    print("\n".join(summary()))

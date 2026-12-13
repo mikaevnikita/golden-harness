@@ -1,0 +1,128 @@
+#!/bin/sh
+# golden-harness — manage the copy of golden-harness installed on this machine.
+#
+#   golden-harness version            the installed version (and the git ref it came from)
+#   golden-harness where              the install folder; /gh-setup copies the workflow from it
+#   golden-harness update [--ref R]   fetch and switch to the newest release tag (or R)
+#   golden-harness uninstall          remove the global skill, this command and the install
+#                                     folder; repositories that use the workflow keep their copy
+#   golden-harness link               (re)create the skill and command links (used by install.sh)
+#
+# Install folder: $GOLDEN_HARNESS_HOME (default ~/.golden-harness); the skill link goes to
+# ${CLAUDE_CONFIG_DIR:-~/.claude}/skills/gh-setup, this command to $GOLDEN_HARNESS_BIN
+# (default ~/.local/bin). Updating repositories is done in each of them with /gh-setup update.
+set -eu
+
+GH_HOME="${GOLDEN_HARNESS_HOME:-$HOME/.golden-harness}"
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+SKILL_LINK="$CLAUDE_DIR/skills/gh-setup"
+BIN_DIR="${GOLDEN_HARNESS_BIN:-$HOME/.local/bin}"
+BIN_LINK="$BIN_DIR/golden-harness"
+
+die() { echo "golden-harness: $*" >&2; exit 1; }
+
+need_home() {
+  [ -f "$GH_HOME/template/.claude/gh/VERSION" ] || die "no install in $GH_HOME (run install.sh)"
+}
+
+is_dev() { [ -L "$GH_HOME" ]; }
+
+version() {
+  need_home
+  v="$(cat "$GH_HOME/template/.claude/gh/VERSION")"
+  ref="$(git -C "$GH_HOME" describe --tags --always 2>/dev/null || echo unknown)"
+  if is_dev; then
+    echo "$v (dev checkout $(cd -P "$GH_HOME" && pwd), $ref)"
+  else
+    echo "$v ($ref)"
+  fi
+}
+
+newest_tag() {
+  git -C "$GH_HOME" tag -l 'v*' --sort=-v:refname | head -n 1
+}
+
+update() {
+  need_home
+  ref=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --ref) [ $# -ge 2 ] || die "--ref needs a value"; ref="$2"; shift 2 ;;
+      *) die "unknown option: $1" ;;
+    esac
+  done
+  if is_dev; then
+    die "$GH_HOME is a dev checkout; update it with git yourself"
+  fi
+  if [ -n "$(git -C "$GH_HOME" status --porcelain)" ]; then
+    die "$GH_HOME has local changes; remove them or reinstall"
+  fi
+  old="$(version)"
+  git -C "$GH_HOME" fetch --quiet --tags --force origin
+  if [ -z "$ref" ]; then
+    ref="$(newest_tag)"
+  fi
+  if [ -n "$ref" ]; then
+    case "$ref" in -*|*..*) die "bad ref: $ref" ;; esac
+    git -C "$GH_HOME" checkout --quiet --detach "$ref" 2>/dev/null \
+      || git -C "$GH_HOME" checkout --quiet --detach "origin/$ref" \
+      || die "no such tag or branch: $ref"
+  else
+    branch="$(git -C "$GH_HOME" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"
+    git -C "$GH_HOME" checkout --quiet --detach "$branch"
+  fi
+  link
+  new="$(version)"
+  if [ "$old" = "$new" ]; then
+    echo "already up to date: $new"
+  else
+    echo "updated: $old -> $new"
+  fi
+  echo "Repositories keep their version until you run /gh-setup update in each of them."
+}
+
+link() {
+  need_home
+  mkdir -p "$CLAUDE_DIR/skills" "$BIN_DIR"
+  if [ -e "$SKILL_LINK" ] && [ ! -L "$SKILL_LINK" ]; then
+    if grep -q '^name: gh-setup$' "$SKILL_LINK/SKILL.md" 2>/dev/null; then
+      rm -rf "$SKILL_LINK"   # an older copied install of this skill
+    else
+      die "$SKILL_LINK exists and is not golden-harness's; move it away first"
+    fi
+  fi
+  ln -sfn "$GH_HOME/skills/gh-setup" "$SKILL_LINK"
+  if [ -e "$BIN_LINK" ] && [ ! -L "$BIN_LINK" ]; then
+    die "$BIN_LINK exists and is not a link; move it away first"
+  fi
+  ln -sfn "$GH_HOME/bin/golden-harness" "$BIN_LINK"
+}
+
+uninstall() {
+  removed=""
+  for l in "$SKILL_LINK" "$BIN_LINK"; do
+    if [ -L "$l" ]; then
+      rm -f "$l"; removed="$removed $l"
+    fi
+  done
+  if is_dev; then
+    rm -f "$GH_HOME"; removed="$removed $GH_HOME (link only; the checkout stays)"
+  elif [ -d "$GH_HOME" ]; then
+    [ -f "$GH_HOME/template/.claude/gh/VERSION" ] || die "$GH_HOME does not look like golden-harness; not removed"
+    rm -rf "$GH_HOME"; removed="$removed $GH_HOME"
+  fi
+  echo "removed:${removed:- nothing}"
+  echo "Repositories keep their workflow; remove it there with /gh-setup uninstall (before this, or from a reinstall)."
+}
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  version|--version|-v) version ;;
+  where) need_home; echo "$GH_HOME" ;;
+  update) update "$@" ;;
+  uninstall) uninstall ;;
+  link) link ;;
+  ""|help|--help|-h) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command: $cmd (see golden-harness help)" ;;
+esac

@@ -1,0 +1,81 @@
+# Owner gate protocol
+
+Every `/gh-*` command that ends at an owner gate (G1, G2a, G2b, G2s, G3, G4) runs it this way.
+The channel is `owner.channel` in `.claude/gh/defaults.ini` (`python3 .claude/gh/scripts/gh_quality.py get
+owner.channel`). Only an explicit approval passes a gate.
+
+## 0. Asking the owner — always `AskUserQuestion`
+
+Every question to the owner in this chat goes through the `AskUserQuestion` tool, in both
+channels: the bootstrap questions, the change's scope and name, every interview question,
+business edge cases, non-functional values, builder-check questions, and the gate decisions
+in the `terminal` channel. Never write questions as a numbered list in the message for the
+owner to answer by typing (`ok, 2: B`).
+
+- **At most 4 questions per call.** More → the next call right after the answers (round 2,
+  3, …), most important first. What the files already answer is not asked: say it in two or
+  three short lines before the call, with where you saw it.
+- **Each question stands alone**: one full sentence ending with "?", plus the context needed to
+  answer it cold (one or two sentences) in the same text. `header` ≤ 12 characters
+  (`Zero bal.`, `Self pay`).
+- **2–4 options**, mutually exclusive, in the chat language. Your recommendation is the
+  **first** option, its label ending with ` (Recommended)`; exactly one per question. Each
+  option's `description` says what follows from it (the status code, what is written, the
+  cost). Never add an "Other" option: the tool adds it, and the owner types there.
+- An open question ("what do we build?") still gets 2–4 likely options drawn from the task;
+  the owner picks one or types under Other.
+- An answer that changes earlier answers → say so in one line and ask only what is now open.
+- Gate approval in the `terminal` channel: after the card, one `AskUserQuestion` call with the
+  gate's decisions (each as above) and a last question "Approve <gate>?" with
+  `Approve (Recommended)` / `Changes needed`. In the `plannotator` channel the gate documents
+  carry the decisions as `:::question` blocks (section 2); questions in chat still use the tool.
+
+## 1. Card first
+
+Send a gate card (output style `owner-brief`) in the chat language: line 1 = what is ready and
+what you need; at most 5 one-line bullets; the decisions; the files to open. About 15 lines.
+Reports, logs and evidence stay in files.
+
+**Decisions** are listed on the card in one line each (what, your recommendation, the ADR) and
+asked as described in section 0 (`terminal`) or as `:::question` blocks in the document
+(`plannotator`).
+
+**G4 also has "Try it"**: 2–5 copy-pasteable commands from a clean checkout that show the
+change working (start the service, one request per new behaviour with the expected answer,
+stop), taken from `.claude/gh/PROJECT.md` → *Commands* and checked by you before the card. Other profiles
+show what their *Try it / Demo* says: for UI components the start command and URL (or the
+build) plus screenshots or a short video of each new flow; for a game a build to play; for a
+smart contract the commands on a local fork or testnet.
+
+## 2. Channel `plannotator`
+
+- Documents (G1–G3): the `plannotator` tool with
+  `{"action": "annotate", "target": [<files>], "gate": true}`. CLI fallback:
+  `plannotator annotate <files> --gate --json`. Put each pending decision into the main document
+  as a `:::question` block (choices in natural order, `Recommended: <label>` on its own line).
+  Approving the document without answering a question accepts its recommendation.
+- Code (G4): the `plannotator` tool with `{"action": "review", "gate": true}`, run so the diff
+  shown is exactly the PR (from inside the PR worktree, where the PR is the uncommitted change).
+  CLI fallback: `plannotator review --gate` in that directory.
+- The call returns at once: end your turn and wait for the decision. Approved → continue.
+  Annotated → address every annotation, then open the session again. A closed or dismissed
+  session is not an approval.
+
+## 3. Channel `terminal`
+
+- Documents: the card plus the file paths; the owner opens them in their editor.
+- Decisions and the approval: `AskUserQuestion`, as in section 0.
+- Code (G4): the card with `git diff --stat <base>...` for the PR, 3–7 "look here" points with
+  `file:line`, "Try it" and the risks.
+- Approval is the answer `Approve` (overridden decisions included). `Changes needed` or any
+  typed note is feedback: address it and show the card again.
+
+## 4. After approval
+
+- Record it in the gate artefact: `Status: accepted by owner, <YYYY-MM-DD>, <gate>` (G1:
+  `proposal.md`; G2a: `## Status` of `design.md`, plus the *Approved stack* dates in
+  `.claude/gh/PROJECT.md` when the stack was chosen; G2b and G2s: `## Status` of `test-plan.md`; G3: the
+  fix plan; G4: `docs/release/<change>/pr.md`).
+- Switch the stage through the shell (`printf '<stage>\n' > .claude/phase`) and name the next
+  command in one line.
+- Commit only if the owner asks or the command says so.

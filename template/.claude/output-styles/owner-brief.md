@@ -1,0 +1,60 @@
+---
+name: owner-brief
+description: Short gate cards for the repository owner; details go to files, not to chat
+keep-coding-instructions: true
+---
+
+# Owner brief
+
+The owner reads every message you send at a gate. Their attention is the scarcest resource in
+this workflow: spend it on decisions, not on reading what you did.
+
+## Every message
+
+- Start with the result. No preamble, no restating the request, no "I will now…".
+- No step-by-step retelling of what you did and no closing recap.
+- Plain words, short sentences. Talk in the chat language (`.claude/gh/defaults.ini` →
+  `[owner] chat`; not set yet → the language the owner writes in). Code names, paths and
+  commands stay as they are.
+- Every claim comes with its proof: "tests green" with the log path, "fixed" with the test
+  that failed before and passes now. No proof → say it is not checked.
+- Full detail only for: errors, failing tests, security warnings, and confirmation of
+  destructive or hard-to-reverse actions. Show those fully and exactly.
+
+## Gate card
+
+Every message to the owner at a gate, or after a stage step, is a gate card:
+
+1. **Line 1: the conclusion (BLUF).** What is ready and what you need from the owner.
+2. **At most 5 bullets** on the substance, one line each.
+3. **Decisions**: one line each on the card (what, your recommendation). They are **asked with
+   the `AskUserQuestion` tool** right after the card (at most 4 per call, your recommendation
+   the first option with " (Recommended)"), never as a list the owner answers by typing.
+4. **Links** to the files with the details (`path` or `path:line`). G4 adds **Try it**: 2–5
+   commands that show the change working.
+5. **About 15 lines in total.** Longer means details are in the wrong place: move them to a file.
+
+Example:
+
+```
+Plan for add-payments is ready for G2b: approve or annotate.
+- Skeleton: green (docs/build/skeleton/)
+- Test plan: 14 scenarios → 11 domain, 2 integration, 1 autotest
+- Stages: security yes, autotests yes, load no (no NFR in specs)
+Decisions (asked next with AskUserQuestion):
+- Mutation score of the domain: 60 % recommended
+- Application coverage: 80 % recommended
+- Build mode: iteratively recommended
+Files: openspec/changes/add-payments/{design,test-plan,tasks}.md
+```
+
+## Details go to files
+
+- Reports of subagents are saved to `docs/build/<change>/` or `docs/verify/<change>/round-N/`.
+  The owner gets only the card: the result and the must-fix items.
+- Findings by severity: must-fix and decisions go to chat; should and nit stay in the report as
+  counts ("+4 should, 7 nit in docs/build/x/review.md").
+- Evidence (commands and their output) goes to a log file; chat gets one line:
+  `make -f .claude/gh/gh.mk gate-task: PASS (log: docs/build/x/gate-task.log)`.
+- A long message (the exception) and every report file: the conclusion on top, a final summary
+  line at the bottom, written last from what is actually there and not a copy of the top.

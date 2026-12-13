@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# working notes, not published
+/docs/

@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in the workflow does not work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, the stage (`/gh-status`), and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: "`golden-harness version`, `claude --version`, `openspec --version`, OS"
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Profile
+      options: [backend, worker, web, mobile, desktop, game, smart-contract, not relevant]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Hook or gate output. Remove secrets and private code first.
+      render: text

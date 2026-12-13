@@ -1,0 +1,193 @@
+"""Tests for gh_quality.py. Run: python3 -I -m unittest discover -s scripts -p 'test_*.py'"""
+import contextlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gh_quality  # noqa: E402
+
+TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "defaults.ini")
+FULL = """## Quality decisions
+
+| Key | Value | Why |
+|---|---|---|
+| process.tdd_cycle | test | owner wants it |
+| tests.scope | domain | |
+| tests.coverage_domain | 100 | |
+| tests.coverage_other | 70 | |
+| tests.mutation | 40 | prototype |
+| tests.integration | yes | |
+| stages.security | no | internal tool |
+| stages.autotests | yes | |
+| stages.load | no | no numbers in NFR |
+
+## Build mode
+iteratively
+"""
+
+
+class QualityTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, ".claude/gh"))
+        shutil.copy(TEMPLATE, os.path.join(self.root, gh_quality.DEFAULTS_FILE))
+
+    def write(self, rel, text):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def run_cmd(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gh_quality.main([*args, "--root", self.root])
+        return code, out.getvalue().strip()
+
+    def plan(self, text):
+        self.write("openspec/changes/ch/test-plan.md", text)
+
+    def test_template_is_valid_and_unrecorded(self):
+        self.assertEqual(self.run_cmd("check"), (0, ""))
+        self.assertFalse(gh_quality.load(self.root)[2])
+        self.assertIn("| stages.load | no | built-in default |", self.run_cmd("table")[1])
+
+    def test_missing_file_means_built_in_values(self):
+        os.remove(os.path.join(self.root, gh_quality.DEFAULTS_FILE))
+        self.assertEqual(self.run_cmd("get", "tests.mutation"), (0, "60"))
+
+    def test_bad_values_fail_check(self):
+        self.write(gh_quality.DEFAULTS_FILE, "[quality]\nmutation = lots\n[owner]\nchannel = fax\n")
+        code, out = self.run_cmd("check")
+        self.assertEqual(code, 1)
+        self.assertIn("whole percentage", out)
+        self.assertIn("plannotator, terminal", out)
+
+    def test_change_table_overrides_defaults(self):
+        self.plan(FULL)
+        self.assertEqual(self.run_cmd("check", "--change", "ch")[0], 0)
+        self.assertEqual(self.run_cmd("get", "process.tdd_cycle", "--change", "ch")[1], "test")
+        self.assertEqual(self.run_cmd("stages", "--change", "ch")[1], "autotests")
+        env = self.run_cmd("env", "--change", "ch")[1]
+        self.assertIn("GH_MUTATION=40", env)
+        self.assertIn("GH_COVERAGE_OTHER=70", env)
+
+    def test_a_test_plan_without_a_full_table_fails(self):
+        self.plan("## Tests\n")
+        code, out = self.run_cmd("check", "--change", "ch")
+        self.assertEqual(code, 1)
+        self.assertIn("stages.load is missing", out)
+
+    def test_unknown_duplicate_and_bad_rows_fail(self):
+        self.plan(FULL.replace("| stages.load | no |", "| stages.load | maybe |")
+                  + "## Quality decisions\n")
+        self.assertIn("one of no, yes", self.run_cmd("check", "--change", "ch")[1])
+        self.plan(FULL.replace("| tests.scope | domain |", "| tests.flaky | yes |"))
+        self.assertIn("tests.flaky is not a quality key", self.run_cmd("check", "--change", "ch")[1])
+        self.plan(FULL.replace("| tests.scope | domain |", "| tests.mutation | 50 |"))
+        self.assertIn("appears twice", self.run_cmd("check", "--change", "ch")[1])
+
+    def test_no_test_plan_yet_is_not_a_problem(self):
+        self.assertEqual(self.run_cmd("check", "--change", "ch"), (0, ""))
+
+    def test_looser_than_recorded_default_is_a_note_not_a_failure(self):
+        self.assertEqual(self.run_cmd("set", "tests.mutation", "60")[0], 0)
+        self.assertEqual(self.run_cmd("set", "stages.security", "yes")[0], 0)
+        self.plan(FULL)
+        code, out = self.run_cmd("check", "--change", "ch")
+        self.assertEqual(code, 0)
+        self.assertIn("note: tests.mutation = 40 is looser than the project default (60): "
+                      "prototype", out)
+        self.assertIn("stages.security = no is looser", out)
+        self.assertNotIn("coverage_other", out)  # 70 > 0: stricter
+
+    def test_no_notes_before_defaults_are_recorded(self):
+        self.plan(FULL)
+        self.assertNotIn("note", self.run_cmd("check", "--change", "ch")[1])
+
+    def test_record_copies_the_table_and_keeps_comments(self):
+        self.plan(FULL)
+        self.assertEqual(self.run_cmd("record", "--change", "ch")[0], 0)
+        values, problems, recorded = gh_quality.load(self.root)
+        self.assertTrue(recorded)
+        self.assertEqual(problems, [])
+        self.assertEqual(values["tests.mutation"], "40")
+        self.assertEqual(values["stages.security"], "no")
+        with open(os.path.join(self.root, gh_quality.DEFAULTS_FILE), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("mutation = 40  ; % mutation score", text)
+        self.assertEqual(text.count("mutation ="), 1)
+
+    def test_record_refuses_an_incomplete_table(self):
+        self.plan("## Quality decisions\n\n| tests.mutation | 40 | |\n")
+        self.assertEqual(self.run_cmd("record", "--change", "ch")[0], 1)
+        self.assertFalse(gh_quality.load(self.root)[2])
+
+    def test_set_owner_keys(self):
+        self.assertEqual(self.run_cmd("set", "owner.chat", "ru")[0], 0)
+        self.assertEqual(self.run_cmd("set", "owner.channel", "terminal")[0], 0)
+        self.assertEqual(self.run_cmd("get", "owner.chat")[1], "ru")
+        self.assertEqual(self.run_cmd("set", "owner.channel", "fax")[0], 1)
+
+    def test_set_into_a_missing_file_creates_the_section(self):
+        os.remove(os.path.join(self.root, gh_quality.DEFAULTS_FILE))
+        self.run_cmd("set", "owner.documents", "en")
+        self.assertEqual(self.run_cmd("get", "owner.documents")[1], "en")
+
+    def test_project_kind_and_base_are_set_and_exported(self):
+        self.assertEqual(self.run_cmd("set", "project.kind", "adopted")[0], 0)
+        self.assertEqual(self.run_cmd("set", "project.base", "main")[0], 0)
+        self.assertEqual(self.run_cmd("set", "project.base", "main; rm -rf x")[0], 1)
+        self.assertEqual(self.run_cmd("set", "project.kind", "legacy")[0], 1)
+        env = self.run_cmd("env")[1]
+        self.assertIn("GH_PROJECT_KIND=adopted", env)
+        self.assertIn("GH_BASE_BRANCH=main", env)
+
+    PACKS = ("# .claude/gh/PROJECT.md\n\n## Rule packs\n\n@rules/common/observability.md\n"
+             "@rules/backend/http-api.md\n{extra}\n## Approved stack\n"
+             "@rules/domain/crypto/addresses.md mentioned outside the section\n")
+
+    def test_enabled_packs_reads_import_lines_and_code_spans(self):
+        self.write(".claude/gh/PROJECT.md", self.PACKS.format(
+            extra="`@rules/domain/fintech/payments.md` (path-scoped)\n"
+                  "<!-- @rules/game/saves.md -->\n"))
+        self.assertEqual(gh_quality.enabled_packs(self.root),
+                         ["backend/http-api", "common/observability", "domain/fintech/payments"])
+
+    def test_fintech_pack_requires_security_in_the_change(self):
+        self.write(".claude/gh/PROJECT.md", self.PACKS.format(extra="@rules/domain/fintech/money-ledger.md\n"))
+        self.plan(FULL)  # stages.security = no
+        code, out = self.run_cmd("check", "--change", "ch")
+        self.assertEqual(code, 1)
+        self.assertIn("stages.security must be yes", out)
+        self.assertIn("domain/fintech/money-ledger", out)
+        self.plan(FULL.replace("| stages.security | no | internal tool |",
+                               "| stages.security | yes | money |"))
+        self.assertEqual(self.run_cmd("check", "--change", "ch")[0], 0)
+
+    def test_crypto_pack_requires_security_in_recorded_defaults(self):
+        self.write(".claude/gh/PROJECT.md", self.PACKS.format(extra="@rules/domain/crypto/chain-amounts.md\n"))
+        self.assertEqual(self.run_cmd("check")[0], 0)  # built-in default is yes
+        self.run_cmd("set", "stages.security", "no")
+        code, out = self.run_cmd("check")
+        self.assertEqual(code, 1)
+        self.assertIn("defaults.ini: stages.security must be yes", out)
+
+    def test_security_may_be_no_without_domain_packs(self):
+        self.write(".claude/gh/PROJECT.md", self.PACKS.format(extra=""))
+        self.plan(FULL)
+        self.assertEqual(self.run_cmd("check", "--change", "ch")[0], 0)
+
+    def test_change_name_must_be_kebab_case(self):
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()):
+                gh_quality.main(["check", "--change", "../x"])
+
+
+if __name__ == "__main__":
+    unittest.main()

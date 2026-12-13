@@ -1,0 +1,40 @@
+---
+name: gh-verify
+description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones) plus the full quality gate, report in docs/verify/<change>/round-N/. PASS goes to release; findings go to /gh-fix (G3).
+disable-model-invocation: true
+---
+
+Precondition: `.claude/phase` is `verify` and every task in `tasks.md` is `[x]`. Otherwise stop.
+
+1. N = the next free `docs/verify/<name>/round-N/`. Record the commit
+   (`git rev-parse --short HEAD`, plus "dirty" if the tree has changes).
+2. Approved stages: `python3 -I .claude/gh/scripts/trace_check.py stages --change <name>`. Read the
+   profile of every component the change touches (`.claude/gh/profiles/<profile>.md` → *Test
+   levels*, *Quality keys meaning*) and pass its name to each checker: for UI components
+   `check-autotests` runs the E2E suite through the UI (with the visual-regression and axe
+   checks of the plan) and `check-perf` measures the performance budgets (bundle size, Web
+   Vitals, startup, frame time, gas) instead of load on several instances.
+3. Launch **in one message** (parallel Agent calls), each writing its own file in the round
+   directory:
+   - `check-acceptance` → `acceptance.md` (always);
+   - `check-autotests` → `autotests.md` (if `autotests` approved);
+   - `check-perf` → `perf.md` (if `load` approved).
+   For a stage not approved, write its file yourself: `skipped by owner, G2b`.
+   Autotests and load use separate Docker Compose project names so they do not collide. A
+   perf target missed while autotests were running is rerun alone before it counts as FAIL.
+4. Meanwhile run the quality gate yourself: `make -f .claude/gh/gh.mk gate-verify` (gate-task + the full domain
+   mutation) into `quality.log`; it is the `quality` row of the summary.
+   It also checks that every task is `[x]` (`trace_check.py done`); mutation runs only when the
+   change's `tests.mutation` is above 0.
+5. Write `summary.md`: one row per check (PASS / FAIL / skipped, report link), then the findings
+   with IDs `V-N-k` (check, scenario ID, evidence, first guess of the cause), conclusion on top
+   and a final summary line at the bottom.
+
+PASS (every check that ran) → **T12**: `printf 'release\n' > .claude/phase`, card, next command
+`/gh-release`.
+
+Every card of this stage lists the rulings made since the last gate (`notes/rulings.md`).
+
+FAIL → card: the failing checks, must-fix findings by ID (should and nit as counts), the
+report path, next command `/gh-fix V-N-1 V-N-2 …` (or `/gh-fix` for all). The fix round
+number is in `.claude/fix-round`; after round 2 the owner decides what happens next.

@@ -1,0 +1,71 @@
+# Adoption (stage `design:skeleton` in an existing repository, once)
+
+The counterpart of `.claude/gh/skeleton.md` for a repository that already has code
+(`[project] kind = adopted` in `.claude/gh/defaults.ini`, set by `.claude/gh/bootstrap.md`). Done by
+`/gh-design` right after the first G2a, while `.claude/gh/paths.ini` has no `code` paths. G2a
+of the first change approved the stack **as it is** (*Approved stack* in `.claude/gh/PROJECT.md`):
+nothing is rewritten, re-laid out or re-tooled here. This step teaches the machine gates the
+repository's own commands and fixes the line between old code and new code. No owner gate: the
+result goes on the G2b card. A new tool G2a did not approve still needs the owner's "yes"
+(WORKFLOW.md rule 5).
+
+**Ground rules.** The repository's own files stay as they are: the root `CLAUDE.md`, the
+Makefile / `package.json` / build scripts, linter configs, CI. Everything of the workflow lives
+in `.claude/gh/` (`commands.mk`, `paths.ini`, `PROJECT.md`) and `openspec/`. The quality bar
+applies to **the code a change writes or touches**, measured against `GH_BASE` (the commit the
+work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made to meet it.
+
+`printf 'design:skeleton\n' > .claude/phase`. Then:
+
+1. **Paths** — fill `.claude/gh/paths.ini` from the existing layout: `code` (source folders,
+   migrations), `build` (manifests, lock files, Dockerfile, the repository's Makefile: listed so
+   that a change *may* touch them, as any change might), `tests` (where the tests live and how
+   they are named: `tests/*`, `*_test.go`, `*.spec.ts`), `autotests`, `loadtests`. Check every
+   glob with `git ls-files '<glob>' | head`; a glob that matches nothing is a mistake.
+2. **Commands** — fill each target of `.claude/gh/commands.mk` by **calling the repository's own
+   commands** (`$(MAKE) -f Makefile test`, `npm run lint`, `./gradlew check`, `go test ./...`),
+   and the table in `.claude/gh/PROJECT.md` → *Commands*. Where the repository has no command for a
+   target:
+   - `lint`, `types`: the repository's linter and type checker over the files changed since
+     `$GH_BASE` (`git diff --name-only --diff-filter=ACMR $GH_BASE -- <globs>`), or over
+     everything when they are already clean on the whole tree;
+   - `test`: the repository's tests; coverage is enforced **on changed lines** (diff coverage:
+     e.g. `diff-cover` over a Cobertura / LCOV report, or the stack's equivalent): changed
+     domain lines >= `$GH_COVERAGE_DOMAIN` %, other changed lines >= `$GH_COVERAGE_OTHER` %;
+   - `arch`: the architecture contracts for **new modules and the target layout** (step 4);
+     old modules are listed as allowed exceptions in the contract's own config;
+   - `mutate-incr` / `mutate`: on the domain files changed since `$GH_BASE` (both), never the
+     whole legacy tree;
+   - `contract`: the linter on `api/openapi.yaml` once a change writes one (lint the existing
+     spec if the repository has one; describing an undocumented API is a change of its own);
+   - `autotests`, `loadtests`: wait until a G2b turns them on.
+   Every new tool is in *Approved stack*. A target with nothing to run says so and passes only
+   through an ADR (`echo "arch: not used, ADR-0003"`), never as a silent `true`.
+3. **Baseline** — before any change code, on the untouched tree, run and log to
+   `docs/build/adopt/`: `make -f .claude/gh/gh.mk gh-selftest`, `make -f .claude/gh/gh.mk lint
+   types arch test`, `make -f .claude/gh/gh.mk gate-quality`, `openspec validate --all --strict`.
+   - All green: the baseline. From here on a red gate is the change's doing.
+   - Something red on the untouched code (failing tests, a broken build): **stop and tell the
+     owner** with the log. The workflow does not start on a red baseline; the options are a
+     lane S fix first, or narrowing the command to the changed files (lint, types) with an ADR.
+     Never skip or delete a failing test of the team.
+4. **Architecture as-is and target** — `openspec/architecture.md` in two parts: **As is**
+   (components, folders, the layers as they actually depend on each other, the known
+   deviations from WORKFLOW.md section 2) and **Target** (where new code goes: the profile's
+   layer table mapped onto this repository, e.g. a new `domain/` package beside the old
+   modules). New code follows the target; touching an old module does not oblige rewriting it
+   (rule 3, surgical changes); a move of old code is a change of its own. `openspec/security-model.md`
+   from the approved design. Record the line in an ADR ("Adopting the workflow: quality on
+   changed code, architecture target for new modules").
+5. **CI** — not touched. The repository's CI keeps running what it runs. In `shared` mode
+   (`.claude/gh/install.ini`) `.claude/gh/ci/gh.yml` may be copied to `.github/workflows/gh.yml`
+   (set `OPENSPEC_VERSION`) after the owner's "yes"; in `local` mode nothing of the workflow is
+   committed, so there is no workflow CI.
+6. **Release exclusions** — check `.claude/gh/PROJECT.md` → *Release exclusions*: the team's own
+   files under `.claude/` stay in `pr/*` branches (`release_clean.py` keeps any excluded path
+   unchanged since the base); add project-specific paths and the file size limit.
+
+Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2b
+card: one line "adopted: baseline green" with the log path, what the commands call, and the
+line between old and new code. The first change's Quality decisions are about **changed
+code** (say so in the *Why* column of the coverage and mutation rows).

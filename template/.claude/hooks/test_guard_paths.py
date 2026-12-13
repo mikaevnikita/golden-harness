@@ -1,0 +1,381 @@
+"""Tests for guard_paths.py. Run: python3 -I -m unittest discover -s .claude/hooks -p 'test_*.py'"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard_paths  # noqa: E402
+from guard_paths import ALLOWED  # noqa: E402
+
+CH = "add-payments"
+C = f"openspec/changes/{CH}"
+PY = {"code": ["src/*", "migrations/*"], "build": ["pyproject.toml", "Makefile"],
+      "tests": ["tests/*"], "autotests": ["autotests/*"], "loadtests": ["loadtests/*"]}
+GO = {"code": ["cmd/*", "internal/*"], "build": ["go.mod", "go.sum"],
+      "tests": ["*_test.go"], "autotests": ["autotests/*"], "loadtests": ["loadtests/*"]}
+
+
+def decide(rel, phase, change, protected=(), readonly=(), paths=PY):
+    return guard_paths.decide(rel, phase, change, protected, readonly, paths)
+
+
+class StageMapTests(unittest.TestCase):
+    """One allowed and one blocked path for every stage."""
+
+    CASES = {
+        "init": ("openspec/config.yaml", "api/openapi.yaml"),
+        "idle": (None, "src/app/main.py"),
+        "shape": (f"{C}/proposal.md", f"{C}/design.md"),
+        "design": ("api/openapi.yaml", f"{C}/test-plan.md"),
+        "design:skeleton": (".claude/gh/gh.mk", "api/openapi.yaml"),
+        "design:plan": (f"{C}/test-plan.md", "openspec/adr/0002-x.md"),
+        "build:scaffold": ("src/domain/order.py", "tests/test_order.py"),
+        "build:red": ("tests/domain/test_order.py", "src/domain/order.py"),
+        "build:green": ("src/domain/order.py", "tests/test_order.py"),
+        "build:review": (f"docs/build/{CH}/review.md", "src/domain/order.py"),
+        "build:security": (f"docs/build/{CH}/security.md", "src/domain/order.py"),
+        "build:e2e": ("autotests/test_pay.py", "src/domain/order.py"),
+        "verify": (f"docs/verify/{CH}/round-1/acceptance.md", "autotests/test_pay.py"),
+        "release": ("README.md", "src/domain/order.py"),
+    }
+
+    def test_every_stage_has_a_case(self):
+        self.assertEqual(set(self.CASES), set(ALLOWED))
+
+    def test_allowed_and_blocked_per_stage(self):
+        for phase, (ok, bad) in self.CASES.items():
+            with self.subTest(phase=phase):
+                if ok:
+                    self.assertIsNone(decide(ok, phase, CH))
+                self.assertIsNotNone(decide(bad, phase, CH))
+
+
+class RuleTests(unittest.TestCase):
+    def test_unknown_stage_blocks_everything(self):
+        self.assertIn("unknown stage", decide("README.md", "prd", CH))
+
+    def test_invalid_change_name_blocks(self):
+        self.assertIn("invalid change", decide(f"{C}/proposal.md", "shape", "../x"))
+
+    def test_state_files_are_always_blocked(self):
+        for path in (".claude/phase", ".claude/change", ".claude/fix-round",
+                     ".claude/protected-interfaces.txt", ".claude/gh/vendor/mattpocock/x.md",
+                     "openspec/specs/pay/spec.md", "openspec/changes/archive/old/tasks.md"):
+            for phase in ALLOWED:
+                with self.subTest(path=path, phase=phase):
+                    self.assertIsNotNone(decide(path, phase, CH))
+
+    def test_explanations_are_writable_in_every_stage(self):
+        for phase in ALLOWED:
+            for change in (CH, ""):
+                with self.subTest(phase=phase, change=change):
+                    self.assertIsNone(decide("docs/explain/2026-12-12-payments.md", phase, change))
+        self.assertIsNotNone(decide("docs/explain/x.md", "idle", "", readonly=["docs/explain/x.md"]))
+
+    def test_readonly_files_are_always_blocked(self):
+        self.assertIsNotNone(decide("docs/task.md", "design:skeleton", CH, readonly=["docs/task.md"]))
+
+    def test_tasks_of_active_change_writable_in_every_stage(self):
+        for phase in ALLOWED:
+            with self.subTest(phase=phase):
+                self.assertIsNone(decide(f"{C}/tasks.md", phase, CH))
+
+    def test_rulings_of_active_change_writable_in_every_stage(self):
+        for phase in ALLOWED:
+            with self.subTest(phase=phase):
+                self.assertIsNone(decide(f"{C}/notes/rulings.md", phase, CH))
+
+    def test_tasks_not_writable_without_active_change(self):
+        self.assertIsNotNone(decide(f"{C}/tasks.md", "shape", None))
+
+    def test_other_change_is_blocked(self):
+        reason = decide("openspec/changes/other/proposal.md", "shape", CH)
+        self.assertIn("only the active change", reason)
+
+    def test_contract_only_in_design(self):
+        self.assertIsNone(decide("api/openapi.yaml", "design", CH))
+        for phase in set(ALLOWED) - {"design"}:
+            with self.subTest(phase=phase):
+                self.assertIsNotNone(decide("api/openapi.yaml", phase, CH))
+
+    def test_protected_interface_blocked_in_green_only(self):
+        prot = ["src/application/ports.py"]
+        self.assertIn("protected interface",
+                      decide("src/application/ports.py", "build:green", CH, protected=prot))
+        self.assertIsNone(decide("src/application/ports.py", "build:scaffold", CH, protected=prot))
+
+    def test_change_scoped_reports_need_active_change(self):
+        self.assertIsNotNone(decide(f"docs/build/{CH}/review.md", "build:review", None))
+        self.assertIsNotNone(decide("docs/build/other/review.md", "build:review", CH))
+
+
+class StackPathTests(unittest.TestCase):
+    """Stack paths come from paths.ini, so the guard works for any language."""
+
+    def test_go_tests_next_to_code_belong_to_red_only(self):
+        self.assertIsNone(decide("internal/wallet/wallet_test.go", "build:red", CH, paths=GO))
+        self.assertIn("belongs to tests",
+                      decide("internal/wallet/wallet_test.go", "build:green", CH, paths=GO))
+        self.assertIsNone(decide("internal/wallet/wallet.go", "build:green", CH, paths=GO))
+        self.assertIsNone(decide("go.mod", "build:green", CH, paths=GO))
+
+    def test_autotests_win_over_a_broad_tests_glob(self):
+        self.assertIsNone(decide("autotests/pay_test.go", "build:e2e", CH, paths=GO))
+        self.assertIsNotNone(decide("autotests/pay_test.go", "build:red", CH, paths=GO))
+
+    def test_skeleton_writes_every_group(self):
+        for path in ("internal/x.go", "go.mod", "internal/x_test.go", "autotests/a_test.go"):
+            with self.subTest(path=path):
+                self.assertIsNone(decide(path, "design:skeleton", CH, paths=GO))
+
+    def test_living_docs_live_in_openspec(self):
+        for rel in ("openspec/glossary.md", "openspec/architecture.md", "openspec/adr/0002-x.md"):
+            with self.subTest(rel=rel):
+                self.assertIsNone(decide(rel, "design", CH))
+        self.assertIsNone(decide("openspec/glossary.md", "shape", CH))
+        self.assertIsNotNone(decide("docs/adr/0002-x.md", "design", CH))
+
+    def test_unconfigured_paths_say_so_but_reports_still_pass(self):
+        self.assertIn("filled when the skeleton is built", decide("src/x.py", "build:green", CH, paths={}))
+        self.assertIsNone(decide(f"docs/build/{CH}/red.log", "build:red", CH, paths={}))
+
+
+class ContentTests(unittest.TestCase):
+    """Deterministic content rules: they judge only what a write adds."""
+
+    def content(self, rel, old, new, phase="build:red", paths=PY, ok=(), cycle="task"):
+        return guard_paths.check_content(rel, phase, old, new, paths, ok, cycle)
+
+    def test_skip_and_focus_markers_in_tests_block(self):
+        for line in ("it.only('pays', () => {})", "describe.skip('x', f)", "xit('x', f)",
+                     "t.Skip(\"later\")", "#[ignore]", "@pytest.mark.skip(reason='x')",
+                     "@pytest.mark.xfail", "@Disabled"):
+            with self.subTest(line=line):
+                self.assertIn("skipped or focused", self.content("tests/test_x.py", "", line))
+
+    def test_skip_markers_of_other_languages_block(self):
+        cases = {
+            "spec/pay_spec.rb": ['skip "later"', "  pending", 'xit "pays" do', 'xcontext "x" do'],
+            "tests/PayTests.cs": ['[Fact(Skip = "flaky")]', "[Ignore]", '[Ignore("x")]',
+                                  "[Explicit]"],
+            "tests/PayTest.php": ["$this->markTestSkipped('x');",
+                                  "$this->markTestIncomplete();"],
+            "Tests/PayTests.swift": ['throw XCTSkip("x")', "try XCTSkipIf(true)",
+                                     '@Test(.disabled("x")) func pays() {}'],
+            "test/pay_test.dart": ["test('pays', () {}, skip: true);"],
+        }
+        paths = {"tests": ["spec/*", "tests/*", "Tests/*", "test/*"]}
+        for rel, lines in cases.items():
+            for line in lines:
+                with self.subTest(line=line):
+                    self.assertIn("skipped or focused",
+                                  self.content(rel, "", line, paths=paths))
+
+    def test_ordinary_test_code_is_not_a_skip_marker(self):
+        paths = {"tests": ["spec/*", "tests/*"]}
+        for rel, text in (("spec/a_spec.rb", 'it "skips weekends" do\n  expect(skip_days).to eq 2\nend\n'),
+                          ("tests/A.cs", "var pending = orders.Where(o => o.Pending);\n"),
+                          ("tests/test_a.py", "skipped = [x for x in xs if x.skip]\n")):
+            with self.subTest(rel=rel):
+                self.assertIsNone(self.content(rel, "", text, paths=paths))
+
+    def test_existing_marker_does_not_block_an_unrelated_edit(self):
+        old = "@pytest.mark.skip\ndef test_a(): ...\n"
+        self.assertIsNone(self.content("tests/test_x.py", old, old + "\n# note\n"))
+
+    def test_suppressions_block_unless_listed(self):
+        for line in ("x = f()  # noqa: E501", "y: int = g()  # type: ignore",
+                     "// eslint-disable-next-line", "// @ts-ignore", "x := 1 //nolint",
+                     "if x:  # pragma: no cover"):
+            with self.subTest(line=line):
+                self.assertIn("suppression", self.content("src/a.py", "", line, "build:green"))
+        self.assertIsNone(self.content("src/gen/a.py", "", "# noqa", "build:green",
+                                       ok=["src/gen/*"]))
+
+    def test_suppressions_of_other_languages_block(self):
+        for rel, line in (("lib/pay.rb", "x = 1 # rubocop:disable Style/Foo"),
+                          ("lib/pay.rb", "# :nocov:"),
+                          ("src/Pay.cs", "#pragma warning disable CS8618"),
+                          ("src/Pay.cs", '[SuppressMessage("x", "y")]'),
+                          ("src/Pay.cs", "[ExcludeFromCodeCoverage]"),
+                          ("src/Pay.cs", "#nullable disable"),
+                          ("src/Pay.php", "/** @phpstan-ignore-next-line */"),
+                          ("src/Pay.php", "/** @psalm-suppress MixedAssignment */"),
+                          ("src/Pay.php", "// phpcs:ignore"),
+                          ("src/Pay.swift", "// swiftlint:disable force_cast"),
+                          ("lib/pay.dart", "// ignore: avoid_print"),
+                          ("src/lib.rs", "#![allow(dead_code)]"),
+                          ("contracts/src/Pay.sol", "// slither-disable-next-line reentrancy-eth"),
+                          ("contracts/src/Pay.sol", "// solhint-disable-next-line")):
+            with self.subTest(line=line):
+                self.assertIn("suppression", self.content(rel, "", line, "build:green"))
+
+    def test_set_up_stages_and_workflow_files_are_exempt(self):
+        self.assertIsNone(self.content("src/a.py", "", "# noqa", "design:skeleton"))
+        self.assertIsNone(self.content(".claude/gh/scripts/x.py", "", "# noqa", "build:green"))
+
+    def test_one_test_per_write_when_cycle_is_test(self):
+        two = "def test_a():\n    pass\n\ndef test_b():\n    pass\n"
+        self.assertIsNone(self.content("tests/test_x.py", "", two))
+        self.assertIn("adds 2 tests", self.content("tests/test_x.py", "", two, cycle="test"))
+        one_more = "def test_a():\n    pass\n"
+        self.assertIsNone(self.content("tests/test_x.py", one_more, two, cycle="test"))
+        js = "it('a', () => {})\nit(\"b\", () => {})\n"
+        self.assertIn("adds 2 tests", self.content("test/a.test.ts", "", js,
+                                                   paths={"tests": ["test/*"]}, cycle="test"))
+
+    def test_one_test_per_write_in_other_languages(self):
+        paths = {"tests": ["spec/*", "tests/*", "Tests/*", "test/*"]}
+        two = {
+            "spec/pay_spec.rb": 'it "pays" do\nend\nit "refunds" do\nend\n',
+            "tests/pay_test.rb": "def test_pays\nend\ndef test_refunds\nend\n",
+            "tests/PayTests.cs": "[Fact]\npublic void Pays() {}\n[Theory]\n[InlineData(1)]\npublic void Refunds(int x) {}\n",
+            "tests/PayTests.java": "@Test\nvoid pays() {}\n@Test\nvoid refunds() {}\n",
+            "tests/PayTest.php": "public function testPays(): void {}\npublic function testRefunds(): void {}\n",
+            "Tests/PayTests.swift": "    func testPays() {}\n    func testRefunds() {}\n",
+            "test/pay_test.dart": "test('pays', () {});\ntestWidgets('refunds', (t) async {});\n",
+        }
+        for rel, text in two.items():
+            with self.subTest(rel=rel):
+                self.assertIn("adds 2 tests", self.content(rel, "", text, paths=paths,
+                                                           cycle="test"))
+        go = "func TestPays(t *testing.T) {}\nfunc testHelper() {}\n"
+        self.assertIsNone(self.content("tests/pay_test.go", "", go, paths=paths, cycle="test"))
+
+    def test_baselines_are_exempt_from_content_rules_only(self):
+        ts = {"tests": ["src/*.test.tsx", "src/**/__snapshots__/*", "e2e/*"],
+              "autotests": ["e2e/*"]}
+        snap = ("exports[`list renders 1`] = `\n<li>test(\"a\")</li>\n<li>it('b')</li>\n"
+                "<li>x.only(1)</li>`;\n")
+        for rel in ("src/list/__snapshots__/list.test.tsx.snap", "e2e/orders.spec.ts-snapshots/a.png",
+                    "e2e/__screenshots__/orders.png", "ios/Tests/__Snapshots__/OrdersTests/a.png",
+                    "test/goldens/orders.png"):
+            with self.subTest(rel=rel):
+                self.assertIsNone(self.content(rel, "", snap, paths=ts, cycle="test"))
+        self.assertIn("adds 2 tests", self.content("src/list.test.tsx", "",
+                                                   "it('a', f)\nit('b', f)\n", paths=ts,
+                                                   cycle="test"))
+        # The path rules still apply: a baseline in a test group is written by its owner only.
+        self.assertIn("belongs to tests",
+                      guard_paths.decide("src/list/__snapshots__/a.snap", "build:green", "ch",
+                                         paths={"tests": ["src/**/__snapshots__/*"]}))
+
+    def test_lint_and_ci_config_only_when_setting_up(self):
+        for rel in (".eslintrc.json", "ruff.toml", ".golangci.yml", ".github/workflows/ci.yml",
+                    ".rubocop.yml", "Directory.Build.props", ".globalconfig", "phpstan.neon",
+                    ".swiftlint.yml", "analysis_options.yaml", "clippy.toml"):
+            with self.subTest(rel=rel):
+                self.assertIn("configures the linter", decide(rel, "build:green", CH))
+                self.assertIn("configures the linter", decide(rel, "design", CH))
+                self.assertIsNone(decide(rel, "design:skeleton", CH))
+        paths = dict(PY, config=["pyproject.toml"])
+        self.assertIn("configures the linter", decide("pyproject.toml", "build:green", CH,
+                                                      paths=paths))
+
+    def test_no_verify_commands_block(self):
+        for cmd in ("git commit --no-verify -m x", "git commit -nm x", "git push --no-verify",
+                    "git -c core.hooksPath=/dev/null commit -m x", "HUSKY=0 git commit -m x"):
+            with self.subTest(cmd=cmd):
+                self.assertIn("skips git hooks", guard_paths.check_command(cmd))
+        for cmd in ("git commit -m 'fix'", "git commit --amend", "ls -n && git status"):
+            with self.subTest(cmd=cmd):
+                self.assertIsNone(guard_paths.check_command(cmd))
+
+
+class MainTests(unittest.TestCase):
+    """The hook as Claude Code runs it: JSON on stdin, exit 2 + stderr on block."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.realpath(self.tmp.name)
+        os.makedirs(os.path.join(self.root, ".claude"))
+        self.script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guard_paths.py")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        os.makedirs(os.path.dirname(os.path.join(self.root, name)), exist_ok=True)
+        with open(os.path.join(self.root, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def run_hook(self, file_path, content="", tool="Write"):
+        event = {"tool_name": tool, "tool_input": {"file_path": file_path, "content": content,
+                                                   "command": file_path}}
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
+        return subprocess.run([sys.executable, "-I", self.script], input=json.dumps(event),
+                              capture_output=True, text=True, env=env, check=False)
+
+    def test_missing_phase_blocks(self):
+        res = self.run_hook(os.path.join(self.root, "README.md"))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn(".claude/phase is missing", res.stderr)
+
+    def test_allowed_write_passes(self):
+        os.makedirs(os.path.join(self.root, ".claude", "gh"))
+        self.write(".claude/gh/paths.ini", "[paths]\n# unit tests\ntests =\n    tests/*\n")
+        self.write(".claude/phase", "build:red\n")
+        self.write(".claude/change", f"{CH}\n")
+        self.assertEqual(self.run_hook(os.path.join(self.root, "tests/test_x.py")).returncode, 0)
+
+    def test_relative_path_and_traversal_are_resolved(self):
+        self.write(".claude/phase", "build:red\n")
+        res = self.run_hook("tests/../src/x.py")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("never work around the guard", res.stderr)
+
+    def test_paths_outside_project_are_not_governed(self):
+        self.write(".claude/phase", "idle\n")
+        outside = os.path.join(os.path.dirname(self.root), "elsewhere.md")
+        self.assertEqual(self.run_hook(outside).returncode, 0)
+
+    def test_missing_paths_file_blocks_code_with_a_hint(self):
+        self.write(".claude/phase", "build:green\n")
+        res = self.run_hook(os.path.join(self.root, "src/x.py"))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("paths.ini", res.stderr)
+
+    def test_protected_file_list_is_read_with_comments(self):
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/protected-interfaces.txt", "# ports\nsrc/application/ports.py  # x\n")
+        res = self.run_hook(os.path.join(self.root, "src/application/ports.py"))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("protected interface", res.stderr)
+
+    def test_change_cycle_test_blocks_two_tests_in_one_write(self):
+        os.makedirs(os.path.join(self.root, ".claude", "gh"))
+        self.write(".claude/gh/paths.ini", "[paths]\ntests = tests/*\n")
+        rows = {"process.tdd_cycle": "test", "tests.scope": "domain",
+                "tests.coverage_domain": "100", "tests.coverage_other": "0",
+                "tests.mutation": "60", "tests.integration": "yes", "stages.security": "yes",
+                "stages.autotests": "yes", "stages.load": "no"}
+        self.write(f"{C}/test-plan.md", "## Quality decisions\n\n| Key | Value | Why |\n"
+                   "|---|---|---|\n" + "".join(f"| {k} | {v} | |\n" for k, v in rows.items()))
+        self.write(".claude/phase", "build:red\n")
+        self.write(".claude/change", f"{CH}\n")
+        target = os.path.join(self.root, "tests/test_x.py")
+        self.assertEqual(self.run_hook(target, "def test_a():\n    pass\n").returncode, 0)
+        res = self.run_hook(target, "def test_a():\n    pass\ndef test_b():\n    pass\n")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("one test RED", res.stderr)
+
+    def test_bash_no_verify_blocks(self):
+        self.write(".claude/phase", "idle\n")
+        res = self.run_hook("git commit --no-verify -m x", tool="Bash")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("skips git hooks", res.stderr)
+        self.assertEqual(self.run_hook("git status", tool="Bash").returncode, 0)
+
+    def test_event_without_path_passes(self):
+        self.write(".claude/phase", "idle\n")
+        res = subprocess.run([sys.executable, "-I", self.script], input='{"tool_input": {}}',
+                             capture_output=True, text=True, check=False,
+                             env=dict(os.environ, CLAUDE_PROJECT_DIR=self.root))
+        self.assertEqual(res.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

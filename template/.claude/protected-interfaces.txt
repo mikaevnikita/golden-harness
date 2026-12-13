@@ -1,0 +1,4 @@
+# Glob patterns (relative to the repo root) of interface files the implementer may not modify.
+# Filled in by the main agent at the end of build:scaffold, from the scaffolder report.
+# One pattern per line; '#' starts a comment. Example:
+# src/app/application/ports.py

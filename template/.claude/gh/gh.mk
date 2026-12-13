@@ -1,0 +1,99 @@
+# .claude/gh/gh.mk — machine gates of the golden-harness workflow (WORKFLOW.md section 3).
+# Engine file (.claude/gh/, never in pr/* branches). Run it as `make -f .claude/gh/gh.mk <gate>`.
+# It composes the project's command targets (build, lint, types, arch, test, test-fast, mutate,
+# mutate-incr, autotests, loadtests) from .claude/gh/commands.mk, filled when the skeleton is
+# built (new project) or adopted from the repository's own build (existing project): a target
+# there may call the project's own Makefile, npm script, gradle task, ... The repository's own
+# build files are never changed by the workflow.
+#
+# The quality decisions in force (the active change's `## Quality decisions` in test-plan.md,
+# else the project defaults in .claude/gh/defaults.ini) are exported to those targets:
+# GH_COVERAGE_DOMAIN, GH_COVERAGE_OTHER, GH_MUTATION (percent; 0 = off), GH_TEST_SCOPE
+# (domain | all), GH_INTEGRATION (yes | no), GH_TDD_CYCLE. The project's `test` and `mutate*`
+# commands take their thresholds from them.
+#
+# An adopted project (existing code; [project] kind = adopted in defaults.ini, .claude/gh/adopt.md)
+# also gets GH_PROJECT_KIND = adopted and GH_BASE, the commit the work started from (merge-base
+# of HEAD and GH_BASE_BRANCH): its commands measure coverage, lint and types on the files
+# changed since GH_BASE (`git diff --name-only --diff-filter=ACMR $GH_BASE`), not on old code.
+
+CHANGE   ?= $(shell cat .claude/change 2>/dev/null)
+OPENSPEC ?= openspec
+PYTHON   ?= python3 -I
+PR_DIR   ?= ../$(notdir $(CURDIR)).pr-$(CHANGE)
+QUALITY_ENV := $(shell $(PYTHON) .claude/gh/scripts/gh_quality.py env $(if $(CHANGE),--change $(CHANGE)) 2>/dev/null)
+$(foreach v,$(QUALITY_ENV),$(eval export $(v)))
+GH_MUTATION ?= 60
+ifeq ($(GH_PROJECT_KIND),adopted)
+export GH_BASE := $(shell git merge-base HEAD $(GH_BASE_BRANCH) 2>/dev/null)
+endif
+GH_MK    := .claude/gh/gh.mk
+SUB      := $(MAKE) --no-print-directory -f $(GH_MK)
+
+-include .claude/gh/commands.mk
+
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gh-change gh-selftest
+
+gh-change:
+	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
+
+## gate-fast: unit tests of the affected code, after every edit
+gate-fast:
+	$(SUB) test-fast
+
+## gate-quality: the defaults and the change's Quality decisions are valid; values looser than
+## the project default are printed as notes (the G2b card names them); the agents' models match
+## [models] of defaults.ini
+gate-quality:
+	$(PYTHON) .claude/gh/scripts/gh_quality.py check $(if $(CHANGE),--change $(CHANGE))
+	$(PYTHON) .claude/gh/scripts/gh_models.py check
+
+## gate-contract: api/openapi.yaml is a valid OpenAPI document and passes the contract linter
+## (skipped when the project has no contract)
+gate-contract:
+ifneq ($(wildcard api/openapi.yaml),)
+	$(SUB) contract
+endif
+
+## gate-task: end of a task (iteratively) or of build:code (at-once)
+gate-task: gh-change gate-quality gate-contract
+	$(SUB) lint types arch test
+ifneq ($(GH_MUTATION),0)
+	$(SUB) mutate-incr
+endif
+	$(OPENSPEC) validate $(CHANGE) --strict
+
+## gate-plan: every scenario has a test-plan row and a task, every task has a Demo line, the
+## Quality decisions table is complete and valid, every required test (RT:) of the enabled
+## rule packs is planned or marked n/a with a reason, the contract lints (checked before G2b)
+gate-plan: gh-change gate-contract
+	$(PYTHON) .claude/gh/scripts/trace_check.py plan --change $(CHANGE)
+	$(PYTHON) .claude/gh/scripts/trace_check.py required --change $(CHANGE)
+
+## gate-trace: every scenario has a test carrying its ID, and no test carries an unknown ID
+gate-trace: gh-change
+	$(PYTHON) .claude/gh/scripts/trace_check.py tests --change $(CHANGE)
+
+## gate-verify: the quality part of verify, run by the orchestrator: gate-task + every task
+## closed + full domain mutation. Trace, autotests and load are run by the check-* agents in
+## parallel.
+gate-verify: gate-task
+	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
+ifneq ($(GH_MUTATION),0)
+	$(SUB) mutate
+endif
+
+## gate-security: the latest build:security report has every part of the fp-check method for
+## every candidate (standard, or deep while a fintech or crypto pack is enabled)
+gate-security: gh-change
+	$(PYTHON) .claude/gh/scripts/security_check.py report --change $(CHANGE)
+
+## gate-release: the PR worktree, copied clean, builds and passes without the workflow
+## (build, lint, types, arch, test, openspec validate; the heavy checks ran in verify)
+gate-release: gh-change
+	$(PYTHON) .claude/gh/scripts/release_clean.py verify --dir $(PR_DIR)
+
+## gh-selftest: tests of the workflow's own hooks and scripts
+gh-selftest:
+	$(PYTHON) -m unittest discover -s .claude/hooks -p 'test_*.py'
+	$(PYTHON) -m unittest discover -s .claude/gh/scripts -p 'test_*.py'

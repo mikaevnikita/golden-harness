@@ -1,0 +1,40 @@
+# Contributing to golden-harness
+
+Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welcome.
+
+## Where things are
+
+- `template/` is what `/gh-setup` copies into a repository: the rules (`.claude/gh/WORKFLOW.md`),
+  profiles, rule packs, skills, agents, hooks and scripts.
+- `skills/gh-setup/` and `bin/golden-harness` are installed once per machine by `install.sh`.
+- `template/.claude/gh/vendor/` holds third-party skills. Never edit them in place: re-vendor
+  from upstream and update the commit in their `NOTICE.md`.
+
+## Trying a change
+
+1. Clone the repository and start Claude Code in a test repository with
+   `GOLDEN_HARNESS_DIR=<your clone>` set, then run `/gh-setup` (or `/gh-setup update`).
+2. Run the workflow's own tests from `template/`:
+
+   ```bash
+   make -f .claude/gh/gh.mk gh-selftest
+   ```
+
+   They use only Python 3.9+ and the standard library. They must never touch your real
+   `~/.claude`; CI runs them with a throwaway `HOME`.
+3. After changing the schema in `template/openspec/schemas/tdd-clean/`, run
+   `openspec schema validate tdd-clean`.
+
+## Pull requests
+
+- One topic per PR, with a short description of what changed and why.
+- New behaviour of a hook or a script comes with a test next to it (`test_*.py`).
+- A new rule pack follows `template/.claude/gh/rules/README.md`: the four sections *Rules*,
+  *Required tests* (`RT:` IDs), *Tooling*, *Review checklist*.
+- Keep the docs in plain English: short sentences, no marketing words.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+
+## Licence
+
+By contributing you agree that your contribution is licensed under the project's
+[LICENSE](LICENSE).

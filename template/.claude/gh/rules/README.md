@@ -1,0 +1,111 @@
+# Rule packs
+
+A rule pack is a short Markdown file with rules for one concern. Packs are opt-in: a project
+enables the packs that apply to its components. Rules in an enabled pack are as binding as
+`WORKFLOW.md`.
+
+## Layout
+
+```
+.claude/gh/rules/
+├── common/          every component: observability, feature-flags, security-baseline,
+│                    external-integrations
+├── backend/         http-api, db-concurrency, queues-workers
+├── web/             a11y (WCAG 2.2 AA), web-security, performance, ui-states, forms
+├── mobile/          platform-guidelines, offline-sync, secure-storage, store-policies,
+│                    security (OWASP MASVS)
+├── desktop/         os-conventions, packaging-signing, ipc-security
+├── game/            game-loop, saves, performance-budget
+├── smart-contract/  contract-security, upgrades-deploy
+└── domain/
+    ├── fintech/     money-ledger, payments, fx-precision, business-time, kyc-aml, pci,
+    │                strong-auth
+    └── crypto/      chain-amounts, finality-reorgs, tx-lifecycle, key-management, addresses
+```
+
+A profile (`.claude/gh/profiles/<profile>.md` → *Default rule packs*) lists the packs a
+component of that kind usually needs. Packs from another folder can be enabled too: a mobile
+app with forms enables `web/forms.md` and `web/ui-states.md`; a worker that moves money
+enables `domain/fintech/money-ledger.md`.
+
+## Format
+
+Every pack has a title, one paragraph saying when it applies, and four sections in this order:
+
+1. `## Rules` — numbered rules (sub-headings allowed).
+2. `## Required tests` — one bullet per test, each starting with a stable ID:
+   `` `RT:<pack-path>/<slug>` `` where `<pack-path>` is the path under `.claude/gh/rules/` without `.md`
+   (e.g. `` `RT:domain/fintech/money-ledger/reconciliation` ``). Slugs are kebab-case and never
+   change once a project uses them; a removed test keeps its ID retired.
+3. `## Tooling` — the linter rule or tool that enforces each rule, or "review only".
+4. `## Review checklist` — what `reviewer` (and `ui-reviewer` for UI packs) checks.
+
+External standards (WCAG, OWASP, PCI DSS, platform guidelines) are summarised in the pack with
+their version and a link. Agents never fetch them at run time.
+
+## Enabling packs
+
+The **source of truth is the `@rules/...` import lines in `.claude/gh/PROJECT.md` → *Rule packs***. They
+are what loads into every session, and `.claude/gh/scripts/trace_check.py required` reads them. The
+*Components* table in `.claude/gh/PROJECT.md` also lists each component's packs. That column is
+documentation for people and must list the same packs; the tools do not read it.
+
+To enable a pack, add its import line, e.g. `@rules/domain/fintech/payments.md`. To disable
+one, delete the line. Enabling or disabling a pack is the owner's decision. It is proposed in
+design part 1 (stack and topics) and recorded in `.claude/gh/PROJECT.md`.
+
+What enabling a pack does:
+- Its rules bind every agent (`WORKFLOW.md` intro).
+- `make -f .claude/gh/gh.mk gate-plan` (G2b) requires every `RT:` ID of every enabled pack to appear in the
+  change's `test-plan.md`, either in a row or on its own line
+  `RT:<id> — n/a: <reason>` (`.claude/gh/scripts/trace_check.py required`). A missing ID fails the gate.
+- Enabling any `.claude/gh/rules/domain/fintech/` or `.claude/gh/rules/domain/crypto/` pack makes
+  `stages.security = yes` mandatory. `make -f .claude/gh/gh.mk gate-quality` fails when it is `no`
+  (`.claude/gh/scripts/gh_quality.py check`).
+
+## Precedence
+
+**domain pack > profile pack > common pack.** When two packs disagree, the more specific one
+wins: `domain/` over `backend/`, `web/`, `mobile/`, `desktop/`, `game/` or `smart-contract/`,
+and those over `common/`. Every conflict the project actually meets is recorded in an ADR
+(`openspec/adr/`) that names both rules and the winner. Two packs at the same level settle a
+conflict in an ADR, or in the packs themselves when the conflict is standing. An example of a
+standing one: `domain/crypto/chain-amounts.md` overrides the `BIGINT` rule of
+`domain/fintech/money-ledger.md` for on-chain amounts, and both packs say so.
+
+## Loading only for matching files (fullstack repositories)
+
+`@` imports in `.claude/gh/PROJECT.md` load at session start for every task. In a repository with several
+components (e.g. a backend and a web app), the web packs then sit in context while backend
+code is edited. Claude Code can scope rules to paths instead:
+
+- Files in `.claude/rules/` (searched recursively) with YAML front matter like the example
+  below load only when Claude reads or edits a file that matches one of the globs. Rules
+  without `paths:` load at launch like `CLAUDE.md`.
+
+  ```
+  ---
+  paths:
+    - "web/**/*.{ts,tsx}"
+  ---
+  ```
+- `paths` is the only front-matter field Claude Code reads. Invalid YAML makes the rule load
+  unconditionally. Patterns are relative to the project root. Symlinks into `.claude/rules/`
+  work.
+- `@` imports are never path-scoped: an imported file always loads with its parent.
+
+Source: Claude Code documentation, "Manage Claude's memory", sections *Path-specific rules*
+and *Rule frontmatter reference* (https://code.claude.com/docs/en/memory). Quote: "These
+conditional rules only apply when Claude is working with files matching the specified
+patterns". It loads "when Claude uses the Read, Write, or Edit tool on a matching file". To
+check what loaded in a session, use `/context` or the `InstructionsLoaded` hook.
+
+How this template uses it: the import lines in `.claude/gh/PROJECT.md` stay the source of truth for
+gates. In a fullstack repository the owner may additionally put a path-scoped wrapper in
+`.claude/rules/<component>.md`. The wrapper has the component's `paths:` globs (the same as in
+`.claude/gh/paths.ini`) and copies or symlinks its packs, and the pack's import line then
+leaves `.claude/gh/PROJECT.md`. In that case keep the line in `.claude/gh/PROJECT.md` → *Rule packs* as a code
+span, `` `@rules/<pack>.md` (path-scoped) ``. Claude Code does not evaluate imports inside
+code spans, and `trace_check.py required` reads both forms, so the required tests still
+apply. This is optional. Plain imports are simpler and always correct; they cost
+context, not correctness.
