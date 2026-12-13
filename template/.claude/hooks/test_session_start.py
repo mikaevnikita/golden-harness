@@ -77,7 +77,7 @@ class SessionStartTests(unittest.TestCase):
     def test_new_project_points_to_gh_shape(self):
         self.write(".claude/phase", "init\n")
         out = self.run_hook()
-        self.assertIn("Owner settings: not set; the first /gh-shape", out)
+        self.assertIn("Owner settings: not set; /gh-shape asks", out)
         self.assertIn("built-in defaults (recorded after the first G2b)", out)
         self.assertIn("Skeleton: not built yet", out)
         self.assertIn("Workflow not set up yet: run /gh-shape", out)

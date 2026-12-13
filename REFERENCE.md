@@ -69,12 +69,12 @@ is touched. A given release: `… | sh -s -- --ref v1.0.0`. Working on golden-ha
 | `golden-harness uninstall` | removes the skill, the command and `~/.golden-harness`; repositories keep their copy |
 | `golden-harness where` | the install folder |
 
-**2. In a repository** — in the root of a git repository with a clean working tree, start
-Claude Code and run:
+**2. In a project folder** — in the root of a project (a git repository, or a folder `/gh-setup`
+will `git init`), start Claude Code and run:
 
 | Command | What it does |
 |---|---|
-| `/gh-setup` | copies the workflow from the machine's version: shows what will be installed, asks the mode, installs, checks |
+| `/gh-setup` | copies the workflow from the machine's version: one card with what will happen and one question (install, which mode), then installs, checks and, in shared mode, commits only the workflow's files |
 | `/gh-setup update` | brings the repository to the machine's version (run `golden-harness update` first to get a newer one); your project files stay, files of the engine you changed are saved to `.claude/gh/backup/<old version>/` first |
 | `/gh-setup doctor` | checks the installation (files, hooks, settings, versions) |
 | `/gh-remove` (in the repository) | removes the workflow and its `/gh-*` skills after showing what goes; your code, specs in `openspec/` and `CLAUDE.md` stay. Restart Claude Code afterwards |
@@ -298,7 +298,7 @@ The full table of transitions is in `.claude/gh/WORKFLOW.md` section 4.
 
 ### Owner channel
 
-The first `/gh-shape` asks for the channel. To switch later:
+`/gh-setup` asks for the channel right after the install. To switch later:
 `python3 .claude/gh/scripts/gh_quality.py set owner.channel terminal` (or `plannotator`).
 
 Every question in the chat — the interview, edge cases, non-functional values, gate decisions
@@ -336,7 +336,7 @@ TDD is always on. `tdd_cycle = task` (default) writes a task's tests, then its c
 
 ### Languages
 
-The first `/gh-shape` asks three languages, each on its own: **chat** (messages and gate
+`/gh-setup` asks three languages right after the install, each on its own: **chat** (messages and gate
 cards), **documents** (proposal, specs, design, test plan, ADRs, glossary, reports) and
 **commits** (commit messages, the PR text, CHANGELOG; the Conventional Commits type and scope
 stay English). They are printed at every session start; change one with

@@ -1,13 +1,13 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository asks the chat, documents and commits languages and the owner channel and sets OpenSpec up. Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values), the lane, proposal.md and delta specs whose scenarios are the acceptance criteria, openspec/glossary.md, and a builder check. Ends at G1.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values), the lane, proposal.md and delta specs whose scenarios are the acceptance criteria, openspec/glossary.md, and a builder check. Ends at G1.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
 
 Preconditions, by the current stage:
-- `init` or no `.claude/phase` (a fresh repository): do `.claude/gh/bootstrap.md` first (two
-  questions, OpenSpec, components and profiles, then `idle`), then start the change below.
+- `init` or no `.claude/phase` (a fresh repository): do `.claude/gh/bootstrap.md` first (OpenSpec,
+  components and profiles, then `idle`; the owner settings only if `/gh-setup` left them empty), then start the change below.
 - `idle`: start a new change (*Start* below). No argument is needed; anything in `$ARGUMENTS`
   is the owner's description of what to build.
 - `shape` with the same change: resume where the files show you stopped.

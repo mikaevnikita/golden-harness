@@ -170,11 +170,18 @@ class InstallTest(unittest.TestCase):
         self.assertIn("reviewer.md", out)
         self.assertFalse(os.path.exists(os.path.join(self.repo, gh_install.INSTALL_FILE)))
 
-    def test_a_dirty_tree_blocks_apply(self):
-        put(self.repo, "src/app.py", "x = 2\n")
+    def test_uncommitted_changes_in_the_paths_it_writes_block_apply(self):
+        put(self.repo, ".claude/settings.json", "{}\n")
         code, out = self.cli("apply")
         self.assertEqual(code, 2)
         self.assertIn("uncommitted", out)
+
+    def test_other_uncommitted_work_does_not_block_apply_and_stays_untouched(self):
+        put(self.repo, "src/app.py", "x = 2\n")
+        put(self.repo, "Payments.pdf", "pdf\n")
+        self.assertEqual(self.cli("apply")[0], 0)
+        with open(os.path.join(self.repo, "src/app.py")) as f:
+            self.assertEqual(f.read(), "x = 2\n")
 
     def test_update_backs_up_local_edits_keeps_project_files_and_drops_old_files(self):
         self.assertEqual(self.cli("apply")[0], 0)

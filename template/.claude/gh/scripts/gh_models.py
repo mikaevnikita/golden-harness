@@ -3,7 +3,7 @@
 
 Each step (the main session and every agent of `.claude/agents/`) runs on `<model>/<effort>`:
 model `haiku | sonnet | opus | fable`, effort `low | medium | high | xhigh | max`. The owner
-picks a preset on the first /gh-shape (`.claude/gh/bootstrap.md`) and may change any step
+picks a preset in /gh-setup (`.claude/gh/bootstrap.md`) and may change any step
 later. Presets:
 
   balanced  thinking steps on Opus, writing steps on Sonnet, test runs on Haiku (default)
@@ -18,10 +18,12 @@ Two extra keys:
   runs in a row on the same task (balanced, economy: opus; max: fable).
 
 Claude Code reads models from its own files, so `apply` writes them there:
-- `model:` and `effort:` in the frontmatter of each `.claude/agents/<agent>.md`;
+- `model:` and `effort:` in the frontmatter of each `.claude/agents/<agent>.md` (Claude Code
+  reloads agent files, so the next subagent uses them without a restart);
 - `"model"` and `"effortLevel"` (the main session) in `.claude/settings.json`
-  (`.claude/settings.local.json` when the workflow is installed in `local` mode); they take
-  effect from the next session (or `/model` now). `effortLevel` has no `max`.
+  (`.claude/settings.local.json` when the workflow is installed in `local` mode); Claude Code
+  reads `model` only at session start: it takes effect from the next session (or `/model`
+  now), never a reason to ask for a restart. `effortLevel` has no `max`.
 The built-in Explore agent (/gh-explain) has no file: the skill passes `get explore` as the
 Agent tool's `model`.
 
@@ -253,7 +255,7 @@ def summary(root):
     """One line for the session start and /gh-status: steps grouped by value."""
     values, preset, packs, problems = effective(root)
     if preset is None:
-        return ("Models: not chosen yet (the first /gh-shape asks; agents inherit the "
+        return ("Models: not chosen yet (/gh-setup asks; agents inherit the "
                 "session model).")
     groups = {}
     for step in STEPS:

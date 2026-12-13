@@ -24,7 +24,7 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 
 | Stage | Next |
 |---|---|
-| `init` | `/gh-shape` (asks languages and channel first) |
+| `init` | `/gh-shape` (sets OpenSpec up first) |
 | `idle` | `/gh-shape`, or `/gh-fix` |
 | `shape` | `/gh-shape` (resume) |
 | `design`, `design:skeleton`, `design:plan` | `/gh-design` |

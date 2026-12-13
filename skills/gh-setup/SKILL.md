@@ -26,40 +26,55 @@ properly and give the install line from its README. The version on the machine i
 
 ## 1. Preconditions
 
-- The session's folder is the root of a git repository (`git rev-parse --show-toplevel` equals
-  it). Not a repository → offer `git init` and stop until the user says yes.
 - `python3 --version` >= 3.9 and `make --version` work; otherwise say what is missing and stop.
-- The working tree is clean (`git status --porcelain` empty); otherwise ask the user to commit
-  or stash first. Never stash or commit for them without asking.
+- Not a git repository (`git rev-parse --show-toplevel` fails) → do not ask yet: `git init` is
+  one line of the install card below (an empty repository, nothing committed). A sub-folder of
+  a repository → say to open Claude Code at its root and stop.
+- Uncommitted work is not a problem: the installer touches only `.claude/`, `openspec/` and
+  `.gitignore`, and refuses only when those have uncommitted changes (then ask the user to
+  commit or stash them; never do it for them).
 
 ## 2. `install` (the default)
 
-1. Plan: `gh_install.py plan --target . --json`. Read `mode`, `detect`, `engine.conflict`,
-   `problems`, `notes`.
-2. Mode — one `AskUserQuestion` (recommendation first):
-   - **local** (recommended when `detect.has_code`): nothing of the workflow is committed; its
-     files are listed in `.git/info/exclude`, the hooks go to `.claude/settings.local.json`.
-     The team sees only the code changes and clean PRs. Right for trying it in a team repository.
-   - **shared** (recommended for a new or personal repository): the workflow is committed on
-     `gh/*` branches so every clone has it; PR branches are still built without it.
-   If the user chose shared and the current branch is not `gh/*`, create `gh/setup`
-   (`git switch -c gh/setup`) before applying.
-3. Show the setup card: `gh_install.py plan --target . --mode <mode>` prints it. Explain in two
-   or three plain lines what will happen: the files land in `.claude/gh/`, `.claude/agents/`,
-   `.claude/skills/gh-*`, `.claude/hooks/`, `.claude/rules/golden-harness.md` and
-   `openspec/schemas/tdd-clean/`; the root `CLAUDE.md`, the build files and CI are not touched.
-   A `STOP:` line (a conflict: a file of the team with the same path, e.g. its own agent named
-   `reviewer.md`) is shown as is; resolving it is the user's decision (rename theirs, or skip
-   installing) — never overwrite their file.
-4. Ask "Install?" (`AskUserQuestion`, yes / no). On yes:
-   `gh_install.py apply --target . --mode <mode>`, then `gh_install.py doctor --target .`.
-5. Shared mode: propose one commit on `gh/setup` (`chore: add golden-harness workflow`) and
-   make it only after the user's yes.
-6. Finish with three lines: what was installed (version, mode), that Claude Code must be
-   restarted in this folder (hooks, agents and rules load at session start), and that the next
-   step is `/gh-shape` (it asks languages, channel and models, sets OpenSpec up, and for an
-   existing codebase adopts it: the team's own commands become the gates' commands, quality is
-   measured on changed code only).
+**One card, one question to install**, then the owner settings (two question calls), then one
+restart. Nothing else is asked.
+
+1. Plan: `gh_install.py plan --target . --json`. Read `mode` (the recommendation: **local**
+   when there is code, **shared** when there is none), `engine.conflict`, `problems`, `notes`.
+   No repository yet → the plan cannot run before `git init`; recommend **shared** if the
+   folder has no source code (documents such as a PDF are not code), otherwise **local**, and
+   run the plan right after `git init` in step 5, before `apply` (stop and report if it then
+   shows a problem).
+2. A `STOP:` line or a problem other than uncommitted changes → show it as is and stop; a
+   conflict (a team file with the same path, e.g. its own `reviewer.md`) is the user's call,
+   never overwrite their file.
+3. The card, at most 6 short lines, in the user's language:
+   - `golden-harness <version> → <folder>`, mode `<mode>` and what it means in half a line
+     (shared: the workflow is committed on a `gh/setup` branch; local: nothing of it is
+     committed, the team sees only code and clean PRs);
+   - the steps that will run, only those that apply: `git init`; `git switch -c gh/setup`;
+     install; one commit `chore: add golden-harness workflow` (shared only, workflow paths only);
+   - what is added: about N files in `.claude/` and `openspec/schemas/`, hooks in
+     `.claude/settings.json` (or `settings.local.json` in local mode), Claude attribution off;
+   - what is left alone: `CLAUDE.md`, build files, CI, and every other file of the folder.
+4. One `AskUserQuestion`: "Install?" with the options **Install (<mode>)** (recommended),
+   **Install (<the other mode>)**, **Cancel**.
+5. On an install answer, run the steps without further questions:
+   `git init` (if needed) → `git switch -c gh/setup` (shared, when not on `gh/*`) →
+   `gh_install.py apply --target . --mode <mode>` → `gh_install.py doctor --target .`.
+6. **Owner settings**, right after the install, before the commit: do steps 1 (languages,
+   owner channel — with installing Plannotator when chosen and missing — and the models
+   preset, in two `AskUserQuestion` calls) and 2 (output style) of the installed
+   `.claude/gh/bootstrap.md`, exactly as written there; skip the `/reload-plugins` request:
+   the restart below loads the plugin. Then (shared)
+   `git add -- .claude openspec .gitignore && git commit -m "chore: add golden-harness workflow"`.
+   Never `git add -A`: the user's other files stay uncommitted.
+7. Finish with three lines: what was installed (version, mode, languages, channel, models,
+   the commit), that Claude Code must be restarted in this folder once (the workflow rules,
+   agents and plugins load at session start; this is the only restart), and that the next
+   step is `/gh-shape` with the task (it sets OpenSpec up and the components; for an existing
+   codebase it adopts it: the team's own commands become the gates', quality is measured on
+   changed code only).
 
 ## 3. `update`
 
@@ -68,7 +83,7 @@ Compare `$T/.claude/gh/VERSION` with `version` in `.claude/gh/install.ini`. An i
 its engine in `.claude/wf/` instead (`plan` prints `legacy layout`): say that the update first
 moves it to `.claude/gh/` and removes the old `/wf-*` skills, then go on as below. The same → say so,
 and that `golden-harness update` in a terminal fetches a newer release for the machine (then
-run `/gh-setup update` again); stop. Else: clean tree check,
+run `/gh-setup update` again); stop. Else: the uncommitted-changes check of section 1,
 `gh_install.py plan --target . --for update`, show the card (what is
 updated, which locally changed engine files are saved to `.claude/gh/backup/<old version>/`
 before being replaced, what is removed), ask "Update?", then `gh_install.py update --target .`

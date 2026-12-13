@@ -3,7 +3,7 @@
 
 `defaults.ini` has three sections read here (a fourth, `[models]`, belongs to
 `.claude/gh/scripts/gh_models.py`):
-- `[owner]` — chat, documents and commits language, owner channel; asked on the first /gh-shape.
+- `[owner]` — chat, documents and commits language, owner channel; asked by /gh-setup.
 - `[project]` — `kind` (`new`: built from the skeleton; `adopted`: existing code the workflow
   was added to, quality measured on changed code only, `.claude/gh/adopt.md`) and `base` (the
   branch changes are measured against, e.g. `main`); set by the first /gh-shape.

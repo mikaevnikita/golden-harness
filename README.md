@@ -55,9 +55,9 @@ cd your-repo && claude
 ```
 
 ```text
-> /gh-setup          shows what will be added, asks the mode, installs, checks
+> /gh-setup          one card, one yes; then languages, channel, models
   (restart Claude Code and accept the workspace trust dialog)
-> /gh-shape          describe the task; the first run also asks languages, channel and models
+> /gh-shape          describe the task; the first run also sets OpenSpec up
 ```
 
 From there, `/gh-status` always tells you what comes next. To take it out: `/gh-remove` in the

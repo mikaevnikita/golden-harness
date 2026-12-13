@@ -63,6 +63,7 @@ PROJECT_FILES = {
 SETTINGS_SOURCE = ".claude/settings.json"
 OUR_ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
 SETTINGS = {"local": ".claude/settings.local.json", "shared": ".claude/settings.json"}
+WRITES = (".claude", "openspec", ".gitignore")  # every path apply/update may change
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
 STATE_FILES = [".claude/change", ".claude/fix-round"]
 REPORT_DIRS = ["docs/build/", "docs/verify/", "docs/release/", "docs/explain/", ".scratch/"]
@@ -393,10 +394,11 @@ def make_plan(target, source, mode=None, action="apply", allow_dirty=False, lega
     mode = mode or old_mode or ("local" if found["has_code"] else "shared")
     if mode not in SETTINGS:
         raise Refused("mode must be local or shared")
-    dirty = [l for l in git(target, "status", "--porcelain").splitlines()]
+    # only what the installer writes must be clean: other uncommitted work is never touched
+    dirty = git(target, "status", "--porcelain", "--", *WRITES).splitlines()
     if dirty and not allow_dirty:
-        problems.append(f"the working tree has {len(dirty)} uncommitted change(s): commit or "
-                        "stash them first (or --allow-dirty)")
+        problems.append(f"{len(dirty)} uncommitted change(s) in the paths the workflow writes "
+                        f"({', '.join(WRITES)}): commit or stash them first (or --allow-dirty)")
     branch = git(target, "branch", "--show-current", check=False).strip()
     if mode == "shared" and not branch.startswith("gh/"):
         notes.append(f"shared mode on branch `{branch or 'detached'}`: commit the workflow on a "

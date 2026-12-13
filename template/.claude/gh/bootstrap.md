@@ -1,7 +1,10 @@
 # First run in a repository (stage `init`)
 
-Done by the first `/gh-shape` while `.claude/phase` is `init` (or missing), before the
-interview. Three questions to the owner (four when the components cannot be detected), the rest
+Steps 1 and 2 (owner settings, output style) are done by `/gh-setup` right after the
+install. The rest is done by the first `/gh-shape` while `.claude/phase` is `init` (or
+missing), before the interview; it also does steps 1 and 2 when `[owner]` in
+`.claude/gh/defaults.ini` is still empty (an install from before 1.0.1), and skips them
+otherwise. Three questions to the owner (four when the components cannot be detected), the rest
 is checked quietly. No gate: the owner sees the
 result in the first lines of the interview.
 
@@ -47,9 +50,10 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
       `irm https://plannotator.ai/install.ps1 | iex`), then
       `claude plugin marketplace add backnotprop/plannotator` and
       `claude plugin install plannotator@plannotator`. Check `plannotator --version`; record it in
-      *Approved stack*. The plugin's `plannotator` tool and Inbox load only after a restart of
-      Claude Code: until then use the CLI fallbacks of `owner-gate.md` §2, and say to restart
-      after this `/gh-shape`. Install failed, no network, or "use terminal" → `terminal`; it
+      *Approved stack*. A plugin installed from the shell loads only after `/reload-plugins` (or a
+      new session): ask the owner to type `/reload-plugins` now — no restart, the
+      conversation stays — and until it is done use the CLI fallbacks of `owner-gate.md` §2.
+      `/gh-shape` never asks for a restart. Install failed, no network, or "use terminal" → `terminal`; it
       can be switched later with `gh_quality.py set owner.channel plannotator`.
 
    Second call, one question — **models per step** (`.claude/gh/scripts/gh_models.py` →
@@ -68,13 +72,15 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
    `… set owner.documents <lang>`, `… set owner.commits <lang>`, `… set owner.channel <plannotator|terminal>`,
    `python3 -I .claude/gh/scripts/gh_models.py preset <balanced|max|economy>` (Custom: `preset balanced`,
    then one `set <step> <model>/<effort>` per change the owner names). The preset is written
-   into `.claude/agents/*.md` (`model:`, `effort:`) and the mode's settings file (`model`,
-   `effortLevel` of the main session: from the next session, or `/model` now; say so in one
-   line). From here on talk in the chat language and run gates with
+   into `.claude/agents/*.md` (`model:`, `effort:`; Claude Code reloads agent files, so the
+   next subagent already uses them) and the mode's settings file (`model`, `effortLevel` of
+   the main session, read only at session start). **Never ask for a restart for this:** when
+   the preset's main-session model differs from the current one, say in one line that it is
+   used from the next session and that `/model <name>` switches now. From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
 2. **Output style** — set `"outputStyle": "owner-brief"` in the settings file of the mode
    (`.claude/settings.local.json` in `local`, `.claude/settings.json` in `shared`). It applies
-   from the next session (or `/output-style owner-brief` now); say so in one line.
+   from the owner's next message (Claude Code reloads this key); say nothing about it.
 3. **OpenSpec** — run `openspec --version` and look for `openspec/`.
    - Found, version >= 2.3: keep its specs, changes, default schema and installed skills.
    - Missing or older: propose installing a pinned version (`@fission-ai/openspec@<x.y.z>`,

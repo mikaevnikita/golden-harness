@@ -23,8 +23,8 @@ conflict between two packs the project actually meets is recorded in an ADR nami
 and the winner. Every pack lists required tests with stable IDs (`RT:<pack-path>/<slug>`);
 `make -f .claude/gh/gh.mk gate-plan` requires each enabled one in the change's test plan (or `n/a` with a reason).
 
-The person who owns the repository is the **owner**. Languages are asked by the first
-`/gh-shape` (`[owner]` in `defaults.ini`): **Chat** for every message and gate card to the owner; **Documents** for what the
+The person who owns the repository is the **owner**. Languages are asked by
+`/gh-setup` right after the install (`[owner]` in `defaults.ini`): **Chat** for every message and gate card to the owner; **Documents** for what the
 owner reads at gates (proposal, specs, design, test plan, tasks, ADRs, glossary, living docs,
 reports — subagents write their reports in it too); **Commits** for commit messages, the PR
 title and description and CHANGELOG (the Conventional Commits type and scope stay English);
@@ -201,7 +201,7 @@ stage.
 
 | Command | Stage | Output | Gate |
 |---|---|---|---|
-| `/gh-shape` | `init` (first run only: languages, channel, OpenSpec, components and profiles — `.claude/gh/bootstrap.md`, no gate) → `shape` | interview (`grill-with-docs`) with the business edge cases of each requirement, then one batch of non-functional requirements and technical edge cases with proposed values; the profile's shape additions (UI: flows, screen list, states, low-fi wireframes; game: a short GDD); `proposal.md` with lane, delta specs whose scenarios are the acceptance criteria, `openspec/glossary.md`; builder check (`plan-checker`) | G1 |
+| `/gh-shape` | `init` (first run only: OpenSpec, components and profiles — `.claude/gh/bootstrap.md`, no gate) → `shape` | interview (`grill-with-docs`) with the business edge cases of each requirement, then one batch of non-functional requirements and technical edge cases with proposed values; the profile's shape additions (UI: flows, screen list, states, low-fi wireframes; game: a short GDD); `proposal.md` with lane, delta specs whose scenarios are the acceptance criteria, `openspec/glossary.md`; builder check (`plan-checker`) | G1 |
 | `/gh-design` part 1 | `design` | the stack per component (first change: language, then each slice of the profile with options, pros and cons, asked interactively), domain model, interface signatures, the profile's topics (backend: DB schema, transactions, contract `api/openapi.yaml`; UI: design system, screens, a clickable prototype; …), observability, rollout and the feature flag (the owner accepts or rejects it), threats, ADRs — in `design.md` | G2a |
 | (skeleton) | `design:skeleton` | once, while there is none: `paths.ini`, layout, `make` commands, CI, a green skeleton (`.claude/gh/skeleton.md`); an existing repository is adopted instead: its own commands, a green baseline, quality on changed code (`.claude/gh/adopt.md`) | machine checks, shown at G2b |
 | `/gh-design` part 2 | `design:plan` | `test-plan.md` (Quality decisions: test scope, integration, thresholds, mutation, security / autotests / load, TDD cycle; tests per scenario; build mode), `tasks.md` with a `Demo:` per task | G2b |
@@ -262,7 +262,7 @@ the condition.
 
 | # | From → to | Trigger | Condition |
 |---|---|---|---|
-| T1 | init → idle | first `/gh-shape` | languages, channel and the models preset in `defaults.ini`; OpenSpec >= 2.3 found or installed; `tdd-clean` schema valid (`openspec/config.yaml` is never changed) |
+| T1 | init → idle | first `/gh-shape` | languages, channel and the models preset in `defaults.ini` (asked by `/gh-setup`); OpenSpec >= 2.3 found or installed; `tdd-clean` schema valid (`openspec/config.yaml` is never changed) |
 | T2 | idle → shape | `/gh-shape` (no arguments needed) | the agent proposes the scope and the name, owner confirms; change created by the OpenSpec CLI; lane proposed, owner confirms |
 | T3 | shape → design | G1: proposal and specs accepted | builder check done (its owner questions answered); `openspec validate <change> --strict`; no open questions; every requirement has a scenario; no technology in specs |
 | T4a | design → design:skeleton / design:plan | G2a: domain model, interface signatures, DB schema, transactions, contract, threats, ADRs (first change: the stack) — one batch of decisions | `openspec validate <change> --strict`; the contract lints; `Status` in `design.md`. To `design:skeleton` while `paths.ini` has no `code` paths |
@@ -303,8 +303,7 @@ quality is held by the machine gates and the review and security agents.
   the contract, the plan or a threshold is never a ruling: ask.
 - Progress lives in `openspec status --change <name> --json` and the checkboxes of
   `tasks.md`. A task is `[x]` only with gate evidence.
-- **Owner channel** (`owner.channel` in `.claude/gh/defaults.ini`, asked by the first
-  `/gh-shape`):
+- **Owner channel** (`owner.channel` in `.claude/gh/defaults.ini`, asked by `/gh-setup`):
   - `plannotator` — documents open in an annotate session with `gate: true`, code in a review
     session with `gate: true`; decisions are `:::question` blocks inside the document; only an
     explicit approval passes.

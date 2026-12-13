@@ -76,8 +76,8 @@ def settings(change):
     except Exception as e:  # a broken file must not break the session start
         return [f"Settings: {gh_quality.DEFAULTS_FILE} does not parse ({e})."]
     if not (v.get("owner.chat") and v.get("owner.documents")):
-        lines = ["Owner settings: not set; the first /gh-shape asks languages and channel and "
-                 "sets OpenSpec up."]
+        lines = ["Owner settings: not set; /gh-shape asks languages and channel first "
+                 "(/gh-setup normally does)."]
     else:
         lines = [f"Languages: chat {v['owner.chat']}; documents {v['owner.documents']}; "
                  f"commits {v.get('owner.commits') or 'en'}; code en. "
@@ -118,7 +118,7 @@ def summary():
              *settings(change or None), *project_lines()]
     if phase == "init":
         lines.append("Workflow not set up yet: run /gh-shape to describe the first change "
-                     "(it asks languages and channel first).")
+                     "(it sets OpenSpec up first).")
     if not change:
         lines.append("Active change: none.")
         return lines
