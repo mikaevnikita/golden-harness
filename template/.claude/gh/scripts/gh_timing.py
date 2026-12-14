@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -37,6 +38,7 @@ except ImportError:  # pragma: no cover
 PHASE_FILE = ".claude/phase"
 CHANGE_FILE = ".claude/change"
 STATE_FILE = ".claude/timing.json"
+LOCK_FILE = ".claude/timing.lock"  # parallel SubagentStart/Stop hooks: one at a time
 REPORT = "docs/build/{change}/timing.md"
 HEADER = "| what | name | start | end | duration |\n|---|---|---|---|---|\n"
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -78,11 +80,36 @@ def read_state(root):
 
 
 def write_state(root, state):
+    """Replace the state file in one step (temp file + rename): a reader never sees half."""
     path = os.path.join(root, STATE_FILE)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=1)
-        f.write("\n")
+    fd, tmp = tempfile.mkstemp(prefix=".timing-", suffix=".tmp", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=1)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+class _NoLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def locked(root):
+    """The lock every read-modify-write of timing.json and append to timing.md holds."""
+    if gh_wave is None:  # pragma: no cover
+        return _NoLock()
+    return gh_wave._Lock(root, LOCK_FILE)
 
 
 def duration_text(seconds):
@@ -117,6 +144,11 @@ def add_row(root, change, what, name, start, end):
 
 def observe_stage(root, when=None):
     """Close the recorded stage and open the current one when `.claude/phase` moved."""
+    with locked(root):
+        return _observe_stage(root, when)
+
+
+def _observe_stage(root, when=None):
     phase = read_word(root, PHASE_FILE)
     if not phase:
         return False
@@ -146,8 +178,13 @@ def on_event(root, event, when=None):
         gh_wave.release(root, agent_id)  # its task of the wave is free again
     if not agent_id or not name or kind not in ("SubagentStart", "SubagentStop"):
         return None  # internal agents of Claude Code report no agent_type
+    with locked(root):
+        return _on_agent(root, kind, agent_id, name, when)
+
+
+def _on_agent(root, kind, agent_id, name, when):
     stamp = (when or now()).isoformat()
-    observe_stage(root, when)
+    _observe_stage(root, when)
     state = read_state(root)
     agents = state.get("agents") if isinstance(state.get("agents"), dict) else {}
     if kind == "SubagentStart":

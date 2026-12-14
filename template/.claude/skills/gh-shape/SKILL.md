@@ -206,8 +206,10 @@ on: `lane get shape_rounds` (0 = the full interview and second pass; 1 = the bus
 questions, the business edge cases and the non-functional values together in **one**
 `AskUserQuestion` round of up to 4 questions — what is left gets your proposed value, listed
 on the G1 card) and `lane get scenario_budget` (0 = no limit; else at most that many
-scenarios in the delta specs: merge or move the rest under `## Not needed` with the reason).
-Q still writes `acceptance.md` and passes `trace_check.py criteria`.
+scenarios in the delta specs: merge or move the rest under `## Not needed` with the reason;
+`trace_check.py criteria` fails over the budget — cut scenarios, or propose lane M to the
+owner and `lane set M` after the answer). Q still writes `acceptance.md` and passes
+`trace_check.py criteria`.
 
 **Own lane.** When the owner asks for a lane of their own ("like Q but with security"),
 `python3 -I .claude/gh/scripts/gh_quality.py lane define <name> from=<S|Q|M|L> key=value…`
@@ -266,7 +268,8 @@ are constraints, not text to copy). In the documents language:
   <name>` lists the scenario IDs (each requirement has one or more) and reports no name
   without an ID.
 - `python3 -I .claude/gh/scripts/trace_check.py criteria --change <name>` passes: every
-  scenario names a criterion, every criterion has a scenario and at least one check.
+  scenario names a criterion, every criterion has a scenario and at least one check, and
+  the scenarios fit the lane's `scenario_budget`.
 - Every new capability has a `## Purpose` of at least 50 characters (strict validation of
   the living spec rejects a missing or shorter one after archive).
 - No open questions remain; no technology names in the specs.

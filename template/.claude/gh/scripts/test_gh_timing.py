@@ -1,6 +1,7 @@
 """Tests for gh_timing.py. Run: python3 -I -m unittest discover -s .claude/gh/scripts -p 'test_*.py'"""
 import datetime
 import json
+import multiprocessing
 import os
 import subprocess
 import sys
@@ -16,6 +17,13 @@ T0 = datetime.datetime(2026, 12, 14, 10, 0, 0, tzinfo=datetime.timezone.utc)
 
 def at(minutes, seconds=0):
     return T0 + datetime.timedelta(minutes=minutes, seconds=seconds)
+
+
+def run_agents(root, worker, rounds, kind):
+    """One process of the concurrency test: SubagentStart or SubagentStop for its agents."""
+    for i in range(rounds):
+        gh_timing.on_event(root, {"hook_event_name": kind, "agent_id": f"w{worker}-{i}",
+                                  "agent_type": "implementer"}, at(i))
 
 
 class TimingTests(unittest.TestCase):
@@ -102,6 +110,26 @@ class TimingTests(unittest.TestCase):
         gh_timing.on_event(self.root, self.event("SubagentStop", "a1", "implementer"), at(1))
         with open(os.path.join(self.root, ".claude/wave-agents.json"), encoding="utf-8") as f:
             self.assertEqual(list(json.load(f)), ["a2"])
+
+    def test_parallel_hooks_lose_no_timer_and_no_row(self):
+        self.write(".claude/change", CH + "\n")
+        gh_timing.observe_stage(self.root, at(0))
+        workers, rounds = 8, 5
+        ctx = multiprocessing.get_context("spawn")
+        for kind in ("SubagentStart", "SubagentStop"):
+            procs = [ctx.Process(target=run_agents, args=(self.root, w, rounds, kind))
+                     for w in range(workers)]
+            for p in procs:
+                p.start()
+            for p in procs:
+                p.join(60)
+                self.assertEqual(p.exitcode, 0)
+            if kind == "SubagentStart":
+                self.assertEqual(len(gh_timing.read_state(self.root)["agents"]),
+                                 workers * rounds)
+        self.assertEqual(gh_timing.read_state(self.root)["agents"], {})
+        rows = [line for line in self.report().splitlines() if line.startswith("| agent |")]
+        self.assertEqual(len(rows), workers * rounds)
 
     def test_durations(self):
         self.assertEqual(gh_timing.duration_text(5), "5s")

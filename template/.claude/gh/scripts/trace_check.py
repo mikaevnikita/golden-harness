@@ -9,8 +9,9 @@ Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/
 
   criteria --change C every scenario of the change's delta specs names its acceptance
                       criteria (`Criterion: AC-n`) and every criterion of acceptance.md has a
-                      scenario; no unknown, duplicate or check-less criterion (T3, before G1;
-                      gate-plan)
+                      scenario; no unknown, duplicate or check-less criterion; no more
+                      scenarios than the lane's `scenario_budget` (lanes.ini; Q: 8) (T3,
+                      before G1; gate-plan)
   checks --change C   every mandatory check of acceptance.md (`- [x] AC-n.k`) has a row in
                       test-plan.md -> ## Tests that names it and a delta scenario of its
                       criterion; the test plan names no unknown check (gate-plan)
@@ -281,7 +282,20 @@ def cmd_criteria(root, change):
     named = {a for acs in refs.values() for a in acs}
     errors += [f"criterion {c} has no scenario (`Criterion: {c}` under one)"
                for c in criteria if c not in named]
+    errors += budget_errors(root, change, len(refs))
     return errors, f"{len(criteria)} criteria, {len(refs)} scenarios"
+
+
+def budget_errors(root, change, count):
+    """The lane's `scenario_budget` (lanes.ini; 0 = no limit) against the change's scenarios."""
+    known = gh_quality.lanes(root)[0]
+    lane = gh_quality.change_lane(root, change, known)
+    budget = known.get(lane, {}).get("scenario_budget", "0") if lane else "0"
+    if not budget.isdigit() or int(budget) == 0 or count <= int(budget):
+        return []
+    return [f"{count} scenarios in the delta specs, lane {lane} allows at most {budget}: "
+            f"merge or cut scenarios (the rest under `## Not needed`), or move the change to "
+            f"lane M (`gh_quality.py lane set M \"<why>\"`)"]
 
 
 def cmd_checks(root, change):

@@ -90,7 +90,7 @@ def write_wave(root, change, number, total, tasks):
 
 
 def clear(root):
-    for name in (WAVE_FILE, AGENTS_FILE):
+    for name in (WAVE_FILE, AGENTS_FILE, LOCK_FILE):
         try:
             os.remove(os.path.join(root, name))
         except FileNotFoundError:
@@ -104,15 +104,20 @@ def clear_agents(root):
         pass
 
 
-class _Lock:
-    """An exclusive lock around the bindings file: parallel subagents write at the same time."""
+LOCK_FILE = ".claude/wave-agents.lock"
 
-    def __init__(self, root):
-        self.path = os.path.join(root, ".claude", "wave-agents.lock")
+
+class _Lock:
+    """An exclusive lock around a read-modify-write of a state file (by default the bindings
+    file): parallel subagents and their hooks write at the same time. Not reentrant."""
+
+    def __init__(self, root, name=LOCK_FILE):
+        self.path = os.path.join(root, name)
         self.f = None
 
     def __enter__(self):
         if fcntl is not None:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
             self.f = open(self.path, "a")
             fcntl.flock(self.f, fcntl.LOCK_EX)
         return self

@@ -35,22 +35,30 @@ GH_SERIAL ?=
 
 -include .claude/gh/commands.mk
 
-# The checks of a gate (lint, types, arch, test, mutation) run at the same time: `make -j<n> -O`,
-# one job slot per check, so a project command that calls its own make stays sequential inside.
-# -O (--output-sync) prints each check's output whole when it ends: the log keeps every output
-# in one piece, and make waits for the running checks before it fails the gate. GH_SERIAL
-# (commands.mk) names the checks that must not run beside the others (a mutation tool that
-# rewrites the source in place, tools that share one cache or build folder): they run one by
-# one after the group passes. -O needs GNU make 4.0+ (macOS ships 3.81): an older make runs
-# every check one by one and says so in one line. GH_PARALLEL=no forces that.
-GH_PARALLEL ?= $(if $(filter output-sync,$(.FEATURES)),yes,no)
+# The checks of a gate (lint, types, arch, test, mutation) run at the same time with any make
+# (the GNU make 3.81 of macOS too): `make -j<n>`, one job slot per check, so a project command
+# that calls its own make stays sequential inside. Each check writes its output to its own log
+# in a temporary folder; when all have ended the logs are printed whole in a fixed order, each
+# failed check is named, and the gate fails if any failed. GH_SERIAL (commands.mk) names the
+# checks that must not run beside the others (a mutation tool that rewrites the source in
+# place, tools that share one cache or build folder): they run one by one after the group
+# passes. GH_PARALLEL=no runs every check one by one.
+GH_PARALLEL ?= yes
 gh-group = $(filter-out $(GH_SERIAL),$(1))
 define gh-checks
-$(if $(filter yes,$(GH_PARALLEL)),,@echo "gh: make $(MAKE_VERSION) has no -O (GNU make 4.0+): the checks run one by one")
-$(if $(call gh-group,$(1)),$(SUB) $(if $(filter yes,$(GH_PARALLEL)),-j$(words $(call gh-group,$(1))) -O) $(call gh-group,$(1)))
+$(if $(filter no,$(GH_PARALLEL)),@echo "gh: GH_PARALLEL=no: the checks run one by one")
+$(if $(filter no,$(GH_PARALLEL)),$(foreach t,$(call gh-group,$(1)),$(SUB) $(t)
+),$(if $(call gh-group,$(1)),$(call gh-parallel,$(call gh-group,$(1)))))
 $(foreach t,$(filter $(GH_SERIAL),$(1)),$(SUB) $(t)
 )
 endef
+gh-parallel = @d=$$(mktemp -d "$${TMPDIR:-/tmp}/gh-checks.XXXXXX") && trap 'rm -rf "$$d"' EXIT && \
+  { $(SUB) -j$(words $(1)) GH_LOGS="$$d" $(addprefix gh-log-,$(1)); rc=0; \
+    for t in $(1); do echo "gh: --- $$t ---"; cat "$$d/$$t.log"; \
+      if [ -f "$$d/$$t.failed" ]; then echo "gh: $$t failed (exit $$(cat "$$d/$$t.failed"))"; rc=1; fi; \
+    done; exit $$rc; }
+gh-log-%:
+	@$(SUB) $* > "$(GH_LOGS)/$*.log" 2>&1 || echo $$? > "$(GH_LOGS)/$*.failed"
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 

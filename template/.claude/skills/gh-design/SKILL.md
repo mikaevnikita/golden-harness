@@ -147,8 +147,9 @@ Then, without a gate (T4a):
 
 **Skeleton** (once per repository). Normally it was started ahead, right after the stack
 (brief `ahead`: the change name, the guide, "the stage is design, do not write design.md").
-When part 1 is done: wait for it if it still runs, apply the rulings it reports to
-`design.md` (a name the linter rejects), then `printf 'design:skeleton\n' > .claude/phase`
+When part 1 is done: wait for it if it still runs, apply the renames it reports in
+`notes/skeleton-renames.md` to `design.md` (a name the linter rejects; built ahead it may not
+write `design.md` itself, the guard refuses), then `printf 'design:skeleton\n' > .claude/phase`
 and continue it (`SendMessage`) with the brief "check": the full `design.md` is written, run
 the guide's checks again (the design's names against the linter included). Started only now
 (adoption, or no background run): `printf 'design:skeleton\n' > .claude/phase`, then start

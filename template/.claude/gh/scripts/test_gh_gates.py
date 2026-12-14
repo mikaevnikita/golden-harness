@@ -29,15 +29,6 @@ mutate:
 """
 
 
-def make_has_output_sync():
-    try:
-        out = subprocess.run(["make", "--version"], capture_output=True, text=True).stdout
-    except OSError:
-        return False
-    m = re.search(r"GNU Make (\d+)\.", out)
-    return bool(m) and int(m.group(1)) >= 4
-
-
 @unittest.skipIf(shutil.which("make") is None, "no make")
 class GateChecksTest(unittest.TestCase):
     def setUp(self):
@@ -61,7 +52,6 @@ class GateChecksTest(unittest.TestCase):
     def there(self, name):
         return os.path.exists(os.path.join(self.root, name))
 
-    @unittest.skipUnless(make_has_output_sync(), "make has no -O (GNU make 4.0+ needed)")
     def test_checks_run_at_the_same_time_and_serial_ones_after(self):
         code, out = self.gate()
         self.assertEqual(code, 0, out)
@@ -71,22 +61,28 @@ class GateChecksTest(unittest.TestCase):
         for name in ("lint", "types", "arch", "test", "mutate-incr"):
             self.assertIn(name + "-output", out)
 
-    @unittest.skipUnless(make_has_output_sync(), "make has no -O (GNU make 4.0+ needed)")
     def test_failure_fails_the_gate_and_keeps_every_output(self):
         code, out = self.gate("gate-task", "LINT_FAIL=1")
         self.assertNotEqual(code, 0, out)
         for name in ("lint", "types", "arch", "test"):
             self.assertIn(name + "-output", out)
         self.assertNotIn("mutate-incr-output", out)  # serial checks wait for the group to pass
+        self.assertIn("gh: lint failed", out)
+        self.assertNotIn("gh: test failed", out)
 
-    @unittest.skipUnless(make_has_output_sync(), "make has no -O (GNU make 4.0+ needed)")
+    def test_logs_are_printed_in_a_fixed_order(self):
+        code, out = self.gate()
+        self.assertEqual(code, 0, out)
+        heads = re.findall(r"gh: --- (\w+) ---", out)
+        self.assertEqual(heads, ["lint", "types", "arch", "test"], out)
+        self.assertLess(out.index("lint-output"), out.index("test-output"))
+
     def test_empty_serial_list_runs_mutation_beside_the_tests(self):
         code, out = self.gate("gate-task", "GH_SERIAL=")
         self.assertEqual(code, 0, out)
         self.assertFalse(self.there("mutate-incr.after-test"), out)
         self.assertIn("mutate-incr-output", out)
 
-    @unittest.skipUnless(make_has_output_sync(), "make has no -O (GNU make 4.0+ needed)")
     def test_verify_runs_full_mutation_not_incremental(self):
         code, out = self.gate("gate-verify")
         self.assertEqual(code, 0, out)
@@ -94,9 +90,8 @@ class GateChecksTest(unittest.TestCase):
         self.assertTrue(self.there("mutate.after-test"), out)
         self.assertNotIn("mutate-incr-output", out)
 
-    def test_without_output_sync_checks_run_one_by_one_with_a_note(self):
-        extra = () if not make_has_output_sync() else ("GH_PARALLEL=no",)
-        code, out = self.gate("gate-task", *extra)
+    def test_parallel_off_runs_checks_one_by_one_with_a_note(self):
+        code, out = self.gate("gate-task", "GH_PARALLEL=no")
         self.assertEqual(code, 0, out)
         self.assertEqual(len(re.findall(r"the checks run one by one", out)), 1, out)
         self.assertFalse(self.there("lint.saw-test"), out)

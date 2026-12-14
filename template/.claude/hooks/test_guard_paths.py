@@ -393,6 +393,17 @@ class AgentTests(unittest.TestCase):
                                                 agent="skeleton-builder"))
         self.assertIsNone(guard_paths.decide("api/openapi.yaml", "design", CH, paths=PY,
                                              agent=""))
+        # design.md is the main session's while it writes design: renames go to a note
+        design = f"openspec/changes/{CH}/design.md"
+        reason = guard_paths.decide(design, "design", CH, paths=PY, agent="skeleton-builder")
+        self.assertIn("notes/skeleton-renames.md", reason)
+        self.assertIsNone(guard_paths.decide(f"openspec/changes/{CH}/notes/skeleton-renames.md",
+                                             "design", CH, paths=PY, agent="skeleton-builder"))
+        self.assertIsNotNone(guard_paths.decide(f"openspec/changes/{CH}/notes/interview.md",
+                                                "design", CH, paths=PY, agent="skeleton-builder"))
+        self.assertIsNone(guard_paths.decide(design, "design", CH, paths=PY, agent=""))
+        self.assertIsNone(guard_paths.decide(design, "design:skeleton", CH, paths=PY,
+                                             agent="skeleton-builder"))
         self.assertEqual(guard_paths.acting_stage("design", "skeleton-builder"), "design:skeleton")
         self.assertEqual(guard_paths.acting_stage("design", ""), "design")
         self.assertEqual(guard_paths.acting_stage("design:plan", "skeleton-builder"), "design:plan")
@@ -747,6 +758,75 @@ class WaveTests(unittest.TestCase):
     def test_wave_state_files_are_never_written_by_tools(self):
         for rel in (".claude/wave", ".claude/wave-agents.json", ".claude/shared-files.txt"):
             self.assertEqual(self.hook(rel).returncode, 2, rel)
+
+    def bash(self, command, agent="implementer", agent_id="a1", tool_use_id="t1"):
+        """Pre hook, the command, post hook, as Claude Code runs them inside a subagent."""
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
+        event = {"tool_name": "Bash", "tool_use_id": tool_use_id,
+                 "tool_input": {"command": command}}
+        if agent:
+            event.update(agent_type=agent, agent_id=agent_id)
+        event = json.dumps(event)
+        pre = subprocess.run([sys.executable, "-I", self.script], input=event, env=env,
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        subprocess.run(command, shell=True, cwd=self.root, env=env, check=False,
+                       capture_output=True)
+        return subprocess.run([sys.executable, "-I", self.script, "post"], input=event, env=env,
+                              capture_output=True, text=True, check=False)
+
+    def read(self, rel):
+        try:
+            with open(os.path.join(self.root, rel), encoding="utf-8") as f:
+                return f.read()
+        except FileNotFoundError:
+            return None
+
+    def test_shell_writes_of_another_task_are_reverted(self):
+        self.write("src/money.py", "money\n")
+        self.write("tests/test_refunds.py", "refunds\n")
+        res = self.bash("echo mine >> src/money.py")  # the first write binds a1 to task 1.1
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.read("src/money.py"), "money\nmine\n")
+        for command in ("echo x > tests/test_refunds.py", "rm tests/test_refunds.py",
+                        "mkdir -p src/refunds && echo x > src/refunds/api.py"):
+            with self.subTest(command=command):
+                res = self.bash(command)
+                self.assertEqual(res.returncode, 2, res.stderr)
+                self.assertIn("builds task 1.1", res.stderr)
+                self.assertIn("restored", res.stderr)
+                self.assertEqual(self.read("tests/test_refunds.py"), "refunds\n")
+                self.assertIsNone(self.read("src/refunds/api.py"))
+        self.assertEqual(self.bash("echo x > tests/test_refunds.py", agent_id="a2").returncode, 0)
+
+    def test_a_new_file_of_another_task_is_removed_before_any_file_exists(self):
+        self.assertEqual(self.bash("mkdir -p src && echo x > src/money.py").returncode, 0)
+        res = self.bash("mkdir -p src/refunds && echo x > src/refunds/api.py")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIsNone(self.read("src/refunds/api.py"))
+
+    def test_a_wave_file_that_is_a_document_keeps_the_document_rule(self):
+        self.write(".claude/wave", json.dumps({"change": CH, "wave": 1, "tasks": {
+            "1.1": ["api/openapi.yaml", "src/money.py"]}}))
+        self.write("api/openapi.yaml", "openapi\n")
+        res = self.bash("echo x > api/openapi.yaml")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertEqual(self.read("api/openapi.yaml"), "openapi\n")
+
+    def test_shell_writes_of_shared_files_are_reverted(self):
+        self.write(".claude/shared-files.txt", "src/router.py\n")
+        self.write("src/router.py", "routes\n")
+        res = self.bash("echo x >> src/router.py")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("shared file", res.stderr)
+        self.assertEqual(self.read("src/router.py"), "routes\n")
+
+    def test_shell_writes_of_the_main_session_and_other_stages_pass(self):
+        self.write("src/money.py", "money\n")
+        self.assertEqual(self.bash("echo x > src/money.py", agent=None).returncode, 0)
+        self.write(".claude/phase", "build:review\n")
+        self.assertEqual(self.bash("echo y > src/money.py").returncode, 0)
+        self.assertEqual(self.read("src/money.py"), "y\n")
 
     def test_other_stages_and_changes_ignore_the_wave(self):
         self.write(".claude/wave", json.dumps({"change": "other", "tasks": {"1.1": ["x"]}}))

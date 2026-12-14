@@ -24,16 +24,31 @@
 # not `COPY . .`, so .dockerignore needs no line for .claude.
 #
 # The gates run lint, types, arch, test and mutate-incr (gate-verify: mutate) at the same time
-# (`make -j -O`, GNU make 4.0+). GH_SERIAL names the targets that must not run beside the
+# (`make -j`, any make; each output in its own log). GH_SERIAL names the targets that must not run beside the
 # others: they run one by one after the rest pass. List there a mutation tool that changes the
-# source tree in place, because `test` would test the mutants: mutmut 2 (writes each mutant
-# into the file), cosmic-ray, go-mutesting, Stryker.NET (puts its mutated build in the test
-# project's bin/), Stryker JS with `inPlace: true`, cargo-mutants with `--in-place`. Tools that
-# work on a copy or in memory may run beside the tests: mutmut 3 (mutants/), Stryker JS (the
-# .stryker-tmp sandbox, its default), PIT (bytecode in memory), cargo-mutants (a copy, its
-# default), Infection. List as well targets that share a cache or build folder: two gradle,
-# maven or cargo commands of one project (build/, target/, their locks). Until the mutation
-# tool is chosen, mutation runs after the rest; an empty GH_SERIAL runs everything together.
+# tree the tests run on, because `test` would test the mutants:
+#   mutmut 2: writes each mutant into the source file (mutate_file in mutmut/__init__.py, 2.4.4)
+#   cosmic-ray: "applies a mutation to a file on disk" (use_mutation, src/cosmic_ray/mutating.py)
+#   go-mutesting: "Replace the original file with the mutation" (github.com/avito-tech/go-mutesting)
+#   Stryker.NET: "replaces your system under test assembly on disk" in the build output, puts
+#     it back afterwards (stryker-mutator.io/blog/2021-30-10-announcing-stryker-net-1/)
+#   Stryker JS with `inPlace: true`; cargo-mutants with `--in-place` (mutants.rs/in-place.html)
+# Tools that work on a copy or in memory may run beside the tests:
+#   mutmut 3: mutated files in mutants/ of the project (github.com/boxed/mutmut)
+#   Stryker JS: a copy in .stryker-tmp/, `inPlace: false` by default
+#     (stryker-mutator.io/docs/stryker-js/configuration/)
+#   cargo-mutants: a copy in a temp dir without target/, its own build (mutants.rs/how-it-works.html)
+#   PIT: bytecode in memory, "never written to disk" (pitest.org/faq/)
+#   Infection: mutants in its tmpDir, swapped in on load by a stream wrapper
+#     (github.com/infection/include-interceptor)
+#   gremlins: mutant files in a per-worker temp dir laid over the module by the go command
+#     (internal/engine/workdir/workdir.go, github.com/go-gremlins/gremlins)
+#   mutant (Ruby): monkeypatches in the running process (github.com/mbj/mutant docs/nomenclature.md)
+# Copies inside the project (mutants/, .stryker-tmp/) must stay out of the paths lint, types and
+# test read. List as well targets that share a cache or build folder: two gradle, maven or cargo
+# commands of one project (build/, target/, their locks), PIT run through maven or gradle among
+# them. Until the mutation tool is chosen, mutation runs after the rest; an empty GH_SERIAL
+# runs everything together.
 #
 # Build mode waves (several test-writers or implementers at once): `test-fast` gets the task's
 # files in GH_FILES (`pytest $(or $(filter tests/%,$(GH_FILES)),tests/unit)`). Integration tests

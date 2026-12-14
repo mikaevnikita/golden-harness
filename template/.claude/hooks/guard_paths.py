@@ -18,7 +18,9 @@ Stages that set the project up — `init` (the first /gh-shape: languages, chann
 and `design:skeleton` (after the first design, before G2: layout, paths, commands, CI, a green skeleton) —
 are the only ones that write linter, type checker and CI configuration. Once the stack is
 chosen, `skeleton-builder` may build the skeleton while the rest of design is written: in
-`design` its writes follow the rules of `design:skeleton` (AHEAD). In `verify` the release
+`design` its writes follow the rules of `design:skeleton` (AHEAD), except `design.md`, which
+the main session is writing at the same time: a rename the skeleton's lint needs goes to
+`<change>/notes/skeleton-renames.md` and the main session applies it. In `verify` the release
 drafts go to `docs/release/<change>/drafts/` beside the checks.
 
 Content rules (deterministic, on the text a write adds; .claude/ and the set-up
@@ -53,8 +55,11 @@ are snapshotted (PreToolUse), after it they are compared. Reverted and reported:
   `.claude/phase-log` moved during the command);
 - in `build:*` and `verify`, a change of the documents (the change's proposal, design, test plan
   and specs, `api/`, ADRs, living specs and docs, `suppressions.txt`) that `decide` refuses in
-  the stage before or after the command (`python3 -`, `sed -i`, heredocs, ...).
-Other files (code, logs, build output) are not checked after shell commands.
+  the stage before or after the command (`python3 -`, `sed -i`, heredocs, ...);
+- in a wave, a code, build or test file of the wave's tasks or a shared file that a subagent's
+  command changed against the wave rule (the same `gh_wave.check_write` as for Edit/Write, with
+  the hook input's `agent_id`): `echo x > <another task's file>` is put back.
+Other files (code outside a wave, logs, build output) are not checked after shell commands.
 """
 import configparser
 import fnmatch
@@ -214,6 +219,10 @@ STAGE_WRITERS = {"design:skeleton": ("skeleton-builder",), "design:plan": ("plan
 # skeleton-builder builds the skeleton while the rest of design is written, so in `design` it
 # writes what `design:skeleton` allows (and only it, not the main session).
 AHEAD = {("design", "skeleton-builder"): "design:skeleton"}
+# Built ahead, the main session writes design.md at the same time, so the subagent may not
+# (two writers lose each other's edits): it reports a rename in this note instead.
+AHEAD_DENIED = [f"{C}/design.md"]
+AHEAD_NOTES = [f"{C}/notes/skeleton-renames.md"]
 # A test the implementer proved defective, one path per line, written through the shell by the
 # orchestrator: test-writer may fix it in build:green without going back to build:red.
 TEST_FIX_FILE = ".claude/test-fix"
@@ -284,12 +293,19 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
     paths = paths or {}
     if phase not in ALLOWED:
         return f"unknown stage '{phase}' in .claude/phase."
+    ahead = acting_stage(phase, agent) != phase
     phase = acting_stage(phase, agent)
     if change and not CHANGE_NAME.match(change):
         return f"invalid change name '{change}' in .claude/change (kebab-case only)."
     if matches(rel, ALWAYS_BLOCKED + list(readonly)):
         return (f"{rel} is never edited by tools: state files change through the shell, "
                 ".claude/gh/vendor/ by re-vendoring, openspec/specs/ and the archive by `openspec archive`.")
+    if ahead and matches(rel, expand(AHEAD_DENIED, change)):
+        return (f"{rel} is being written by the main session while the skeleton is built ahead; "
+                f"report the rename in {expand(AHEAD_NOTES, change)[0] if change else 'notes/skeleton-renames.md'} "
+                "(old name -> new name, the lint rule) and the main session applies it.")
+    if ahead and matches(rel, expand(AHEAD_NOTES, change)):
+        return None
     if matches(rel, expand(ALWAYS_ALLOWED, change)) or matches(rel, EXPLAIN):
         return None
     if agent and phase in STAGE_WRITERS:
@@ -485,8 +501,42 @@ WATCHED_STAGES = ("build:", "verify")
 MAX_SAVED = 1 << 20  # bigger files are compared by hash only and cannot be restored
 
 
+# Folders never walked for a wave's globs (dependencies, VCS, caches).
+WAVE_SKIP_DIRS = {".git", ".claude", "node_modules", ".venv", "venv", "__pycache__", ".tox",
+                  ".mypy_cache", ".pytest_cache", ".gradle", ".idea"}
+
+
+def wave_files(root, change):
+    """Existing files of the wave's tasks and the shared files, while `.claude/wave` names the
+    active change and the stage is build:red or build:green (else an empty set)."""
+    wave = gh_wave.read_wave(root)
+    if (not change or not wave or wave.get("change") != change
+            or (read_word(root, gh_phase.PHASE_FILE) or "") not in gh_wave.WAVE_STAGES):
+        return set()
+    patterns = [str(p).strip() for files in wave["tasks"].values() for p in (files or [])]
+    patterns = [p for p in patterns + gh_wave.read_shared(root) if p]
+    tops = set()
+    for p in patterns:
+        cut = min([i for i in (p.find(c) for c in "*?[") if i >= 0] or [len(p)])
+        tops.add(p.rstrip("/") if cut == len(p) else os.path.dirname(p[:cut]))
+    out = set()
+    for top in tops:
+        full = os.path.normpath(os.path.join(root, top))
+        if os.path.commonpath([root, full]) != root:
+            continue
+        if os.path.isfile(full):
+            out.add(os.path.relpath(full, root))
+            continue
+        for dirpath, dirnames, filenames in os.walk(full):
+            dirnames[:] = [d for d in dirnames if d not in WAVE_SKIP_DIRS]
+            for name in filenames:
+                out.add(os.path.relpath(os.path.join(dirpath, name), root))
+    return {rel for rel in out if any(gh_wave.covers(p, rel) for p in patterns)}
+
+
 def watched(root, change):
-    """Relative paths of the files the shell check compares: state files, and the documents."""
+    """Relative paths of the files the shell check compares: state files, and the documents
+    (a subagent's command adds the files of the running wave, `wave_files`)."""
     out = set(STATE)
     docs = expand(DOCS, change)
     for top in expand(DOC_DIRS, change):
@@ -510,13 +560,17 @@ def file_state(root, rel):
             "data": base64.b64encode(data).decode() if len(data) <= MAX_SAVED else None}
 
 
-def take_snapshot(root):
+def take_snapshot(root, agent=""):
+    """The state a shell command is checked against; `agent` (the subagent running it, "" for
+    the main session) adds the wave's files."""
     change = read_word(root, ".claude/change") or ""
     change = change if CHANGE_NAME.match(change) else ""
     window = gh_phase.read_window(root) or {}
+    wave = sorted(wave_files(root, change or None)) if agent else None
+    files = watched(root, change or None) | set(wave or [])
     return {"phase": read_word(root, gh_phase.PHASE_FILE) or "", "change": change,
             "log": len(gh_phase.read_log(root)), "window": window.get("files") or [],
-            "files": {rel: file_state(root, rel) for rel in watched(root, change or None)}}
+            "wave": wave, "files": {rel: file_state(root, rel) for rel in files}}
 
 
 def snapshot_path(root, event):
@@ -535,7 +589,7 @@ def save_snapshot(root, event):
             if time.time() - os.path.getmtime(full) > 86400:
                 os.remove(full)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(take_snapshot(root), f)
+            json.dump(take_snapshot(root, subagent(event)), f)
     except OSError:
         pass  # no snapshot, no check: the Edit/Write guard still holds
 
@@ -551,11 +605,17 @@ def load_snapshot(root, event):
         return None
 
 
-def check_shell_writes(root, snap):
-    """Paths a shell command changed against the rules, given the snapshot taken before it."""
+def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
+    """Paths a shell command changed against the rules, given the snapshot taken before it.
+    `agent` / `agent_id`: the subagent that ran it (wave rule); `reasons` collects the wave
+    rule's refusals by path."""
     change = snap.get("change") or None
     before = snap.get("files") or {}
-    now = {rel: file_state(root, rel) for rel in set(before) | watched(root, change)}
+    wave = set(snap.get("wave") or [])  # a subagent's command: the wave's files before and now
+    if snap.get("wave") is not None:
+        wave |= wave_files(root, change)
+    docs = (set(before) - wave) | watched(root, change)
+    now = {rel: file_state(root, rel) for rel in docs | wave}
     changed = sorted(rel for rel in now
                      if (before.get(rel) or {}).get("sha") != (now[rel] or {}).get("sha"))
     if not changed:
@@ -577,10 +637,24 @@ def check_shell_writes(root, snap):
         window.update(entry.get("files") or [])
     stages = [p for p in (old_phase, new_phase) if p.startswith(WATCHED_STAGES)]
     for rel in changed:
-        if rel in STATE or not stages:
+        if rel in STATE or rel not in docs or not stages:  # wave files: the wave rule below
             continue
         if all(decide(rel, p, change, window=tuple(window)) for p in stages):
             bad.append(rel)
+    wave_changed = [rel for rel in changed if rel in wave and rel not in bad]
+    if wave_changed and agent and change:
+        paths = read_paths(root)
+        test_fix = list(read_patterns(root, TEST_FIX_FILE))
+        phase = acting_stage(old_phase, agent)
+        for rel in wave_changed:
+            if matches(rel, test_fix):
+                continue
+            reason = gh_wave.check_write(root, rel, change, phase, group_of(rel, paths), agent,
+                                         agent_id)
+            if reason:
+                bad.append(rel)
+                if reasons is not None:
+                    reasons[rel] = reason
     return bad
 
 
@@ -621,19 +695,29 @@ def post(event):
         if os.path.isdir(os.path.join(root, ".claude")):
             record_stage(root)
         return
-    bad = check_shell_writes(root, snap)
+    reasons = {}
+    bad = check_shell_writes(root, snap, subagent(event), str(event.get("agent_id") or ""),
+                             reasons)
     if not bad:
         record_stage(root)
         return
     restored = restore(root, snap, bad)
     record_stage(root)
+    if reasons and set(reasons) == set(bad):
+        print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}; "
+              f"{'restored' if restored else 'restore it by hand (too big to save)'}. "
+              + " ".join(reasons.values())
+              + " Write only the files of your task; never work around the guard.",
+              file=sys.stderr)
+        sys.exit(2)
     print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}, which the "
           f"stage does not allow; {'restored' if restored else 'restore it by hand (too big to save)'}. "
           "A stage back to shape or design goes only through `python3 -I "
           ".claude/gh/scripts/gh_phase.py set <stage> --reason \"<the owner's words>\"`; a "
           "document in build only through `gh_phase.py amend design|spec --files ... --reason ...` "
           "(the amend window opens and closes only through gh_phase.py). Never work around the "
-          "guard; if this blocks needed work, stop and tell the owner.", file=sys.stderr)
+          "guard; if this blocks needed work, stop and tell the owner."
+          + "".join(" " + r for r in reasons.values()), file=sys.stderr)
     sys.exit(2)
 
 

@@ -437,8 +437,8 @@ engine file are kept as local changes and saved to the backup on update.
   *Tooling*, *Review checklist* (`.claude/gh/rules/README.md`).
 - Stage procedures: `.claude/skills/gh-*/SKILL.md`. Gate protocol: `.claude/gh/owner-gate.md`.
 - Parallel checks: `gate-task` and `gate-verify` run lint, types, arch, test and mutation at
-  the same time (`make -j -O`; GNU make 4.0+, the make that ships with macOS (3.81) runs them
-  one by one and says so). `GH_SERIAL` in `.claude/gh/commands.mk` lists the targets that run
+  the same time (`make -j`, with any make, the macOS 3.81 one too; each check writes its own
+  log, printed whole in a fixed order when all have ended). `GH_SERIAL` in `.claude/gh/commands.mk` lists the targets that run
   alone after the rest (by default the mutation ones, until a tool that works on a copy is
   chosen); `GH_PARALLEL=no` turns it off.
 - Writable paths of the stack: `.claude/gh/paths.ini` in the project. Workflow paths per stage:

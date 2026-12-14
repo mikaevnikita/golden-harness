@@ -17,8 +17,9 @@ The stage is `design:skeleton` and stays so: the main session switched it before
 and switches it on after your report. **Brief `ahead`**: the stage is still `design` — the
 stack is chosen and the main session writes the rest of part 1 meanwhile. The guard lets you
 write what `design:skeleton` allows. Build from the stack, the profiles and `PROJECT.md`; do
-not write `design.md` (the main session is writing it): a design name the linter rejects goes
-in your report as a ruling to make, and the main session applies it. The names `design.md`
+not write `design.md` (the main session is writing it; the guard refuses it): a design name
+the linter rejects goes as one line (old name → new name, the lint rule) in the change's
+`notes/skeleton-renames.md` and in your report, and the main session applies it. The names `design.md`
 adds after you finish are checked in `design:skeleton` before G2. Never write `.claude/phase`, `.claude/change` or other
 state files; the path guard allows you exactly what this stage allows.
 

@@ -264,6 +264,20 @@ class TraceCheckTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("acceptance.md is missing", out)
 
+    def test_criteria_fail_when_scenarios_exceed_the_lane_budget(self):
+        self.write("openspec/changes/ch/proposal.md", "## Why\nx\n\n## Lane\n\nQ — small\n")
+        self.assertEqual(self.run_cmd("criteria")[0], 0)
+        extra = "".join(f"\n#### Scenario: Extra {n}\n- **WHEN** x\n- **THEN** y\n\nCriterion: AC-1\n"
+                        for n in range(7))
+        spec = DELTA.replace("Criterion: AC-1\n", "Criterion: AC-1\n" + extra, 1)
+        self.write("openspec/changes/ch/specs/pay/spec.md", spec)
+        code, out = self.run_cmd("criteria")
+        self.assertEqual(code, 1, out)
+        self.assertIn("9 scenarios in the delta specs, lane Q allows at most 8", out)
+        self.assertIn("lane set M", out)
+        self.write("openspec/changes/ch/proposal.md", "## Lane\n\nM\n")
+        self.assertEqual(self.run_cmd("criteria")[0], 0)
+
     def test_checks_pass_when_every_mandatory_check_has_a_row(self):
         code, out = self.run_cmd("checks")
         self.assertEqual(code, 0, out)
@@ -567,8 +581,11 @@ class WavesTests(unittest.TestCase):
         code, out = self.run_cmd("--write", "3")
         self.assertEqual(code, 1)
         self.assertIn("there are 2 waves", out)
+        for name in ("wave-agents.json", "wave-agents.lock"):
+            self.write(f".claude/{name}", "{}\n")
         self.assertEqual(self.run_cmd("--clear")[0], 0)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude/wave")))
+        for name in ("wave", "wave-agents.json", "wave-agents.lock"):
+            self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", name)), name)
 
 
 if __name__ == "__main__":
