@@ -146,12 +146,15 @@ The first `/gh-shape` asks which it is.
 │   │                         mutate-incr autotests loadtests (may call your own build)
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
-│   │                         gate-release gate-security gate-review gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
+│   │                         gate-living gate-release gate-security gate-review gh-selftest
+│   │                         (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
 │   │                         your own lanes ([lane.<name>])
 │   ├── lanes.ini             the built-in lanes S, Q, M, L: steps, starting values, depth
 │   ├── paths.ini             writable paths of the stack (filled with the skeleton or adopt)
 │   ├── suppressions.txt      lint suppressions approved by an ADR
+│   ├── adr-format.md         our ADR lines on top of the vendored format: Status, Covers,
+│   │                         Stale when (new ADRs only)
 │   ├── profiles/             backend, worker, web, mobile, desktop, game, smart-contract
 │   ├── rules/                opt-in rule packs (README.md: format, enabling, precedence):
 │   │                         common/, backend/, web/, mobile/, desktop/, game/,
@@ -412,6 +415,11 @@ the requirement and scenario names, which give the scenario IDs
   - `make -f .claude/gh/gh.mk gate-traces`: no workflow word (`.claude`, `GH_*`, `RT:`, gate
     names, "owner") in the product's files; the product's `Makefile` and configs stay free of
     the workflow, whose thresholds and switches live only in `.claude/gh/commands.mk`.
+  - `make -f .claude/gh/gh.mk gate-living` (inside `gate-release`): over all living specs, not
+    only the change, every scenario still has a test carrying its ID and no test carries a gone
+    ID; ADRs with a `Status:` line have a valid status, a `superseded by` that names an existing
+    ADR and, when accepted, `Covers:` paths that exist. Warnings only (one line on the G4
+    card); `STRICT=1` makes them fail.
 - **Quality bar.**
   - Thresholds from the change's Quality decisions: domain coverage (built-in 100 % line and
     branch), mutation score on the domain (built-in 60 %, 0 = off), coverage of the other

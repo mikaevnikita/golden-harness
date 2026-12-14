@@ -470,6 +470,58 @@ RT:domain/fintech/payments/second — n/a: this change sends no webhooks
         self.assertEqual(code, 1)
         self.assertIn("RT:common/other/x is not under RT:common/observability/", out)
 
+    def living(self, *args):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = trace_check.main(["living", "--root", self.root, *args])
+        return code, out.getvalue()
+
+    def test_living_passes_when_every_living_scenario_has_a_test(self):
+        self.write("tests/test_pay.py", 'a = "pay/transfer-money/valid-transfer"\n'
+                                        'b = "pay/transfer-money/old-behaviour"\n')
+        code, out = self.living()
+        self.assertEqual(code, 0, out)
+        self.assertIn("trace living: PASS (2 living scenarios, 0 without a test", out)
+
+    def test_living_warns_on_untested_and_stale_ids_without_failing(self):
+        self.write("tests/test_pay.py", 'a = "pay/transfer-money/valid-transfer"\n'
+                                        'b = "pay/transfer-money/renamed-away"\n'
+                                        'c = "other/not-a/capability"\n')
+        code, out = self.living()
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN scenario pay/transfer-money/old-behaviour has no test", out)
+        self.assertIn("WARN tests/test_pay.py carries unknown scenario ID "
+                      "pay/transfer-money/renamed-away", out)
+        self.assertNotIn("other/not-a/capability", out)
+        self.assertIn("trace living: WARN (2 living scenarios, 1 without a test, "
+                      "1 stale IDs in tests)", out)
+
+    def test_living_strict_fails_on_findings(self):
+        code, out = self.living("--strict")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL scenario pay/transfer-money/valid-transfer has no test", out)
+        self.assertIn("trace living: FAIL", out)
+
+    def test_living_applies_the_change_delta_like_archive(self):
+        # MODIFIED replaces the requirement's scenarios (old-behaviour is gone), ADDED adds,
+        # REMOVED makes the old IDs stale.
+        self.write("tests/test_pay.py", 'a = "pay/transfer-money/valid-transfer"\n'
+                                        'b = "pay/refund-a-payment/full-refund"\n'
+                                        'c = "pay/legacy-export/csv"\n')
+        code, out = self.living("--change", "ch")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("old-behaviour", out)
+        self.assertIn("carries removed scenario ID pay/legacy-export/csv", out)
+        self.assertIn("(2 living scenarios, 0 without a test, 1 stale IDs in tests)", out)
+
+    def test_other_commands_still_need_a_change(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()):
+            sys.stderr, saved = io.StringIO(), sys.stderr
+            try:
+                trace_check.main(["tests", "--root", self.root])
+            finally:
+                sys.stderr = saved
+
     def test_rejects_bad_change_name(self):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()):
             sys.stderr, saved = io.StringIO(), sys.stderr
