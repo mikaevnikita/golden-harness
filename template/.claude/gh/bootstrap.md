@@ -141,7 +141,9 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    packs* as `@rules/<path>.md` lines in *Rule packs* (once each; keep the common ones). Domain
    packs (`.claude/gh/rules/domain/fintech/`, `.claude/gh/rules/domain/crypto/`) are proposed in shape when the task
    is about money or a chain, and enabled after the owner's "yes"; they make
-   `stages.security = yes` and raise the review and security models (`gh_models.py apply`). `.claude/gh/paths.ini` stays one file whose globs cover every
+   `stages.security = yes` and raise the review and security models (`gh_models.py apply`).
+   The `llm-app/` packs are proposed in shape the same way when a component calls a language
+   model; they force no stage. `.claude/gh/paths.ini` stays one file whose globs cover every
    component; it is filled when the skeleton is built.
 6. **Project documents** — nothing is created ahead of time. `openspec/adr/` gets its first
    file with the first decision, `openspec/glossary.md` with the first domain term that needed

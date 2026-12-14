@@ -82,7 +82,8 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
 
 - **Source:** OWASP Secure Agent Playbook, `owasp/plugins/ai-security-skills/`.
 - **Propose when:** requirements include an LLM feature (chat, generation, summarising,
-  classification by a model), RAG, an AI agent with tools, or an MCP server or client.
+  classification by a model), RAG, an AI agent with tools, or an MCP server or client; or an
+  `llm-app/` rule pack is enabled.
 - **Run in the security step:** `skills/llm-risk-assess/SKILL.md` with `plays/llm-risk-assess.md`
   (OWASP LLM Top 10 2025) — the code-review parts only (rule 3: no garak, no requests to
   endpoints, no vector-store writes, no executing model output); plus, when the change has

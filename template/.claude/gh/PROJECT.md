@@ -59,7 +59,8 @@ component:
 
 Other packs are added the same way, one `@rules/<path>.md` line each (for example
 `.claude/gh/rules/common/external-integrations.md`, `.claude/gh/rules/backend/queues-workers.md`,
-`.claude/gh/rules/domain/fintech/money-ledger.md`, `.claude/gh/rules/web/a11y.md`).
+`.claude/gh/rules/domain/fintech/money-ledger.md`, `.claude/gh/rules/web/a11y.md`,
+`.claude/gh/rules/llm-app/untrusted-input.md`).
 
 ## Security kits
 

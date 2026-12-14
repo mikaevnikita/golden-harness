@@ -171,6 +171,15 @@ every question through `AskUserQuestion`:
   moves them into *Rule packs* first thing and runs `gh_models.py apply`, so reviewer and
   security-auditor move to the domain model). Their rules turn into questions of the second
   pass (for example rounding, refunds, the moment a transfer is final).
+- **LLM packs**: when the requirements have a component call a large language model (chat,
+  generation, summarising, classification by a model, retrieval, an agent with tools) and the
+  task does not say so plainly, ask once: "Does <component> call a language model?". On
+  "yes", propose the `.claude/gh/rules/llm-app/` packs in one `AskUserQuestion`
+  (`multiSelect`, each option: the pack and what it guards; `tool-permissions` only when the
+  model can call tools or act). After "yes" their import lines go to `notes/packs.md`, like
+  domain packs. Their rules turn into questions of the second pass in business words: what
+  the user sees when the model fails or is slow, which actions need the user's confirmation,
+  which personal data may go to the model provider, the spending limit per day.
 - **Security kits**: read `.claude/gh/security-kits.md` and match each kit's *Propose when*
   against the requirements, the components' profiles and the domain packs. Propose the matching
   kits not yet in `.claude/gh/PROJECT.md` → *Security kits* in one `AskUserQuestion` (`multiSelect`, each

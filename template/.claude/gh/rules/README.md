@@ -17,6 +17,8 @@ enables the packs that apply to its components. Rules in an enabled pack are as 
 ├── desktop/         os-conventions, packaging-signing, ipc-security
 ├── game/            game-loop, saves, performance-budget
 ├── smart-contract/  contract-security, upgrades-deploy
+├── llm-app/         untrusted-input, output-handling, tool-permissions, data-privacy,
+│                    reliability-limits, model-prompt-versioning, evals
 └── domain/
     ├── fintech/     money-ledger, payments, fx-precision, business-time, kyc-aml, pci,
     │                strong-auth
@@ -27,6 +29,14 @@ A profile (`.claude/gh/profiles/<profile>.md` → *Default rule packs*) lists th
 component of that kind usually needs. Packs from another folder can be enabled too: a mobile
 app with forms enables `web/forms.md` and `web/ui-states.md`; a worker that moves money
 enables `domain/fintech/money-ledger.md`.
+
+The `llm-app/` packs are for a component that calls a large language model (a chat, a
+summary, a classifier, retrieval, an agent). They sit on top of the component's profile
+(usually `backend` or `worker`), not instead of it. `/gh-shape` proposes them when the task
+makes a component call a model; enable only the ones that apply (`tool-permissions` only when
+the model can call tools). Their required tests run with a fake model client and recorded
+answers: no test calls a real model. Runs against a real model (quality thresholds, LLM
+judges, red-teaming) are not part of the workflow yet.
 
 ## Format
 
@@ -69,17 +79,22 @@ What enabling a pack does:
 - Enabling any `.claude/gh/rules/domain/fintech/` or `.claude/gh/rules/domain/crypto/` pack makes
   `stages.security = yes` mandatory. `make -f .claude/gh/gh.mk gate-quality` fails when it is `no`
   (`.claude/gh/scripts/gh_quality.py check`).
+- Enabling an `llm-app/` pack does not force a stage. Design recommends
+  `stages.security = yes` and the `llm` security kit (`.claude/gh/security-kits.md`), and
+  `design.md` gets a `## LLM` section (models, prompts, untrusted inputs, tools, limits,
+  fallback, what is logged).
 
 ## Precedence
 
-**domain pack > profile pack > common pack.** When two packs disagree, the more specific one
-wins: `domain/` over `backend/`, `web/`, `mobile/`, `desktop/`, `game/` or `smart-contract/`,
-and those over `common/`. Every conflict the project actually meets is recorded in an ADR
-(`openspec/adr/`) that states both rules in its own words and the one we follow (ADRs go to the
-team: no pack paths or `RT:` IDs in them). Two packs at the same level settle a
-conflict in an ADR, or in the packs themselves when the conflict is standing. An example of a
-standing one: `domain/crypto/chain-amounts.md` overrides the `BIGINT` rule of
-`domain/fintech/money-ledger.md` for on-chain amounts, and both packs say so.
+**domain pack > profile pack > common pack.** `llm-app/` packs rank with domain packs. When two
+packs disagree, the more specific one wins: `domain/` and `llm-app/` over `backend/`, `web/`,
+`mobile/`, `desktop/`, `game/` or `smart-contract/`, and those over `common/`. Every conflict
+the project actually meets is recorded in an ADR (`openspec/adr/`) that states both rules in
+its own words and the one we follow (ADRs go to the team: no pack paths or `RT:` IDs in
+them). Two packs at the same level settle a conflict in an ADR, or in the packs themselves
+when the conflict is standing. An example of a standing one: `domain/crypto/chain-amounts.md`
+overrides the `BIGINT` rule of `domain/fintech/money-ledger.md` for on-chain amounts, and both
+packs say so.
 
 ## Loading only for matching files (fullstack repositories)
 

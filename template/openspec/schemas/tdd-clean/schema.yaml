@@ -81,7 +81,9 @@ artifacts:
       and cons, what would change the choice),
       transaction boundaries, the delta of api/openapi.yaml, the delta of the threat model,
       observability (log fields and events, metrics, spans, health endpoints), rollout
-      (the feature flag the owner accepted, or "no flag" and why).
+      (the feature flag the owner accepted, or "no flag" and why), and with an llm-app rule
+      pack the LLM section (models, prompts and their versions, untrusted inputs, tools and
+      their rights, limits, fallback, what is logged).
       Every significant decision gets an ADR in openspec/adr/ (hard to reverse, surprising without
       context, a real trade-off); link it here. Only approved stack (.claude/gh/PROJECT.md).
     requires:

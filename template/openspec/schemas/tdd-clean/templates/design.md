@@ -45,6 +45,19 @@ health/readiness endpoints. The reviewer checks the code against these lines. --
 <!-- Owner's decision at G2. Flag: name, guarded scenario IDs, default, behaviour when off,
 who turns it on, rollout steps, removal task. Or: "no flag" and why. -->
 
+## LLM
+<!-- Only when an llm-app rule pack is enabled; otherwise delete this section. Per feature that
+calls a model:
+- Model and provider: exact version ID, the main alternative, rough cost per request at the
+  expected load, the provider's data terms (region, retention, training).
+- Prompts: where the files live, how they are versioned, who changes them.
+- Untrusted inputs: | Source | Trust | What it may cause | (user text, documents, tool results).
+- Tools: | Tool | Rights | Can be undone | Needs user confirmation |.
+- Limits: timeout, retries, token ceilings, rate per user, daily budget and its alert.
+- Fallback: what the user sees on a failure, a timeout or a refusal.
+- Logging: metadata only, or masked text with a retention period.
+- Testing: the fake model client, recorded answers, the injection fixture. -->
+
 ## Contract delta (api/openapi.yaml)
 
 ## Threat model delta (openspec/security-model.md)

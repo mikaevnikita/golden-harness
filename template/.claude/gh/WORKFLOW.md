@@ -18,10 +18,10 @@ rule packs) lives in `.claude/gh/PROJECT.md`; the owner's settings (languages, c
 @PROJECT.md
 
 Rules in enabled rule packs are as binding as the rules below. Packs live in `.claude/gh/rules/`
-(`.claude/gh/rules/README.md`: layout, format, how to enable them): `common/`, one folder per profile, and
-`domain/` (fintech, crypto). **Precedence: domain pack > profile pack > common pack**; a
-conflict between two packs the project actually meets is recorded in an ADR stating both rules
-and the one we follow. Every pack lists required tests with stable IDs (`RT:<pack-path>/<slug>`);
+(`.claude/gh/rules/README.md`: layout, format, how to enable them): `common/`, one folder per profile,
+`domain/` (fintech, crypto) and `llm-app/` (ranks with domain). **Precedence: domain pack >
+profile pack > common pack**; a conflict between two packs the project actually meets is
+recorded in an ADR stating both rules and the one we follow. Every pack lists required tests with stable IDs (`RT:<pack-path>/<slug>`);
 `make -f .claude/gh/gh.mk gate-plan` requires each enabled one in the change's test plan, naming
 the test that proves it (or `n/a` with a reason). The ID lives only in the plan, never in test code.
 
