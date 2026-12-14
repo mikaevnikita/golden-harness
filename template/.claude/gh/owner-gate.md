@@ -58,8 +58,8 @@ smart contract the commands on a local fork or testnet.
   as a `:::question` block (choices in natural order, `Recommended: <label>` on its own line).
   Approving the document without answering a question accepts its recommendation.
 - Code (G4): the `plannotator` tool with `{"action": "review", "gate": true}`, run so the diff
-  shown is exactly the PR (from inside the PR worktree, where the PR is the uncommitted change).
-  CLI fallback: `plannotator review --gate` in that directory.
+  shown is exactly the PR: the change's branch against its base (`<base>...HEAD`, the one
+  squashed commit of `/gh-release`). CLI fallback: `plannotator review --gate`.
 - The call returns at once: end your turn and wait for the decision. Approved → continue.
   Annotated → address every annotation, then open the session again. A closed or dismissed
   session is not an approval.

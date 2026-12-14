@@ -72,7 +72,7 @@ flowchart LR
     D -->|"you approve"| B["<b>build</b><br/>TDD per task · review<br/>security · autotests · load"]
     B --> V["<b>verify</b><br/>acceptance · autotests<br/>performance"]
     V -->|"findings: you approve a fix plan"| B
-    V --> R["<b>release</b><br/>living docs,<br/>clean PR branch"]
+    V --> R["<b>release</b><br/>living docs,<br/>one clean commit"]
     R -->|"you review the code"| P([pull request])
 ```
 
@@ -146,8 +146,9 @@ approved stages, checked again in verify by independent agents.
 <td valign="top">
 
 ### 📦 A clean PR
-A separate PR branch named the team's way (`feature/<change>`, `pr/<change>` by default), one Conventional Commit and a short description from a
-template (or your team's). No workflow files, no reports, no secrets, no "Generated with" lines.
+One branch per change, named the team's way (`feature/<change>` by default), squashed into one
+Conventional Commit before your final review, and a short description from a template (or your
+team's). No workflow files, no reports, no secrets, no "Generated with" lines.
 
 </td>
 <td valign="top">

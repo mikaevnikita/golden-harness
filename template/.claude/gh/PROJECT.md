@@ -131,12 +131,15 @@ Targets come from the perf requirements in the specs.>
 
 ## Release exclusions
 
-`.claude/gh/scripts/release_clean.py` builds the PR branch (`pr/<change>`, or the team's pattern `project.branch`) without these paths (globs, one per line, add
-project-specific ones below the defaults). The PR carries code, tests, the living specs
-(`openspec/specs/`, merged by archiving the change inside the PR copy), ADRs,
+`.claude/gh/scripts/release_clean.py check` (inside `gate-release`) fails when the change's
+branch tracks one of these paths (globs, one per line, add project-specific ones below the
+defaults; the installer's work files are always added), a likely secret, a file over the size
+limit or a workflow word in a changed file. The PR carries code, tests, the living specs
+(`openspec/specs/`, merged by `openspec archive` in place after G4), ADRs,
 `openspec/architecture.md`, `openspec/security-model.md` and the glossary. The change's working
-documents (`openspec/changes/`), our schema and OpenSpec's config stay out; a path the team
-already had unchanged is allowed (the check compares with the base).
+documents (`openspec/changes/`, archived under `openspec/changes/archive/`), our schema and
+OpenSpec's config stay on this computer (`.git/info/exclude`); a path the team already had
+unchanged is allowed (the check compares with the base).
 
 ```
 .claude/

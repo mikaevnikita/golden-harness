@@ -36,7 +36,7 @@ Not set yet → the language the owner writes in, documents and commits in Engli
 
 Where things live — every project document is in `openspec/`: living specs `openspec/specs/`,
 changes `openspec/changes/<change>/` (working documents: proposal, design, test plan, tasks,
-notes — they stay on the working branch and never go to a PR), domain terms
+notes — they stay on this computer, listed in `.git/info/exclude`, and never go to a PR), domain terms
 `openspec/glossary.md` (only when the domain has terms that needed settling; format
 `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/GLOSSARY-FORMAT.md`), layers and layout
 `openspec/architecture.md`, the threat model `openspec/security-model.md`, decisions
@@ -220,10 +220,10 @@ looser than the project default is the owner's call and is named as such on the 
 | `gate-contract` | design (before G2a), inside gate-plan and gate-task | `api/openapi.yaml` is valid and passes the contract linter (`make -f .claude/gh/gh.mk contract`) |
 | `gate-plan` | end of design part 2 (G2b) | every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario; every task has a `Demo:` line; the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
 | `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists; no test carries an `RT:` ID; every test the plan names for a required test exists |
-| `gate-traces` | skeleton, adoption; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
+| `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task + every task `[x]` + full domain mutation (unless 0); trace, autotests and load are run by the check agents |
 | `gate-security` | build:security | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
-| `gate-release` | release | from a clean copy of the PR branch: excluded paths, secrets, file sizes, then build, lint, types, arch, test, `openspec validate --all --strict`. Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
+| `gate-release` | release, before the squash | gate-traces, then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict`. Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
 
 ## 4. Workflow
 
@@ -239,7 +239,7 @@ stage.
 | `/gh-design` part 2 | `design:plan` | `test-plan.md` (Quality decisions: test scope, integration, thresholds, mutation, security / autotests / load, TDD cycle; tests per scenario; build mode), `tasks.md` with a `Demo:` per task | G2b |
 | `/gh-build [task]` | `build:*` | TDD code → review (+ `ui-reviewer` when a UI component changed) → security (if approved) → autotests ∥ load tests (if approved), then straight into verify | machine gates |
 | `/gh-verify` | `verify` | check-acceptance ∥ check-autotests ∥ check-perf, report in `docs/verify/<change>/round-N/` | PASS, or G3 on findings |
-| `/gh-release` | `release` | README/CHANGELOG, living docs, the clean PR branch, "Try it", one commit and a short PR text; `openspec archive` after G4 | G4 |
+| `/gh-release` | `release` | README/CHANGELOG, living docs, gate-release, "Try it", a short PR text, the branch squashed into one commit; `openspec archive` in place after G4 | G4 |
 | `/gh-explain [question]` | any | a plain-language explanation of how something in the repository works, read-only; long ones in `docs/explain/` | — |
 | `/gh-status` | any | one screen: stage, change, lane, progress, next step | — |
 | `/gh-remove [--purge]` | any | takes the workflow out of the repository after a card and the owner's yes; code, `openspec/` and the root `CLAUDE.md` stay | — |
@@ -289,8 +289,8 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
 5. **build:e2e** — `autotest-writer` ∥ `loadtest-writer`, each only if its stage is approved.
 6. **Straight into verify** (T11, T12 auto): when the last approved build stage is done,
    `/gh-build` switches to `verify` and does the `/gh-verify` steps in the same session —
-   no question to the owner in between, no commit (the working branch is committed at
-   release). The owner's next stop is the verify card. A verify that never ran is not
+   no question to the owner in between, no question about committing (release squashes the
+   change's branch into one commit). The owner's next stop is the verify card. A verify that never ran is not
    skipped at release: `/gh-release` offers the full verify or a fast one (`gate-trace`:
    every scenario has a test), full recommended.
 
@@ -302,7 +302,7 @@ the condition.
 | # | From → to | Trigger | Condition |
 |---|---|---|---|
 | T1 | init → idle | first `/gh-shape` | languages, channel, the models preset and context windows in `defaults.ini` (asked by `/gh-setup`); OpenSpec >= 2.3 found or installed; `tdd-clean` schema valid (`openspec/config.yaml` is never changed) |
-| T2 | idle → shape | `/gh-shape` (no arguments needed) | the agent proposes the scope and the name, owner confirms; change created by the OpenSpec CLI; lane proposed, owner confirms |
+| T2 | idle → shape | `/gh-shape` (no arguments needed) | the agent proposes the scope and the name, owner confirms; change created by the OpenSpec CLI; its branch cut from the base (§5); lane proposed, owner confirms |
 | T3 | shape → design | G1: proposal and specs accepted | builder check done (its owner questions answered); `openspec validate <change> --strict`; no open questions; every requirement has a scenario; no technology in specs |
 | T4a | design → design:skeleton / design:plan | G2a: domain model, interface signatures, DB schema, transactions, contract, threats, ADRs (first change: the stack) — one batch of decisions | `openspec validate <change> --strict`; the contract lints; `Status` in `design.md`. To `design:skeleton` while `paths.ini` has no `code` paths |
 | T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, gate-traces, `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
@@ -318,7 +318,7 @@ the condition.
 | T13 | verify → build:code | G3: fix plan approved | findings → `FIX-n`; fix round + 1; then review of the fix diff (and security if approved) again; **at most 2 rounds**, then the owner decides |
 | T14 | build → design / design:plan | owner, on the agent's request | an interface, the DB schema or the contract → `design`, G2a then G2b for the changed part; only the test plan, a stage, a threshold or the TDD cycle → `design:plan`, G2b for the changed part |
 | T15 | design / build / verify → shape | owner | a requirement is wrong or ambiguous; delta specs fixed, G1 again |
-| T16 | release → idle | G4: final code diff, "Try it" per the profile (UI: screenshots or a short video of the flows; smart-contract: the external audit report before mainnet), README/CHANGELOG, PR contents | gate-release green before G4; **after** approval: change archived, `openspec validate --all --strict` ok, PR opened, cleanup done |
+| T16 | release → idle | G4: final code diff, "Try it" per the profile (UI: screenshots or a short video of the flows; smart-contract: the external audit report before mainnet), README/CHANGELOG, PR contents | gate-release green and the branch squashed into one commit before G4; **after** approval: change archived, `openspec validate --all --strict` ok, PR opened, cleanup done |
 | T17 | any → idle | owner cancels | change archived as `abandoned` or deleted |
 
 **The owner reviews code once, at G4**, over the full diff of the change. Inside build,
@@ -373,17 +373,21 @@ quality is held by the machine gates and the review and security agents.
 
 ## 5. Git and AI logs
 
-- Working branch `gh/<change>` holds everything, including the workflow files; it is the
-  owner's own and never reviewed. Colleagues get the PR branch, named the team's way
-  (`project.branch` in `defaults.ini`, e.g. `feature/<name>`; `gh_quality.py branch <change>`
-  prints it; `pr/<change>` when unset), built by `.claude/gh/scripts/release_clean.py`: code, tests and the lasting
-  documents only (living specs, ADRs, architecture, security model, glossary; the change's
-  working documents never) (exclusions in `.claude/gh/PROJECT.md` → *Release exclusions*).
+- **One branch per change**, from `/gh-shape` to the PR: named the team's way (`project.branch`
+  in `defaults.ini`, e.g. `PAY-<name>`; `feature/<name>` when unset; `gh_quality.py branch
+  <change>` prints it), cut from the base branch (`project.base`, else `main`); a branch the
+  owner already chose is kept. Everything of the workflow is in `.git/info/exclude`, so every
+  commit on it holds only product files: code, tests, build files and the lasting documents
+  (living specs, ADRs, architecture, security model, glossary; the change's working documents
+  never). `gate-release` (`release_clean.py`) checks it against *Release exclusions* in
+  `.claude/gh/PROJECT.md`, secrets, file sizes and workflow words.
 - Commits in the commits language (`owner.commits`; Conventional Commits, type and scope in
-  English); commit only when the owner asks or approves a
-  gate — never ask about committing in the middle of the pipeline (build → verify → release
-  runs through; the working branch is committed at release). The PR branch is **one commit** with a short description
-  (`gh-release` step 6). No `Co-Authored-By` or "Generated with" lines (the installer turns
-  Claude Code's attribution off). Push and open a PR only after G4.
+  English). Intermediate commits only when the owner asks or approves a gate — never ask about
+  committing in the middle of the pipeline (build → verify → release runs through). Before G4
+  `/gh-release` squashes the branch into **one commit** with the text of its `pr.md`
+  (`git reset --soft $(git merge-base <base> HEAD)`, then one commit; a new project's skeleton
+  committed at G2b stays its own commit), and G4 reviews that commit on the same branch. No
+  `Co-Authored-By` or "Generated with" lines (the installer turns Claude Code's attribution
+  off). `openspec archive` runs in place after G4; push and open a PR only after G4.
 - Raw AI transcripts may be a deliverable. Never edit, trim or delete anything under
   `~/.claude/projects/` unless the owner explicitly asks.

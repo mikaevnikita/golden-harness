@@ -12,7 +12,10 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
    their profiles and the number of enabled rule packs (the same output, from `.claude/gh/PROJECT.md`),
    and which components the active change touches (from its `design.md` or proposal); the
    models and context windows per step (the `Models` line of the same output; `python3 -I .claude/gh/scripts/gh_models.py
-   show` for the full list, `check` when an agent may differ from `defaults.ini`).
+   show` for the full list, `check` when an agent may differ from `defaults.ini`); the current
+   branch (`git branch --show-current`) and the change's branch
+   (`python3 -I .claude/gh/scripts/gh_quality.py branch <name>`), with one line when they differ
+   or when the change's work sits on the base branch.
 2. Planning artifacts: `openspec status --change <name> --json` → which are done; which gates
    are accepted (`Status: accepted by owner` in `proposal.md` for G1, in `design.md` for G2a,
    in `test-plan.md` for G2b / G2s).
@@ -38,3 +41,5 @@ If something is inconsistent (stage says build but no test plan is accepted, a c
 **`/gh-status cancel`** (T17): confirm with the owner first, naming the change. Then either
 archive it as abandoned (`openspec archive <name> --yes --skip-specs` after adding
 "Abandoned: <reason>" to `proposal.md`) or delete the change directory, as the owner chooses; then `printf 'idle\n' > .claude/phase`, `: > .claude/change`, `rm -f .claude/fix-round`.
+The change's branch is left as it is: say its name, and that `git switch <base>` and
+`git branch -D <branch>` drop it when the owner wants to (never run them yourself).

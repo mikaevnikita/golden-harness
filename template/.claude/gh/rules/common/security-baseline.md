@@ -29,7 +29,7 @@ in the parts that apply to most code; the standard itself is not fetched at run 
   start-up with a clear error.
 
 ## Tooling
-- Rule 1: secret scanning in `gate-release` (`release_clean.py`) and the Trail of Bits
+- Rule 1: secret scanning in `gate-release` (`release_clean.py check`) and the Trail of Bits
   `insecure-defaults` audit in build:security.
 - Rule 5: Semgrep (`static-analysis` plugin) and the `sharp-edges` skill on the change.
 - Rule 6: the dependency audit tool of the stack (`pip-audit`, `govulncheck`, `npm audit`,

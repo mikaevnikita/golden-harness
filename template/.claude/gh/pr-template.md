@@ -1,13 +1,13 @@
 # PR description template
 
-Used by `/gh-release` step 6. **The team's own template wins:** when the repository has
+Used by `/gh-release` step 4. **The team's own template wins:** when the repository has
 `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE.md`,
 `.github/PULL_REQUEST_TEMPLATE/*.md`, `docs/pull_request_template.md`,
 `pull_request_template.md`), fill that one instead and ignore this file.
 
 Written in the commits language (`owner.commits`): translate the headings below. About 15–25
 lines; a section with nothing to say is left out. Never in the PR: "Try it", gate names, stages,
-requirement / task / ruling IDs, worktree paths, the workflow itself, `Co-Authored-By` or
+requirement / task / ruling IDs, local paths, the workflow itself, `Co-Authored-By` or
 "Generated with" lines.
 
 ```markdown

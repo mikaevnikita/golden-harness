@@ -1,12 +1,11 @@
 """Tests for release_clean.py (needs git). Run: python3 -I -m unittest discover -s scripts"""
 import io
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_clean as rc  # noqa: E402
@@ -81,19 +80,9 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(cmds[-1], "openspec validate --all --strict")
 
 
-FAKE_OPENSPEC = '''import os, shutil, sys
-assert sys.argv[1:3] == ["archive", "add-pay"] and "--yes" in sys.argv, sys.argv
-assert os.path.isfile("openspec/schemas/tdd-clean/schema.yaml")
-src = "openspec/changes/add-pay"
-for cap in os.listdir(os.path.join(src, "specs")):
-    os.makedirs(os.path.join("openspec/specs", cap), exist_ok=True)
-    shutil.copy(os.path.join(src, "specs", cap, "spec.md"), os.path.join("openspec/specs", cap, "spec.md"))
-os.makedirs("openspec/changes/archive", exist_ok=True)
-shutil.move(src, "openspec/changes/archive/2026-12-13-add-pay")
-'''
+class CheckTests(unittest.TestCase):
+    """One branch per change: the check looks at what differs from the merge-base."""
 
-
-class BuildAndCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.tmp.name, "proj")
@@ -106,24 +95,19 @@ class BuildAndCheckTests(unittest.TestCase):
         self.write(".claude/settings.json", "{\"team\": true}\n")  # the team's own file
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-qm", "base")
-        git(self.repo, "checkout", "-qb", "gh/add-pay")
+        git(self.repo, "checkout", "-qb", "feature/add-pay")
+        # The workflow's files are local, listed in .git/info/exclude (gh_install.py).
+        with open(os.path.join(self.repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write(".claude/gh/\n.claude/phase\nopenspec/changes/\ndocs/build/\n")
         self.write(".claude/gh/PROJECT.md", PROJECT)
-        self.write("CLAUDE.md", "rules\n")
         self.write(".claude/phase", "release\n")
-        self.write(".claude/settings.json", "{\"team\": true, \"hooks\": {}}\n")
-        self.write("docs/build/add-pay/review.md", "report\n")
+        self.write("docs/build/add-pay/review.md", "owner report\n")
+        self.write("openspec/changes/add-pay/tasks.md", "- [x] 1.1 pay\n")
         self.write("src/pay.py", "def pay():\n    return 1\n")
         self.write("openspec/specs/pay/spec.md", "spec\n")
-        self.write("data/big.bin", "x" * 2048)
         os.remove(os.path.join(self.repo, "src/old.py"))
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "work")
-        self.wt = os.path.join(self.tmp.name, "wt")
-        self.cwd = os.getcwd()
-        os.chdir(self.repo)
 
     def tearDown(self):
-        os.chdir(self.cwd)
         self.tmp.cleanup()
 
     def write(self, rel, text):
@@ -132,148 +116,103 @@ class BuildAndCheckTests(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
 
-    def quiet(self, argv):
+    def quiet(self, *argv):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = rc.main(argv)
+            code = rc.main([*argv, "--root", self.repo])
         return code, out.getvalue()
 
-    def test_build_takes_code_and_specs_and_leaves_out_workflow(self):
-        code, out = self.quiet(["build", "--change", "add-pay", "--base", "main",
-                                "--worktree", self.wt])
+    def test_passes_with_only_product_files_uncommitted(self):
+        code, out = self.quiet("check")
         self.assertEqual(code, 0, out)
-        self.assertEqual(git(self.wt, "branch", "--show-current").strip(), "pr/add-pay")
-        files = set(rc.list_files(self.wt))
-        self.assertIn("src/pay.py", files)
-        self.assertIn("openspec/specs/pay/spec.md", files)
-        self.assertIn("README.md", files)
-        self.assertNotIn("src/old.py", files)
-        for gone in ("CLAUDE.md", ".claude/phase", "docs/build/add-pay/review.md",
-                     "data/big.bin", ".claude/gh/PROJECT.md"):
-            self.assertNotIn(gone, files)
-        self.assertIn("data/big.bin (2048 bytes > limit 1024)", out)
-        self.assertEqual(git(self.wt, "log", "--format=%s"), "base\n")  # nothing committed
-        with open(os.path.join(self.wt, ".gitignore"), encoding="utf-8") as f:
-            ignore = f.read().splitlines()
-        self.assertIn("vendor/", ignore)
-        self.assertNotIn(".claude/", ignore)  # the base tracks a file under it
-        with open(os.path.join(self.wt, ".claude", "settings.json"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "{\"team\": true}\n")  # the workflow's merge left out
 
-    def test_build_archives_the_change_inside_the_worktree(self):
-        fake = os.path.join(self.tmp.name, "fake_openspec.py")
-        with open(fake, "w", encoding="utf-8") as f:
-            f.write(FAKE_OPENSPEC)
-        self.write("openspec/changes/add-pay/proposal.md", "why\n")
-        self.write("openspec/changes/add-pay/tasks.md", "- [x] 1.1 pay\n")
-        self.write("openspec/changes/add-pay/specs/pay/spec.md", "merged spec\n")
-        self.write("openspec/schemas/tdd-clean/schema.yaml", "name: tdd-clean\n")
+    def test_passes_after_the_squash_into_one_commit(self):
         git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "docs")
-        os.environ["GH_OPENSPEC"] = f"{sys.executable} {fake}"
-        try:
-            code, out = self.quiet(["build", "--change", "add-pay", "--base", "main",
-                                    "--worktree", self.wt])
-        finally:
-            del os.environ["GH_OPENSPEC"]
-        self.assertEqual(code, 0, out)
-        files = set(rc.list_files(self.wt))
-        self.assertNotIn("openspec/changes/add-pay/tasks.md", files)
-        self.assertFalse(any(p.startswith(("openspec/changes/", "openspec/schemas/"))
-                             for p in files), files)
-        with open(os.path.join(self.wt, "openspec/specs/pay/spec.md"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "merged spec\n")
-        self.assertIn("openspec/specs/pay/spec.md",
-                      git(self.wt, "diff", "--cached", "--name-only").split())
-        self.assertIn("add-pay archived in the worktree", out)
-        code, out = self.quiet(["check", "--dir", self.wt])
+        git(self.repo, "commit", "-qm", "wip")
+        self.write("src/pay.py", "def pay():\n    return 2\n")
+        git(self.repo, "commit", "-qam", "wip 2")
+        mb = git(self.repo, "merge-base", "main", "HEAD").strip()
+        git(self.repo, "reset", "--soft", mb)
+        git(self.repo, "commit", "-qm", "feat(pay): pay")
+        self.assertEqual(git(self.repo, "rev-list", "--count", "main..HEAD").strip(), "1")
+        tracked = git(self.repo, "ls-files").split()
+        self.assertNotIn(".claude/phase", tracked)
+        self.assertNotIn("openspec/changes/add-pay/tasks.md", tracked)
+        code, out = self.quiet("check", "--base", "main")
         self.assertEqual(code, 0, out)
 
-    def test_build_fails_when_openspec_fails(self):
-        self.write("openspec/changes/add-pay/proposal.md", "why\n")
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "docs")
-        os.environ["GH_OPENSPEC"] = "false"
-        try:
-            with self.assertRaises(SystemExit):
-                self.quiet(["build", "--change", "add-pay", "--base", "main",
-                            "--worktree", self.wt])
-        finally:
-            del os.environ["GH_OPENSPEC"]
-
-    def test_check_passes_on_clean_worktree(self):
-        self.quiet(["build", "--change", "add-pay", "--base", "main", "--worktree", self.wt])
-        code, out = self.quiet(["check", "--dir", self.wt])
-        self.assertEqual(code, 0, out)  # .claude/settings.json is excluded but unchanged from base
-
-    def test_check_reports_an_excluded_path_changed_from_base(self):
-        self.quiet(["build", "--change", "add-pay", "--base", "main", "--worktree", self.wt])
-        with open(os.path.join(self.wt, ".claude", "settings.json"), "w", encoding="utf-8") as f:
-            f.write("{}\n")
-        code, out = self.quiet(["check", "--dir", self.wt])
+    def test_reports_a_tracked_workflow_file(self):
+        git(self.repo, "add", "-f", ".claude/phase")
+        git(self.repo, "commit", "-qm", "oops")
+        code, out = self.quiet("check")
         self.assertEqual(code, 1)
-        self.assertIn(".claude/settings.json: excluded path", out)
+        self.assertIn(".claude/phase: workflow file tracked by git", out)
 
-    def test_check_reports_secrets_excluded_paths_and_size(self):
-        d = os.path.join(self.tmp.name, "dirty")
-        os.makedirs(os.path.join(d, ".claude"))
-        files = {
-            "app.py": 'API_KEY = "abcdefghijklmnop1234"\n',
-            "ok.py": 'API_KEY = "abcdefghijklmnop1234"  # gh: allow-secret\n',
-            "key.pem": "-----BEGIN PRIVATE KEY-----\n",
-            ".claude/phase": "x\n",
-            "big.txt": "y" * 2000,
-        }
-        for rel, text in files.items():
-            with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
-                f.write(text)
-        code, out = self.quiet(["check", "--dir", d])
+    def test_reports_a_workflow_file_missing_from_the_exclude_list(self):
+        self.write("docs/verify/add-pay/round-1/summary.md", "PASS\n")
+        code, out = self.quiet("check")
         self.assertEqual(code, 1)
-        self.assertIn("app.py:1: possible hardcoded credential", out)
+        self.assertIn("docs/verify/add-pay/round-1/summary.md: workflow file not ignored", out)
+
+    def test_the_teams_own_file_unchanged_is_not_reported_but_a_change_is(self):
+        self.assertEqual(self.quiet("check")[0], 0)
+        self.write(".claude/settings.json", "{}\n")
+        code, out = self.quiet("check")
+        self.assertEqual(code, 1)
+        self.assertIn(".claude/settings.json: workflow file tracked by git", out)
+
+    def test_reports_secrets_size_and_workflow_words(self):
+        self.write("src/app.py", 'API_KEY = "abcdefghijklmnop1234"\n')
+        self.write("src/ok.py", 'API_KEY = "abcdefghijklmnop1234"  # gh: allow-secret\n')
+        self.write("key.pem", "-----BEGIN PRIVATE KEY-----\n")
+        self.write("big.txt", "y" * 2000)
+        self.write("Makefile", "test:\n\tpytest --cov-fail-under=$(GH_COVERAGE_DOMAIN)\n")
+        git(self.repo, "add", "src/app.py")
+        code, out = self.quiet("check")
+        self.assertEqual(code, 1)
+        self.assertIn("src/app.py:1: possible hardcoded credential", out)
         self.assertIn("key.pem:1: possible private key", out)
-        self.assertIn(".claude/phase: excluded path", out)
         self.assertIn("big.txt: 2000 bytes > limit 1024", out)
-        self.assertNotIn("ok.py", out)
+        self.assertIn("Makefile:2: workflow word 'GH_'", out)
+        self.assertNotIn("src/ok.py", out)
 
-    def build_error(self, *extra):
-        argv = ["build", "--change", "add-pay", "--base", "main", "--worktree", self.wt, *extra]
-        with self.assertRaises(SystemExit) as e:
-            rc.main(argv)
-        return str(e.exception.code)
-
-    def test_build_explains_a_missing_base(self):
-        msg = self.build_error("--base", "develop")
-        self.assertIn("base 'develop' is not a commit", msg)
-        self.assertIn("git fetch origin develop", msg)
-        self.assertFalse(os.path.exists(self.wt))
-
-    def test_build_explains_a_base_only_on_the_remote(self):
-        git(self.repo, "update-ref", "refs/remotes/origin/develop", "main")
-        self.assertIn("pass --base origin/develop", self.build_error("--base", "develop"))
-
-    def test_build_explains_a_leftover_worktree_folder(self):
-        os.makedirs(self.wt)
-        msg = self.build_error()
-        self.assertIn("already exists", msg)
-        self.assertIn("git worktree remove --force", msg)
-
-    def test_build_prunes_a_worktree_whose_folder_was_deleted(self):
-        git(self.repo, "worktree", "add", "-q", "-b", "scratch", self.wt, "main")
-        shutil.rmtree(self.wt)
-        self.assertEqual(self.quiet(["build", "--change", "add-pay", "--base", "main",
-                                     "--worktree", self.wt])[0], 0)
-
-    def test_build_names_the_branch_by_the_team_pattern(self):
-        self.write(".claude/gh/defaults.ini", "[project]\nbranch = feature/<name>  ; team\n")
-        code, out = self.quiet(["build", "--change", "add-pay", "--base", "main",
-                                "--worktree", self.wt])
+    def test_old_code_on_the_base_is_not_checked_for_words(self):
+        self.write("src/legacy.py", "# owner of the account\n")
+        git(self.repo, "add", "src/legacy.py")
+        git(self.repo, "commit", "-qm", "legacy")
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "m", "feature/add-pay")
+        git(self.repo, "checkout", "-qb", "feature/next")
+        code, out = self.quiet("check")
         self.assertEqual(code, 0, out)
-        self.assertEqual(git(self.wt, "branch", "--show-current").strip(), "feature/add-pay")
 
-    def test_build_refuses_existing_branch(self):
-        git(self.repo, "branch", "pr/add-pay")
-        with self.assertRaises(SystemExit):
-            rc.main(["build", "--change", "add-pay", "--base", "main", "--worktree", self.wt])
+    def test_base_comes_from_defaults_then_main(self):
+        self.assertEqual(rc.base_branch(self.repo), "main")
+        self.write(".claude/gh/defaults.ini", "[project]\nbase = develop  ; team\n")
+        self.assertEqual(rc.base_branch(self.repo), "develop")
+        self.assertEqual(rc.base_branch(self.repo, "release"), "release")
+
+    def test_explains_a_missing_base(self):
+        with self.assertRaises(SystemExit) as e:
+            rc.main(["check", "--base", "develop", "--root", self.repo])
+        self.assertIn("base 'develop' is not a commit", str(e.exception.code))
+        self.assertIn("git fetch origin develop", str(e.exception.code))
+
+    def test_explains_a_base_only_on_the_remote(self):
+        git(self.repo, "update-ref", "refs/remotes/origin/develop", "main")
+        with self.assertRaises(SystemExit) as e:
+            rc.main(["check", "--base", "develop", "--root", self.repo])
+        self.assertIn("pass --base origin/develop", str(e.exception.code))
+
+    def test_work_files_are_always_excluded(self):
+        patterns, _ = rc.load_policy(self.repo)
+        self.assertTrue(rc.excluded(".claude/settings.local.json", patterns))
+        self.assertTrue(rc.excluded(".claude/change", patterns))
+
+    def test_there_is_no_build_command(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()):
+            rc.main(["build", "--change", "add-pay", "--base", "main"])
 
 
 if __name__ == "__main__":

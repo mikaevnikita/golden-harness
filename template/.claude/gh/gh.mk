@@ -1,5 +1,5 @@
 # .claude/gh/gh.mk — machine gates of the golden-harness workflow (WORKFLOW.md section 3).
-# Engine file (.claude/gh/, never in pr/* branches). Run it as `make -f .claude/gh/gh.mk <gate>`.
+# Engine file (.claude/gh/, local only: listed in .git/info/exclude, never committed). Run it as `make -f .claude/gh/gh.mk <gate>`.
 # It composes the project's command targets (build, lint, types, arch, test, test-fast, mutate,
 # mutate-incr, autotests, loadtests) from .claude/gh/commands.mk, filled when the skeleton is
 # built (new project) or adopted from the repository's own build (existing project): a target
@@ -22,7 +22,7 @@
 CHANGE   ?= $(shell cat .claude/change 2>/dev/null)
 OPENSPEC ?= openspec
 PYTHON   ?= python3 -I
-PR_DIR   ?= ../$(notdir $(CURDIR)).pr-$(CHANGE)
+BASE     ?=
 QUALITY_ENV := $(shell $(PYTHON) .claude/gh/scripts/gh_quality.py env $(if $(CHANGE),--change $(CHANGE)) 2>/dev/null)
 $(foreach v,$(QUALITY_ENV),$(eval export $(v)))
 GH_MUTATION ?= 60
@@ -102,10 +102,13 @@ endif
 gate-security: gh-change
 	$(PYTHON) .claude/gh/scripts/security_check.py report --change $(CHANGE)
 
-## gate-release: the PR worktree, copied clean, builds and passes without the workflow
-## (build, lint, types, arch, test, openspec validate; the heavy checks ran in verify)
-gate-release: gh-change
-	$(PYTHON) .claude/gh/scripts/release_clean.py verify --dir $(PR_DIR)
+## gate-release: on the change's branch, against its base (BASE, default project.base, else
+## main or master): gate-traces, then release_clean.py verify — nothing of the workflow tracked
+## or left unignored, no secret, no oversize file, no workflow word in a changed file; then the
+## tracked files, copied clean, build and pass without the workflow (build, lint, types, arch,
+## test, openspec validate; the heavy checks ran in verify)
+gate-release: gh-change gate-traces
+	$(PYTHON) .claude/gh/scripts/release_clean.py verify $(if $(BASE),--base $(BASE))
 
 ## gate-autotests / gate-loadtests: run the project's autotests / loadtests target under its own
 ## Docker Compose project (COMPOSE_PROJECT_NAME, default gh-<repo>-autotests / -loadtests, so the

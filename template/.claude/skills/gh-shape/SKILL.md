@@ -35,7 +35,12 @@ The owner never has to name the change. Find out what it is about, then name it 
    slice. A large task is split here, not later: recommend a thin end-to-end slice.
 3. `openspec new change <name> --schema tdd-clean`, then `printf '<name>\n' > .claude/change`,
    `printf '0\n' > .claude/fix-round`, `printf 'shape\n' > .claude/phase`.
-4. Suggest the branch `gh/<name>` (create it if the owner agrees).
+4. **The change's branch** — one branch per change, from start to PR, named the team's way:
+   `<branch>` = `python3 -I .claude/gh/scripts/gh_quality.py branch <name>` (`project.branch`,
+   `feature/<name>` by default). On the base branch (`project.base`, else `main`): `git switch -c
+   <branch> <base>` (uncommitted product edits move along). Already on another branch the owner
+   chose: stay on it and say so in one line. Nothing to ask; the workflow's files are not in git
+   (`.git/info/exclude`), so every commit on the branch holds only product files.
 
 ## 1. Interview: business requirements and business edge cases
 

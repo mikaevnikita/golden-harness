@@ -195,7 +195,8 @@ invariant check. No full run here — that is verify.
 verdicts with report paths, what e2e wrote, the rulings so far: count, file), then **go
 straight on with verify**: read `.claude/skills/gh-verify/SKILL.md` and do its steps in this
 session. T11 and T12 are automatic: do not stop to ask the owner anything between the last
-approved build stage and the verify card, and never ask whether to commit first — nothing is
-committed mid-pipeline; the working branch is committed at release (`/gh-release` step 2).
+approved build stage and the verify card, and never ask whether to commit first. Intermediate
+commits on the change's branch happen only when the owner asks or at a gate; release squashes
+the branch into one commit anyway (`/gh-release`).
 The owner's next stop is the verify card (PASS → `/gh-release`, or G3). Lane S: what differs
 is in `/gh-fix` section A.

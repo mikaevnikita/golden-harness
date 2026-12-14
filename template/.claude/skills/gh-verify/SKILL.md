@@ -8,7 +8,7 @@ Precondition: `.claude/phase` is `verify` and every task in `tasks.md` is `[x]`.
 
 `/gh-build` runs these steps itself right after the last approved build stage (T11), so the
 owner normally never types `/gh-verify`; it is here for a resume or a rerun. Never ask the
-owner whether to commit before verifying: nothing is committed until release.
+owner whether to commit before verifying: release squashes the change's branch into one commit.
 
 1. N = the next free `docs/verify/<name>/round-N/`. Record the commit
    (`git rev-parse --short HEAD`, plus "dirty" if the tree has changes).

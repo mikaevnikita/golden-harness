@@ -671,6 +671,7 @@ def team_branches(target, limit=40):
     names = []
     for name in out.splitlines():
         name = name.split("/", 1)[1] if name.startswith("origin/") else name
+        # gh/ and pr/: the workflow's own branches before 2.0, not the team's naming
         if name not in names and name not in ("HEAD", "origin") and not name.startswith(("gh/", "pr/")):
             names.append(name)
     return names[:limit]

@@ -21,9 +21,9 @@ in `.claude/gh/installed.txt`). Never delete anything by hand, never push, never
 - Work in progress: the stage (`.claude/phase`) and the change (`.claude/change`). A stage
   other than `init` and `idle` → say that the change `<name>` is unfinished and that its
   documents in `openspec/changes/<name>/` stay after the removal.
-- Branches and worktrees of the workflow: `git branch --list 'gh/*' '<prefix>*'` (`<prefix>`: `project.branch` of
-  `defaults.ini` up to `<name>`, `pr/` when unset) and `git worktree list`. Say which PR branches are already merged into the base branch
-  (`git branch --merged <base>`).
+- Change branches: `git branch --list '<prefix>*'` (`<prefix>`: `project.branch` of
+  `defaults.ini` up to `<name>`, `feature/` when unset). Say which are already merged into the
+  base branch (`git branch --merged <base>`).
 - What stays and is the owner's: `openspec/` (specs, changes, ADRs, glossary, architecture),
   reports in `docs/build/`, `docs/verify/`, `docs/release/`, `docs/explain/`, the root
   `CLAUDE.md`, `.gitignore`, the build files and CI.
@@ -39,8 +39,8 @@ and named; what stays (section 1). Then one `AskUserQuestion` call:
 1. **Remove?** — "Remove the workflow (keep project files)" / "Remove everything (`--purge`:
    also PROJECT.md, defaults.ini, paths.ini, commands.mk and the stage)" / "Cancel". The first
    is recommended unless the owner passed `--purge`.
-2. Only when there are `gh/*` or PR branches or worktrees: **Branches?** — "Keep them"
-   (recommended) / "Delete merged PR branches and their worktrees". Unmerged branches are
+2. Only when there are merged change branches: **Branches?** — "Keep them"
+   (recommended) / "Delete the merged change branches". Unmerged branches are
    never deleted from this skill; name them so the owner can do it.
 3. Only when reports exist: **Reports in `docs/`?** — "Keep" (recommended) / "Delete
    `docs/build/`, `docs/verify/`, `docs/release/`, `docs/explain/`".
@@ -54,8 +54,8 @@ and named; what stays (section 1). Then one `AskUserQuestion` call:
 Order matters: the hooks of this session stay loaded until Claude Code restarts and they call
 files that are about to go, so the removal comes last.
 
-1. Branches and reports, if chosen: `git worktree remove <path>` for each merged PR-branch
-   worktree, `git branch -d <branch>` (never `-D`); `rm -r` for the chosen report folders (untracked).
+1. Branches and reports, if chosen: `git branch -d <branch>` for each merged change branch
+   (never `-D`, never the current one); `rm -r` for the chosen report folders (untracked).
 2. `python3 -I .claude/gh/scripts/gh_install.py uninstall --target . [--purge] [--force]` in
    the same shell call as `git status --short` after it, so no further call is needed.
 

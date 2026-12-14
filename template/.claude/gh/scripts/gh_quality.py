@@ -33,7 +33,7 @@ Commands (paths relative to --root, default the current directory):
   set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
   branch  C              the branch colleagues see for change C (`project.branch`, a pattern
-                         with <name>, e.g. feature/<name>; default pr/<name>)
+                         with <name>, e.g. PAY-<name>; default feature/<name>)
   stubs   [--change C] [--verify]
                          the targets of .claude/gh/commands.mk the effective values need that
                          are still stubs (`$(gh-todo)`, empty, a silent `true`, `:`, `exit 0`,
@@ -67,12 +67,12 @@ CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 OWNER = {"owner.chat": "text", "owner.documents": "text", "owner.commits": "text",
          "owner.channel": ["plannotator", "terminal"]}
 PROJECT = {"project.kind": ["new", "adopted"], "project.base": "ref", "project.branch": "branch"}
-DEFAULT_BRANCH = "pr/<name>"
+DEFAULT_BRANCH = "feature/<name>"
 
 
 def pr_branch(values, change):
     """The branch colleagues see for `change`: the team's pattern (`project.branch`), with
-    `<name>` replaced by the change name; `pr/<name>` when none is set."""
+    `<name>` replaced by the change name; `feature/<name>` when none is set."""
     return (values.get("project.branch") or DEFAULT_BRANCH).replace("<name>", change)
 # Allowed values from the loosest to the strictest; None = a whole percentage 0..100.
 QUALITY = {

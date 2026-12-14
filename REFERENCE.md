@@ -228,7 +228,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 | `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task → review → security → autotests ∥ load tests, each step checked by a machine gate |
 | `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` |
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
-| `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the clean PR branch, "Try it"; after approval archive, push and PR |
+| `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it"; after approval archive, push and PR |
 | `/gh-explain [question]` | any | — | a plain-language explanation of how something works, with `file:line` links; long ones in `docs/explain/` |
 | `/gh-status [cancel]` | any | — | one screen: stage, change, lane, progress, next step |
 | `/gh-remove [--purge]` | any | confirm | takes the workflow out of the repository; code, `openspec/` and `CLAUDE.md` stay |
@@ -263,7 +263,7 @@ the review and security agents hold quality.
 
 Code is the source of truth; the PR carries only documents that stay true after the change:
 
-| In the PR | Stays on your working branch (never in the PR) |
+| In the PR | Stays on your computer (never in git) |
 |---|---|
 | code and tests | `openspec/changes/<change>/`: proposal, design, test plan, tasks, notes, `Status:` lines |
 | living specs `openspec/specs/<capability>/spec.md` (requirements and scenarios; the change's deltas are merged into them) | `openspec/schemas/` (our schema and its templates) |
@@ -272,9 +272,10 @@ Code is the source of truth; the PR carries only documents that stay true after 
 | `openspec/glossary.md` — only when the domain has terms that needed settling | `.claude/` (the workflow itself) |
 
 A change's `design.md` explains how *this change* is built; what lasts from it is merged into
-`architecture.md` and the ADRs at release, and the rest stays behind. `release_clean.py`
-archives the change inside the PR copy, so the living specs arrive merged without the change
-folder.
+`architecture.md` and the ADRs at release, and the rest stays behind. After your approval
+`openspec archive` merges the change's specs into `openspec/specs/` in place and moves the
+change folder to `openspec/changes/archive/` (still not in git); the merged specs join the
+PR's one commit.
 
 The PR is **one commit** (the PR title as a Conventional Commit) with a short description
 from `.claude/gh/pr-template.md`: Context (ticket, why), What changed, Decisions and trade-offs
@@ -377,10 +378,14 @@ the requirement and scenario names, which give the scenario IDs
     branch), mutation score on the domain (built-in 60 %, 0 = off), coverage of the other
     layers (built-in off).
   - Lint, types and architecture contracts are clean.
-- **Clean PR.** You work on `gh/<change>`. `release_clean.py` builds the PR branch — named by the team's pattern `project.branch` (asked by `/gh-setup`, e.g. `feature/<change>`; `pr/<change>` when unset) — without the
-  workflow files, reports, secrets and large files. `make -f .claude/gh/gh.mk gate-release` then proves that the
-  project builds and passes its tests without the workflow (mutation, autotests and load ran
-  in verify on the same code and are not rerun).
+- **Clean PR.** `/gh-shape` cuts one branch per change from the base, named by the team's
+  pattern `project.branch` (asked by `/gh-setup`, `feature/<change>` when unset); the whole
+  change happens on it. Everything of the workflow is in `.git/info/exclude`, so commits hold
+  only product files. Before G4 `make -f .claude/gh/gh.mk gate-release` (`release_clean.py`)
+  checks the branch against its base — no workflow files, secrets, large files or workflow words
+  — and proves the project builds and passes its tests without the workflow (mutation,
+  autotests and load ran in verify on the same code and are not rerun); then `/gh-release`
+  squashes the branch into one commit, which you review at G4. Push and PR come after.
 - **New dependencies** need your explicit "yes" and a row in *Approved stack*.
 
 ## Customising
