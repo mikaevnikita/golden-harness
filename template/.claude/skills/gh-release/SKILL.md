@@ -59,7 +59,11 @@ written in (`.claude/gh/defaults.ini`).
    *Commands*: `backend` / `worker` — 2–5 commands (start, one request or job per new
    behaviour with the expected answer, stop); UI profiles — the start command and URL (or the
    build to install) plus **screenshots or a short video of each new flow**, saved in
-   `docs/release/<name>/media/`; `game` — a build and what to try; `smart-contract` — the
+   `docs/release/<name>/media/`. When the last verify round has E2E evidence
+   (`docs/verify/<name>/round-N/evidence/`), use it instead of new shots: `python3 -I
+   .claude/gh/scripts/evidence_index.py build <that folder>` (the table scenario, step,
+   screenshot, console, network, axe, verdict in its `index.md`) and `evidence_index.py key
+   <that folder>` (at most 3 key screenshots); the evidence stays where it is; `game` — a build and what to try; `smart-contract` — the
    commands on a local fork or testnet. **The first command reproduces the spec's example
    exactly**: pass the parameters that make it deterministic (a seed, a fixed clock, the
    simulated failure rate set to 0 or to the example's value, the example's input), so the
@@ -106,8 +110,9 @@ checked is named as "not checked", never as clean. The review can only **veto**:
 "ready" only when every fact is green and no proven must-fix is open; an unproven finding, a
 should or a nit never blocks. One line from `python3 -I .claude/gh/scripts/review_check.py
 summary --change <name>` (`review: N findings, M fixed, K rejected, …`). Then the diff stat
-of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (with
-the screenshots or video for UI components, linked or shown inline in `plannotator`), the
+of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (for UI
+components the link to the evidence `index.md` and at most 3 key screenshots inline, or the
+screenshots or video of `media/` when there is no E2E evidence; shown inline in `plannotator`), the
 external audit line for smart contracts,
 one **living docs** line from `gate-living` (e.g. `Living docs: 42 scenarios, 1 without a
 test, 0 stale IDs; ADRs: 6, 1 finding`; each warning is in the log),

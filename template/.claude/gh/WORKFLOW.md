@@ -234,6 +234,13 @@ looser than the project default is the owner's call and is named as such on the 
 - **Mock only boundaries** (clock, network, ports in unit tests). Database behaviour
   (constraints, transactions, locks) is tested against the real database.
 - **Every concurrent test has a timeout.**
+- **UI evidence per step.** A UI end-to-end test of a scenario takes a screenshot after each
+  WHEN and THEN step and writes `<evidence dir>/<scenario-id>/` (numbered screenshots and
+  `evidence.json`: steps, console and network errors, axe, verdict); it fails on a console
+  error, an uncaught exception or a failed request it does not list as expected, with the
+  reason (`.claude/gh/rules/web/runtime-health.md`). In verify the evidence lands in the
+  round folder, `.claude/gh/scripts/evidence_index.py` builds `evidence/index.md`, and the G3
+  and G4 cards link it with at most 3 key screenshots. Evidence stays local like every report.
 - **Evidence in files.** Every claim is paired with its proof: "red" / "green" / "coverage X %"
   / "mutation Y %" each has the exact command and output saved to a log; chat gets one line such as
   `make -f .claude/gh/gh.mk gate-task: PASS (log: docs/build/<change>/gate-task.log)`. TDD steps are labelled
@@ -269,7 +276,7 @@ stage.
 | (skeleton) | `design:skeleton` (built ahead in `design` once the stack is chosen) | once, while there is none: `paths.ini`, layout, `make` commands, CI, a green skeleton (`.claude/gh/skeleton.md`); an existing repository is adopted instead: its own commands, a green baseline, quality on changed code (`.claude/gh/adopt.md`) | machine checks, shown at G2 |
 | `/gh-design` part 2 | `design:plan` | `test-plan.md` built from the checks (Quality decisions: test scope, integration, thresholds, mutation, security / autotests / load, TDD cycle; tests per check and scenario; build mode), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:` per task; the builder check of the plan runs while the owner reads | G2 (design and plan, one card) |
 | `/gh-build [task]` | `build:*` | TDD code → review (+ `ui-reviewer` when a UI component changed) ∥ security (if approved), one fix round for both → autotests ∥ load tests (if approved), then straight into verify | machine gates |
-| `/gh-verify` | `verify` | check-acceptance ∥ check-autotests ∥ check-perf, report in `docs/verify/<change>/round-N/`; the release drafts in `docs/release/<change>/drafts/` meanwhile | PASS, or G3 on findings |
+| `/gh-verify` | `verify` | check-acceptance ∥ check-autotests ∥ check-perf (+ `ui-reviewer` on the E2E evidence when a UI component changed), report in `docs/verify/<change>/round-N/`; the release drafts in `docs/release/<change>/drafts/` meanwhile | PASS, or G3 on findings |
 | `/gh-release` | `release` | README/CHANGELOG, living docs (from the drafts when verify left them), gate-release, "Try it", a short PR text, the branch squashed into one commit; `openspec archive` in place after G4 | G4 |
 | `/gh-explain [question]` | any | a plain-language explanation of how something in the repository works, read-only; long ones in `docs/explain/` | — |
 | `/gh-status` | any | one screen: stage, change, lane, progress, next step | — |
@@ -473,8 +480,8 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   and `implementer` — `code` and `build`; `test-writer` — `tests` (and the component tests'
   visual baselines); `autotest-writer` — `autotests` (black-box through the API or the UI,
   never the component's code); `loadtest-writer` — `loadtests` (load, or the profile's
-  performance budgets); `reviewer`, `ui-reviewer` (UI components: screenshots against the
-  approved prototype and the UI packs), `security-auditor`, `check-*`, `plan-checker` —
+  performance budgets); `reviewer`, `ui-reviewer` (UI components: in build screenshots against the approved
+  prototype and the UI packs, in verify the E2E evidence), `security-auditor`, `check-*`, `plan-checker` —
   reports only; `skeleton-builder` — what `design:skeleton` allows (layout, `paths.ini`,
   `commands.mk`, CI, living architecture and security docs), in `design:skeleton` and, built
   ahead, in `design`; `planner` — the change's `test-plan.md`, `plan.md`, `tasks.md` in

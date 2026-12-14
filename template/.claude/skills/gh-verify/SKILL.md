@@ -1,6 +1,6 @@
 ---
 name: gh-verify
-description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones) plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to /gh-fix (G3).
+description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones), ui-reviewer on the E2E evidence when a UI component changed, plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to /gh-fix (G3).
 disable-model-invocation: true
 ---
 
@@ -22,12 +22,17 @@ owner whether to commit before verifying: release squashes the change's branch i
    directory:
    - `check-acceptance` → `acceptance.md` (always);
    - `check-autotests` → `autotests.md` (if `autotests` approved);
-   - `check-perf` → `perf.md` (if `load` approved).
+   - `check-perf` → `perf.md` (if `load` approved);
+   - `ui-reviewer`, brief `verify`, the round directory → `ui-review.md` (when the change
+     touches a UI component: `web`, `mobile`, `desktop`). With `autotests` approved it reads
+     the E2E evidence that `check-autotests` writes to `<round>/evidence/`, so start it as soon
+     as `check-autotests` hands back, not in this message; without autotests it starts here
+     and takes the screenshots itself (its report says so).
    For a stage not approved, write its file yourself: `skipped by owner, G2`.
    **Fast verify** (the change's lane has `verify = trace` — `python3 -I
    .claude/gh/scripts/gh_quality.py lane get verify`, lane Q — or the owner chose it at
-   `/gh-release`): no checkers and no
-   `gate-verify`; run `make -f .claude/gh/gh.mk gate-trace` (every scenario has a test) into
+   `/gh-release`): no checkers, no
+   `ui-reviewer` and no `gate-verify`; run `make -f .claude/gh/gh.mk gate-trace` (every scenario has a test) into
    `trace.log`, write each other file as `skipped by owner, fast verify` (lane Q: `skipped,
    lane Q verifies by trace`), and say so on top of `summary.md`. Every task `[x]` still holds
    (`trace_check.py done`).
@@ -53,9 +58,12 @@ owner whether to commit before verifying: release squashes the change's branch i
    mutation) into `quality.log`; it is the `quality` row of the summary.
    It also checks that every task is `[x]` (`trace_check.py done`); mutation runs only when the
    change's `tests.mutation` is above 0.
-6. Write `summary.md`: one row per check (PASS / FAIL / skipped, report link), then the findings
-   with IDs `V-N-k` (check, scenario ID, evidence, first guess of the cause), conclusion on top
-   and a final summary line at the bottom.
+6. Write `summary.md`: one row per check (PASS / FAIL / skipped, report link; `ui-review`:
+   `clean` is PASS, any must-fix is FAIL), then the findings with IDs `V-N-k` (check, scenario
+   ID, evidence, first guess of the cause; a UI finding names its screenshot path), conclusion
+   on top and a final summary line at the bottom. When `<round>/evidence/` exists, link
+   `evidence/index.md` under the table (`python3 -I .claude/gh/scripts/evidence_index.py build
+   <round>/evidence`, if no checker built it yet).
 
 PASS (every check that ran) → **T12**: wait for the release drafts if they are still running,
 `printf 'release\n' > .claude/phase`, card (one line: the release drafts are ready), next
@@ -65,6 +73,8 @@ Every card of this stage lists the rulings made since the last gate (`notes/ruli
 commit of the last gate; every `ask` line becomes a decision on the card (keep the ruling /
 overturn it), never a silent line in the list.
 
-FAIL → card: the failing checks, must-fix findings by ID (should and nit as counts), the
-report path, next command `/gh-fix V-N-1 V-N-2 …` (or `/gh-fix` for all). The fix round
+FAIL → card: the failing checks, must-fix findings by ID (should and nit as counts; a UI
+finding with its screenshot path), the report path, for UI changes the link to
+`evidence/index.md` and at most 3 key screenshots inline (`evidence_index.py key
+<round>/evidence`: failed steps first), next command `/gh-fix V-N-1 V-N-2 …` (or `/gh-fix` for all). The fix round
 number is in `.claude/fix-round`; after round 2 the owner decides what happens next.

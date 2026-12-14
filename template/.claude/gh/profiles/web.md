@@ -116,6 +116,16 @@ Scenario IDs and `gate-trace` apply to component and E2E tests: the ID goes in t
 (`it("… [cap/req/scn]")`) or a tag. Paths: component tests in the `tests` group of
 `paths.ini`, E2E in the `autotests` group.
 
+**Evidence per step.** An E2E test of a scenario wraps each WHEN and THEN in `test.step()` and
+takes a screenshot after it; one shared fixture writes `$EVIDENCE_DIR/<scenario-id>/` (default
+a folder the product already ignores, e.g. `test-results/evidence`): `01-when-<what>.png`,
+`02-then-<what>.png`, … and `evidence.json` with the steps, the console and network errors it
+saw, the axe result and the verdict (format: `.claude/gh/scripts/evidence_index.py`). Traces
+are kept on failure (`trace: 'retain-on-failure'`). The same fixture fails the test on a
+console error, an uncaught exception, a failed request or an unexpected 4xx/5xx
+(`.claude/gh/rules/web/runtime-health.md`). In verify `check-autotests` points `EVIDENCE_DIR`
+at the round folder and `ui-reviewer` reads the evidence there.
+
 **Visual baselines are the exception to "every new test fails first".** A baseline is a
 recorded picture, not an assertion written in advance. It is recorded only after the owner
 approved the screen, either the G2 prototype or the screen shown at a checkpoint. From then on
@@ -156,9 +166,10 @@ theft, open redirects, clickjacking, supply-chain scripts.
 - Demo lines: what a person does on a screen and sees (`Demo: open /orders with no orders →
   the empty state with "Create order"`).
 - "Try it" at G4: the start command (`npm run dev`, or `docker compose up` for fullstack), the
-  URL, and the steps of 1–3 key scenarios. Plus **screenshots or a short video** of the key
-  scenarios (Playwright `screenshot` / `video: 'on'` from the E2E run, saved in
-  `docs/release/<change>/`).
+  URL, and the steps of 1–3 key scenarios. Plus the E2E evidence of the last verify round:
+  the link to its `evidence/index.md` and at most 3 key screenshots inline
+  (`evidence_index.py key`). Without E2E: **screenshots or a short video** of the key
+  scenarios, saved in `docs/release/<change>/`.
 
 ## Release
 Build artefacts per environment with the environment's public config only. Deploy to preview
@@ -176,4 +187,5 @@ applies and is true:
 
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`, `web/a11y`,
-`web/web-security`, `web/performance`, `web/ui-states`, `web/forms` (when there are forms).
+`web/web-security`, `web/performance`, `web/ui-states`, `web/runtime-health`, `web/forms`
+(when there are forms).

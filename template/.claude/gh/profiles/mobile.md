@@ -89,6 +89,12 @@ Design part 1, topic 4:
 | accessibility | the platform's accessibility audit in UI tests | no failures on key screens |
 | performance | startup time, frame drops on lists, app size, memory | when `stages.load = yes` |
 
+**Evidence per step.** An E2E test of a scenario takes a screenshot after each WHEN and THEN
+step with the driver's own means (a screenshot command, test attachments, or `xcrun simctl io
+booted screenshot` / `adb exec-out screencap`) and writes the same `$EVIDENCE_DIR/<scenario-id>/`
+folder and `evidence.json` as web (`profiles/web.md`, *Test levels*); the app log of the run
+goes into its `console` and `network` lists (`.claude/gh/rules/mobile/runtime-health.md`).
+
 **Snapshot baselines are the exception to "every new test fails first"** (same rule as
 `web.md`): recorded only after the owner approved the screen (G2 prototype or a checkpoint),
 then guarding against regressions; files under `__Snapshots__/`, `snapshots/`,
@@ -125,8 +131,9 @@ links, man-in-the-middle, repackaged apps, old vulnerable versions in the field.
   offline banner and the cached list`).
 - "Try it" at G4: how to run it (`make run-ios` / `make run-android`, or `npx expo start`, or
   a TestFlight / internal testing build link), the steps of 1–3 key scenarios, plus
-  **screenshots or a short screen recording** of the key scenarios from the E2E run
-  (simulator recording), in `docs/release/<change>/`.
+  the E2E evidence of the last verify round (the link to its `evidence/index.md`, at most 3
+  key screenshots inline), or **screenshots or a short screen recording** of the key
+  scenarios when there is no E2E, in `docs/release/<change>/`.
 
 ## Release
 Signed builds from CI only (certificates and keystores in CI secrets or Play App Signing).
@@ -146,5 +153,5 @@ applies and is true:
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
 `mobile/platform-guidelines`, `mobile/offline-sync`, `mobile/secure-storage`,
-`mobile/store-policies`, `mobile/security`, and from web: `web/ui-states`, `web/forms` (when
+`mobile/store-policies`, `mobile/security`, `mobile/runtime-health`, and from web: `web/ui-states`, `web/forms` (when
 there are forms).

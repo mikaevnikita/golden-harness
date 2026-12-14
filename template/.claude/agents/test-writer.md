@@ -43,6 +43,13 @@ files>"`.
   covers, why no planned row does) — the owner sees them on the G4 card as a separate list —
   and mark them in the report. Code no check needs is not covered but reported: review cuts
   it.
+- **UI components** (`web`, `mobile`, `desktop`): the component test setup fails a test on a
+  `console.error`, an uncaught error or a request the fake server does not handle
+  (`.claude/gh/rules/web/runtime-health.md`); an expected error is listed in that test with its
+  reason. A scenario test that drives a real browser or device (browser-mode component tests,
+  Playwright component tests) also leaves the per-step evidence `autotest-writer` writes
+  (`<evidence dir>/<scenario-id>/`, a screenshot per WHEN and THEN, `evidence.json`; format in
+  `.claude/gh/scripts/evidence_index.py`), through one shared helper.
 - **Mock only boundaries** (clock, network, ports in unit tests); the domain and the database
   are real. A test that needs many mocks says the design is wrong: report it.
 - **No tautological tests.** A test must be able to fail when the behaviour is wrong. Not

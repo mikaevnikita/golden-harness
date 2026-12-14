@@ -57,7 +57,9 @@ The first command reproduces the spec's example exactly (with the parameters tha
 deterministic: seed, rates, inputs), so the numbers match the scenario; other settings
 follow on a second line. Other profiles
 show what their *Try it / Demo* says: for UI components the start command and URL (or the
-build) plus screenshots or a short video of each new flow; for a game a build to play; for a
+build) plus the link to the E2E evidence `index.md` (`.claude/gh/scripts/evidence_index.py`)
+with at most 3 key screenshots inline, or screenshots or a short video of each new flow when
+there is no E2E evidence; G3 links the same `index.md` of the round; for a game a build to play; for a
 smart contract the commands on a local fork or testnet.
 
 ## 2. Channel `plannotator`
