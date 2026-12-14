@@ -31,7 +31,7 @@
 
 The good parts already exist, but each repository brings only one of them:
 
-- **[OpenSpec](https://github.com/Fission-AI/OpenSpec)** and **[Spec Kit](https://github.com/github/spec-kit)** give you a format for specs, but nothing checks that the code follows them.
+- **[OpenSpec](https://github.com/Fission-AI/OpenSpec)** and **[Spec Kit](https://github.com/github/spec-kit)** give you a format for specs, but checking that the code follows them is left to prompts or add-ons.
 - **[Matt Pocock's skills](https://github.com/mattpocock/skills)**, **[superpowers](https://github.com/obra/superpowers)** and the **[Karpathy guidelines](https://github.com/forrestchang/andrej-karpathy-skills)** teach the agent good habits in prompts, and the agent can still skip them.
 - **[Trail of Bits](https://github.com/trailofbits/skills)** and **[OWASP](https://github.com/OWASP/secure-agent-playbook)** give you excellent security skills, but you have to wire them into your process yourself.
 - Hooks, gates, mutation testing, load tests, PR conventions and model choice per step: every team builds these again, by hand.
@@ -118,8 +118,8 @@ Compatible with colleagues who use plain OpenSpec.
 <td width="33%" valign="top">
 
 ### 🔴🟢 Real TDD, enforced
-Separate test and code agents; every new test must fail first; hooks refuse skipped tests,
-lint suppressions and `--no-verify`.
+Separate test and code agents; every new test must fail first, then is sealed; hooks refuse
+skipped tests, lint suppressions and `--no-verify`, and a gate catches weakened tests in the diff.
 
 </td>
 </tr>
@@ -236,24 +236,35 @@ one-command update and removal.
 
 ## How it compares
 
-|  | golden-harness | OpenSpec | Spec Kit | BMAD Method | superpowers | Matt Pocock skills | Karpathy guidelines |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Specs with acceptance scenarios | ✅ | ✅ | ✅ | ✅ | ◐ | ◐ | — |
-| Whole path from idea to PR | ✅ | ◐ | ◐ | ◐ | ✅ | — | — |
-| Order enforced by hooks and gates, not prompts | ✅ | ◐ | — | — | — | — | — |
-| TDD with separate test and code agents | ✅ | — | — | — | ◐ | ◐ | — |
-| Coverage and mutation thresholds | ✅ | — | — | — | — | — | — |
-| Scenario → test traceability check | ✅ | — | — | — | — | — | — |
-| Security audit with verified findings | ✅ | — | — | — | — | — | — |
-| Autotests and load tests as stages | ✅ | — | — | ◐ | — | — | — |
-| Parallel agents held to their own files | ✅ | — | — | — | ◐ | — | — |
-| Clean PR without workflow files | ✅ | — | — | — | — | — | — |
-| Model chosen per step | ✅ | — | — | — | ◐ | — | — |
-| Profiles beyond backend, domain rule packs | ✅ | — | — | — | — | — | — |
-| Coding agents other than Claude Code | — | ✅ | ✅ | ✅ | ✅ | ◐ | ◐ |
+|  | golden-harness | Spec Kit | OpenSpec | BMAD Method | Kiro | superpowers | gstack | Claude Code Harness | Compound Engineering | agent-skills |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Stage order enforced by hooks and gates, not prompts | ✅ | ◐ | ◐ | — | ◐ | — | ◐ | ◐ | — | — |
+| Test-first enforced: the code agent cannot edit tests | ✅ | ◐ | — | — | — | ◐ | — | ◐ | ◐ | ◐ |
+| Tests sealed after RED; skipped or weakened tests caught in the diff | ✅ | — | — | — | — | — | — | ◐ | — | — |
+| Each acceptance scenario traced to a test by a script | ✅ | — | ◐ | ◐ | — | — | — | ◐ | — | — |
+| Coverage and mutation thresholds as gates | ✅ | — | — | — | — | — | — | — | — | ◐ |
+| Security audit, each finding re-checked | ✅ | — | — | ◐ | — | — | ◐ | ◐ | ◐ | ◐ |
+| Parallel agents held to their own files by a hook | ✅ | ◐ | — | — | ◐ | ◐ | ◐ | ◐ | ◐ | — |
+| Owner approves plain-words acceptance, checked at the end | ✅ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ◐ | ◐ |
+| No workflow files in the product repo or PR | ✅ | — | — | — | — | ◐ | ◐ | ◐ | ◐ | ◐ |
+| Evals of its own agents | ◐ | — | — | — | — | ◐ | ✅ | ◐ | — | ◐ |
+| Coding agents other than Claude Code | — | ✅ | ✅ | ✅ | own IDE | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-✅ built in · ◐ partly, or by prompt only · — not offered. Based on each project's public docs,
-December 2026; corrections are welcome.
+✅ built in and checked by code · ◐ partly: by prompt, advisory, opt-in, a hook that only
+warns, or (evals) a set with no published results · — not offered. Spec Kit is rated on its
+core: its community catalog has third-party extensions for gates, TDD, traceability and
+security. BMAD is rated on Core and Method; the optional Test Architect module adds test
+traceability and release gates. Checked on 2026-12-14 against each project's repository and
+docs:
+[Spec Kit](https://github.com/github/spec-kit),
+[OpenSpec](https://github.com/Fission-AI/OpenSpec),
+[BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD),
+[Kiro](https://kiro.dev/docs/specs/),
+[superpowers](https://github.com/obra/superpowers),
+[gstack](https://github.com/garrytan/gstack),
+[Claude Code Harness](https://github.com/Chachamaru127/claude-code-harness),
+[Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin),
+[agent-skills](https://github.com/addyosmani/agent-skills). Corrections are welcome.
 
 golden-harness does not replace these projects; it stands on them. OpenSpec is the document
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
@@ -287,6 +298,20 @@ pinned commits; several techniques come from superpowers (see [Credits](#credits
   the skeleton built as soon as the stack is chosen; release texts drafted during verify.
 - `skeleton-builder` and `planner` keep the main session small; the interview is saved to a file.
 - Every stage and agent run is timed.
+
+**2.3: harder to fake, easier to check.**
+- Tests are sealed when RED ends (`gate-red`); `gate-tamper` catches skipped, deleted or
+  weakened tests, `|| true` in build files, lowered thresholds and new ignores in the diff.
+- An agent that edited code or tests after its last test run cannot finish until it reruns
+  them (the done gate).
+- Every review finding quotes its line; a script checks the quote, an unproven must-fix does
+  not block, and the G4 card starts with the facts (gates, tests, a review ledger).
+- UI end-to-end tests are on by default for web, mobile and desktop components (Playwright,
+  Maestro), with a screenshot per step and console and network checks; `ui-reviewer` reads
+  the evidence in verify.
+- `gate-living` warns when living specs or ADRs drift from the code; rule packs for apps that
+  call a language model (`rules/llm-app/`).
+- Vendored skills are pinned in `MANIFEST.sha256` and scanned for hidden content in CI.
 
 ## FAQ
 
