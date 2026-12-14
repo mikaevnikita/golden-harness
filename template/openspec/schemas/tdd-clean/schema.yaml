@@ -16,7 +16,9 @@ artifacts:
       Explain WHY (the problem, who has it) and WHAT changes in behaviour, not HOW.
       List the capabilities touched: new ones and existing ones from openspec/specs/.
       Record the lane: S (bugfix / refactor, no behaviour change in specs),
-      M (feature in an existing system) or L (new project or large feature).
+      Q (quick: a small low-risk change with a time budget), M (feature in an existing
+      system), L (new project or large feature), or a team lane from
+      `python3 -I .claude/gh/scripts/gh_quality.py lane list`.
       No technology names. Use the terms from openspec/glossary.md when it exists.
     requires: []
 

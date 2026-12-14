@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values), the lane, proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values) - one round in lane Q; the lane (S, Q, M, L or the team's own, each with steps, approvals, time and fit), proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -41,8 +41,11 @@ The owner never has to name the change. Find out what it is about, then name it 
    <branch> <base>` (uncommitted product edits move along). Already on another branch the owner
    chose: stay on it and say so in one line. Nothing to ask; the workflow's files are not in git
    (`.git/info/exclude`), so every commit on the branch holds only product files.
+5. **The lane** — asked now, because it sets how deep shape goes (section 3).
 
 ## 1. Interview: business requirements and business edge cases
+
+A lane with `shape_rounds` 1 (Q) asks sections 1 and 2 together in one round (section 3).
 
 Read `.claude/gh/PROJECT.md`, the task, `openspec/glossary.md`, `openspec/adr/`, the living specs
 (`openspec list --specs`, `openspec/specs/`) and the code the change touches. Name the
@@ -171,9 +174,40 @@ every question through `AskUserQuestion`:
 
 ## 3. Lane
 
-One `AskUserQuestion` (your proposal first, marked recommended): S (defect or refactor without behaviour change — then stop and
-suggest `/gh-fix` instead), M (feature in an existing system), L (new project or
-large feature).
+Asked in *Start*, step 5, before the interview: the lane decides how many rounds of questions
+shape has and how many scenarios the specs may hold. `python3 -I .claude/gh/scripts/gh_quality.py
+lane list` prints every lane — the built-in S, Q, M, L from `.claude/gh/lanes.ini` and the
+team's own from `defaults.ini` — with its steps, approvals, rough time and when it fits.
+
+One `AskUserQuestion`, one option per lane (S only when the request may be a bug), your
+recommendation first and marked " (Recommended)". Each option's description says, in plain
+words, what the owner gets: the steps in one line, the number of approvals, the rough time,
+when it fits, and what is lighter (Q: one round of questions, at most 8 scenarios, no builder
+check, verify only checks every scenario has a test; no mutation, security or load tests to
+start with). The question itself names the **reason for the recommendation from the task**:
+- a time budget in the task or the request ("in an hour", "by tonight", "quick") → **Q**,
+  unless the change touches money, access or personal data (then M, and say why Q does not fit);
+- a defect or a refactor without behaviour change → **S**: stop and suggest `/gh-fix` instead;
+- new or changed behaviour in an existing system → **M**;
+- a new project or a large feature → **L**;
+- a team lane whose *fits* matches the task better → that lane.
+
+After the answer: `python3 -I .claude/gh/scripts/gh_quality.py lane set <lane> "<one line why>"`
+once `proposal.md` exists (write it with that line otherwise). The lane's shape depth from now
+on: `lane get shape_rounds` (0 = the full interview and second pass; 1 = the business
+questions, the business edge cases and the non-functional values together in **one**
+`AskUserQuestion` round of up to 4 questions — what is left gets your proposed value, listed
+on the G1 card) and `lane get scenario_budget` (0 = no limit; else at most that many
+scenarios in the delta specs: merge or move the rest under `## Not needed` with the reason).
+Q still writes `acceptance.md` and passes `trace_check.py criteria`.
+
+**Own lane.** When the owner asks for a lane of their own ("like Q but with security"),
+`python3 -I .claude/gh/scripts/gh_quality.py lane define <name> from=<S|Q|M|L> key=value…`
+saves it in `defaults.ini` and it is offered from then on. It never drops the irremovable
+minimum (G1, G4, a failing test first, gate-task, one review pass, the branch check before
+the PR): the command refuses and says which step; tell the owner in one line why it stays.
+If the interview shows the lane is wrong (a Q task turns out to move money), propose the
+right one with the reason and `lane set` it after the answer.
 
 ## 4. Write
 
@@ -241,7 +275,9 @@ needed, open risks, the rulings made so far; the decision "the mandatory checks 
 change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
 **before** the builder check, so the owner reads while it runs.
 
-**Builder check, beside G1** (unless the change's lane turns it off). Right after the card is
+**Builder check, beside G1** (unless the change's lane turns it off: `python3 -I
+.claude/gh/scripts/gh_quality.py lane get plan_checker` prints `off`; then the card says
+nothing about it). Right after the card is
 sent, start the `plan-checker` agent in the background with the change name, and say in plain
 words on the card what runs, for example: "A second agent reads the same documents as a
 developer who has to build from them and cannot ask us anything, and checks that every

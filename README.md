@@ -84,7 +84,8 @@ flowchart LR
   Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation, spec
   validation. "Done" means the gate is green.
 - **Size-aware.** A small fix does not get the full ceremony: `/gh-fix` takes a bug or a slow
-  query through a short lane with its own small plan.
+  query through a short lane with its own small plan, and lane Q builds a small feature in
+  about an hour; your own lanes go in `defaults.ini`.
 
 ## Features
 

@@ -24,10 +24,13 @@ owner whether to commit before verifying: release squashes the change's branch i
    - `check-autotests` → `autotests.md` (if `autotests` approved);
    - `check-perf` → `perf.md` (if `load` approved).
    For a stage not approved, write its file yourself: `skipped by owner, G2`.
-   **Fast verify** (only when the owner chose it at `/gh-release`): no checkers and no
+   **Fast verify** (the change's lane has `verify = trace` — `python3 -I
+   .claude/gh/scripts/gh_quality.py lane get verify`, lane Q — or the owner chose it at
+   `/gh-release`): no checkers and no
    `gate-verify`; run `make -f .claude/gh/gh.mk gate-trace` (every scenario has a test) into
-   `trace.log`, write each other file as `skipped by owner, fast verify`, and say so on top of
-   `summary.md`.
+   `trace.log`, write each other file as `skipped by owner, fast verify` (lane Q: `skipped,
+   lane Q verifies by trace`), and say so on top of `summary.md`. Every task `[x]` still holds
+   (`trace_check.py done`).
    Autotests and load use separate Docker Compose project names so they do not collide. A
    perf target missed while autotests were running is rerun alone before it counts as FAIL.
 4. Meanwhile run the quality gate yourself: `make -f .claude/gh/gh.mk gate-verify` (gate-task + the full domain

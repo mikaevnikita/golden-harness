@@ -145,8 +145,12 @@ changes the layout or the commands reopens `design:skeleton` for that part.
 ### Quality decisions
 
 All decisions about checking are made here, before any code. **First change** (the session
-start says `built-in defaults`): propose each value from the project and its risk.
-**Later changes**: propose the project defaults (`python3 -I .claude/gh/scripts/gh_quality.py table`)
+start says `built-in defaults`): propose each value from the project and its risk; the
+values the lane starts with (the rows `table --change <name>` marks `lane <X> starting value`)
+stay unless the risk says otherwise.
+**Later changes**: propose the project defaults (`python3 -I .claude/gh/scripts/gh_quality.py table
+--change <name>`: the lane's starting values replace them, e.g. lane Q starts with mutation 0
+and no security, autotests or load; a fintech or crypto pack keeps security on)
 and change a value only for a reason this change gives. Write them into `test-plan.md` →
 `## Quality decisions`, all nine rows, the reason in *Why*. The keys are the same for every
 profile; **what each one means for a component is in its profile** (*Quality keys meaning*):
@@ -195,7 +199,7 @@ and *Approved stack* row after G2.
   mandatory groups (integration tests only when `tests.integration = yes`; unit tests of every
   module when `tests.scope = all`; the contract tests that check every response against
   `api/openapi.yaml`), `## Quality decisions` (above), and `## Build mode` (recommend
-  iteratively — always for lane L, which then gets checkpoint C1 after the first task; at-once
+  iteratively — always for a lane whose steps have `C1` (`lane get steps`; lane L), which then gets checkpoint C1 after the first task; at-once
   suits a small change with stable interfaces). Observability gets rows too: every
   observability scenario of the specs by its ID, plus one test per `design.md` →
   `## Observability` item that a test can prove (a request's log line carries the request id;
@@ -282,7 +286,8 @@ The main document is `plan.md`; `design.md`, the new ADRs, the contract files, t
 and `test-plan.md` are behind it (`tasks.md` follows from `plan.md`). Send the card and the
 documents first.
 
-**Builder check of the plan, beside G2** (unless the change's lane turns it off): right after
+**Builder check of the plan, beside G2** (unless the change's lane turns it off: `python3 -I
+.claude/gh/scripts/gh_quality.py lane get plan_checker` prints `off`): right after
 the card is sent, start `plan-checker` in the background with the brief `plan` and the change
 name. It reads design, test plan and plan as the builder and checks that every mandatory check
 can be tested where the plan puts it (a function, an endpoint, a screen state at the planned
@@ -294,5 +299,6 @@ After approval: write the answers in, the final values into `## Quality decision
 `Status: accepted by owner, <date>, G2` in `## Status` of `plan.md`; **in the first change**
 record them as the project defaults:
 `python3 -I .claude/gh/scripts/gh_quality.py record --change <name>` (later changes leave the defaults
-alone unless the owner says "make it the default"). Then `printf 'build:scaffold\n' >
+alone unless the owner says "make it the default"; values equal to the lane's starting values
+are left out, so a first change in lane Q does not make mutation 0 the project default). Then `printf 'build:scaffold\n' >
 .claude/phase`, next command `/gh-build`.

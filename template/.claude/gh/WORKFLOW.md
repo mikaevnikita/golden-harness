@@ -228,7 +228,7 @@ looser than the project default is the owner's call and is named as such on the 
 | Gate | When | Contents |
 |---|---|---|
 | `gate-fast` | after every edit | unit tests of the affected code |
-| `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
+| `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; every lane keeps the irremovable minimum and the change names a known lane; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
 | `gate-task` | end of a task (iteratively) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict` |
 | `gate-contract` | design (before the skeleton and G2), inside gate-plan and gate-task | `api/openapi.yaml` is valid and passes the contract linter (`make -f .claude/gh/gh.mk contract`) |
 | `gate-plan` | end of design part 2 (before G2) | scenarios and acceptance criteria match both ways (`trace_check.py criteria`); every mandatory check of `acceptance.md` has a `test-plan.md` row with its scenario (`trace_check.py checks`); every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario or check; `plan.md` and `tasks.md` list the same tasks; every task has a `Demo:` line; the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
@@ -271,15 +271,30 @@ whether criteria and scenarios say the same thing; at G2 whether every mandatory
 tested where the plan puts it). Its questions are sorted — answered by the documents, a
 ruling, the owner's — and the owner's are added to the gate document in the same round, as
 decisions of that gate: there is no separate round of questions. The lane may turn the check
-off.
+off (`plan_checker = off`, lane Q).
 
 ### Lanes (ceremony by size, chosen in shape or by `/gh-fix`)
 
 | Lane | When | Path |
 |---|---|---|
 | **S** | defect, slow query or endpoint, small fix, refactor without behaviour change | `/gh-fix` — a bugfix change with a short plan at **G2s** and the code at G4; the steps are in `.claude/skills/gh-fix/SKILL.md` (section A) only |
+| **Q** | a small, low-risk feature or tweak with a time budget; about an hour | G1, G2, G4 as in M, but one round of questions in shape, at most 8 scenarios, no builder check, verify = `gate-trace` only; starts with mutation 0 and no security, autotests or load |
 | **M** | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 |
-| **L** | new project or a large feature | full cycle (the first change of a new project also chooses the stack and builds the skeleton); all verification stages proposed by default |
+| **L** | new project or a large feature | full cycle (the first change of a new project also chooses the stack and builds the skeleton); all verification stages proposed by default; checkpoint C1 |
+
+Each lane is described in `.claude/gh/lanes.ini`: its steps (stages and gates), the quality
+values it starts the change's *Quality decisions* with (they replace the project defaults in
+`gh_quality.py table --change`; a fintech or crypto pack keeps security on; `record` leaves
+them out of the project defaults), shape depth (`shape_rounds`, `scenario_budget`), the
+builder check (`plan_checker`), verify depth (`full` | `trace`), rough time and when it fits.
+The change's lane is the `## Lane` line of its `proposal.md` (`gh_quality.py lane set|get`);
+`/gh-shape` asks it first, each option with its steps, approvals, time and fit, and
+recommends one with the reason from the task (a time budget → Q). A team's own lane is saved
+by `gh_quality.py lane define <name> from=<lane> key=value…` as `[lane.<name>]` in
+`defaults.ini` and offered from then on. **The irremovable minimum** (hard-coded in
+`gh_quality.py`): G1 (G2s in a bugfix), G4, RED → GREEN, gate-task, one review pass and the
+branch check before the PR; a lane without one of them is refused, and `gate-quality` fails on
+a hand-written one.
 
 If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
 
@@ -324,7 +339,8 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    no question to the owner in between, no question about committing (release squashes the
    change's branch into one commit). The owner's next stop is the verify card. A verify that never ran is not
    skipped at release: `/gh-release` offers the full verify or a fast one (`gate-trace`:
-   every scenario has a test), full recommended.
+   every scenario has a test), full recommended. A lane with `verify = trace` (Q) always
+   runs the fast one.
 
 ### Transitions
 

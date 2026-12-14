@@ -43,9 +43,10 @@ gh-change:
 gate-fast:
 	$(SUB) test-fast
 
-## gate-quality: the defaults and the change's Quality decisions are valid; values looser than
-## the project default are printed as notes (the G2 card names them); the agents' models match
-## [models] of defaults.ini
+## gate-quality: the defaults and the change's Quality decisions are valid; the lanes (lanes.ini
+## and the team's own in defaults.ini) keep the irremovable minimum and the change names a known
+## lane; values looser than the project default are printed as notes (the G2 card names them,
+## with the lane that starts there); the agents' models match [models] of defaults.ini
 gate-quality:
 	$(PYTHON) .claude/gh/scripts/gh_quality.py check $(if $(CHANGE),--change $(CHANGE))
 	$(PYTHON) .claude/gh/scripts/gh_models.py check

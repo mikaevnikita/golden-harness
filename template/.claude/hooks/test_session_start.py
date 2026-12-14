@@ -113,6 +113,14 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("lane: S", out)
         self.assertIn("tasks.md not written yet", out)
 
+    def test_lane_q_and_its_settings(self):
+        self.write(".claude/phase", "shape\n")
+        self.write(".claude/change", "tweak\n")
+        self.write("openspec/changes/tweak/proposal.md", "## Lane\n**Q** - one hour\n")
+        out = self.run_hook()
+        self.assertIn("lane: Q;", out)
+        self.assertIn("plan-checker off; verify trace", out)
+
 
 if __name__ == "__main__":
     unittest.main()

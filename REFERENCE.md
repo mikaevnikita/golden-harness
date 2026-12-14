@@ -147,7 +147,9 @@ The first `/gh-shape` asks which it is.
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
 │   │                         gate-release gate-security gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
-│   ├── defaults.ini          languages, channel, models, project kind, quality defaults
+│   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
+│   │                         your own lanes ([lane.<name>])
+│   ├── lanes.ini             the built-in lanes S, Q, M, L: steps, starting values, depth
 │   ├── paths.ini             writable paths of the stack (filled with the skeleton or adopt)
 │   ├── suppressions.txt      lint suppressions approved by an ADR
 │   ├── profiles/             backend, worker, web, mobile, desktop, game, smart-contract
@@ -247,8 +249,17 @@ the review and security agents hold quality.
 | Lane | When | Path |
 |---|---|---|
 | S | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): a short plan at G2s, then the code at G4; steps in `.claude/skills/gh-fix/SKILL.md` |
+| Q | a small, low-risk feature with a time budget ("in an hour") | full order with three approvals (G1, G2, G4), but one round of questions, at most 8 scenarios, no builder check, verify only checks that every scenario has a test; starts with no mutation, security, autotests or load; about an hour |
 | M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 |
 | L | new project or large feature | full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed; checkpoint C1 after the first vertical slice |
+
+`/gh-shape` asks the lane first, with each lane's steps, approvals, rough time and when it
+fits, and recommends one with the reason from your task (a time budget → Q). The lanes are
+described in `.claude/gh/lanes.ini` (steps, starting quality values, shape and verify depth);
+`python3 -I .claude/gh/scripts/gh_quality.py lane list` prints them. A lane of your own —
+`gh_quality.py lane define <name> from=Q security=yes` — is saved in `defaults.ini` and offered
+from then on. No lane can drop the minimum: G1, G4, a failing test first, the task gate, one
+review pass and the branch check before the PR (the command refuses such a lane).
 
 ### Bugs, slow queries and debugging
 
@@ -336,8 +347,9 @@ Reports and logs stay in files.
 Tests, thresholds, verification stages and the TDD cycle are decided at **G2** of each
 change, after the requirements and the architecture are known and before any code. They live
 in `test-plan.md` → `## Quality decisions` (nine keys). The first change's values become the
-project defaults in `.claude/gh/defaults.ini`; later changes start from them, and lane S
-bugfixes use them as they are. A value looser than the project default (a lower threshold, a
+project defaults in `.claude/gh/defaults.ini`; later changes start from them (with the
+starting values of their lane, e.g. Q turns mutation off), and lane S bugfixes use them as
+they are. A value looser than the project default (a lower threshold, a
 stage turned off) is named on the G2 card as your call; `make -f .claude/gh/gh.mk gate-quality` lists it.
 
 TDD is always on. `tdd_cycle = task` (default) writes a task's tests, then its code;

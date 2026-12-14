@@ -18,7 +18,7 @@ Ticket: <!-- link to the issue (Jira, Linear, GitHub) if there is one; it goes t
 
 ## Lane
 
-<!-- S | M | L, with one line why. -->
+<!-- S | Q | M | L or the team's own lane (`gh_quality.py lane list`), with one line why. -->
 
 ## Impact
 

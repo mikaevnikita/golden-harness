@@ -16,8 +16,10 @@ sections it needs, **the profile of the component it works on**
 documents language for its report (`owner.documents`).
 Read the build mode from `test-plan.md`, the stages to run with
 `python3 -I .claude/gh/scripts/trace_check.py stages --change <name>` (the `stages.*` rows of its
-*Quality decisions*), and the TDD cycle with `python3 -I .claude/gh/scripts/gh_quality.py get
-process.tdd_cycle --change <name>`. Logs go to
+*Quality decisions*; the lane only set their starting values at G2, so the approved rows rule:
+lane Q usually has no security, autotests or load), the TDD cycle with `python3 -I
+.claude/gh/scripts/gh_quality.py get process.tdd_cycle --change <name>`, and the lane's steps
+with `gh_quality.py lane get steps` (C1 below). Logs go to
 `docs/build/<name>/` (`make -f .claude/gh/gh.mk gate-task > docs/build/<name>/gate-task-<task>.log 2>&1`); chat
 gets one line per gate.
 
@@ -131,15 +133,16 @@ baseline of a screen that does not match the prototype yet.
 Iteratively: one line per finished task (task, gate line, next task) and continue. At-once: one
 card after the single gate-task.
 
-**Checkpoint C1 (lane L, iteratively, after the first task only).** Stop with a short card:
+**Checkpoint C1 (a lane whose steps have `C1` — lane L; `python3 -I
+.claude/gh/scripts/gh_quality.py lane get steps` — iteratively, after the first task only).** Stop with a short card:
 what now works end to end, how to try it (one or two commands), what the next tasks add. UI
 components: screenshots of the new screens next to the prototype. **game**: the playtest
 checkpoint — a build the owner plays, with what to try and the open feel questions of
 `notes/gdd.md` (`profiles/game.md`); the answers are rulings or, if they change behaviour,
 T15. The
 owner answers "continue", or redirects: a design change is **T14** (`/gh-design`), a spec
-change **T15** (`/gh-shape`). Not a gate: nothing is recorded and no code is reviewed. Lanes S
-and M, and at-once, have no checkpoint.
+change **T15** (`/gh-shape`). Not a gate: nothing is recorded and no code is reviewed. Lanes S,
+Q and M, and at-once, have no checkpoint.
 
 ## 2. build:review (T6)
 

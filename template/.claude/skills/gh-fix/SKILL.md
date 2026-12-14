@@ -43,7 +43,7 @@ The only description of lane S: WORKFLOW.md, the README and `/gh-build` point he
    the index (an assertion on `EXPLAIN` output), the query count per request is at most N, or a
    time budget on the seeded volume with a margin against noise; an index, migration or query
    rewrite goes into `design.md` with its trade-off (write cost, lock during the migration); `## Quality decisions` copied from the project defaults —
-   `python3 -I .claude/gh/scripts/gh_quality.py table` prints the nine rows —, with `stages.load` no and a
+   `python3 -I .claude/gh/scripts/gh_quality.py table --change <name>` prints the nine rows with the lane S starting values —, with `stages.load` no and a
    value changed only for a reason the bug gives; build mode iteratively) and `tasks.md`
    (`- [ ] 1.1 FIX-1 <title>`).
 5. **G2s** — the short plan gate per `.claude/gh/owner-gate.md`: a card with the root cause, the fix,

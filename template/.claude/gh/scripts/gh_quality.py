@@ -29,7 +29,8 @@ Commands (paths relative to --root, default the current directory):
   env     [--change C]   GH_* variables for make
   show    [--change C]   the effective values, one `key = value` per line
   stages   --change C    the verification stages to run (security autotests load)
-  table                  the Quality decisions rows filled with the project defaults
+  table   [--change C]   the Quality decisions rows filled with the project defaults; with C
+                         the starting values of the change's lane replace them
   set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
   branch  C              the branch colleagues see for change C (`project.branch`, a pattern
@@ -40,6 +41,20 @@ Commands (paths relative to --root, default the current directory):
                          or only `echo` without an ADR): build lint types arch test test-fast,
                          contract when api/openapi.yaml exists, mutate-incr when mutation is on;
                          with --verify also mutate and the approved stages' autotests / loadtests
+
+  lane list              every lane (lanes.ini, then the team's own in defaults.ini) with its
+                         steps, approvals, rough time, when it fits and its starting values
+  lane get [KEY] [--change C]
+                         the change's lane (C, else .claude/change; empty = not chosen yet);
+                         with KEY one setting of it (steps, approvals, plan_checker, verify,
+                         shape_rounds, scenario_budget, time, fits, summary, or a quality key:
+                         its starting value); no lane yet = the settings of M
+  lane set NAME [WHY…]   write NAME (and the reason) into the change's proposal.md ## Lane
+  lane define NAME [from=S|Q|M|L] key=value…
+                         save the team's own lane as [lane.NAME] in defaults.ini: the lane in
+                         `from` (default M) with these keys changed. Refused when it drops a
+                         step of the irremovable minimum (MINIMUM: G1, G4, red-green,
+                         gate-task, review, branch-check)
 
 Rule packs: the packs enabled in `.claude/gh/PROJECT.md` -> `## Rule packs` (its `@rules/<pack>.md`
 import lines, also inside a code span) are read by `enabled_packs`. When any
@@ -179,6 +194,8 @@ def load(root):
     for section in parser.sections():
         if section in ("models", "windows"):  # per step: .claude/gh/scripts/gh_models.py
             continue
+        if section.startswith("lane."):  # the team's own lanes: `lane define`
+            continue
         for key, value in parser[section].items():
             value = " ".join(value.split())
             if not value:
@@ -244,8 +261,14 @@ def effective(root, change=None):
     if recorded:
         problem = security_problem(root, defaults, DEFAULTS_FILE)
         problems += [problem] if problem else []
+    known, lane_issues = lanes(root)
+    problems += lane_issues
     if not change:
         return values, problems, notes
+    lane_name = change_lane(root, change, known)
+    problem = lane_unknown(root, change, known)
+    problems += [problem] if problem else []
+    starts = lane_starts(root, known[lane_name]) if lane_name in known else {}
     rows = table(plan_text(root, change))
     seen = set()
     for key, value, why in rows:
@@ -261,8 +284,9 @@ def effective(root, change=None):
         seen.add(key)
         values[key] = value
         if recorded and rank(key, value) < rank(key, defaults[key]):
+            hint = f" (lane {lane_name} starts here)" if starts.get(key) == value else ""
             notes.append(f"{key} = {value} is looser than the project default "
-                         f"({defaults[key]}): {why or 'no reason given'}")
+                         f"({defaults[key]}): {why or 'no reason given'}{hint}")
     if rows or plan_text(root, change):
         problems += [f"Quality decisions: {k} is missing" for k in QUALITY if k not in seen]
         if not problems:
@@ -361,11 +385,314 @@ def set_key(root, key, value):
     return None
 
 
+# --- Lanes -----------------------------------------------------------------------------------
+# How much ceremony a change gets: .claude/gh/lanes.ini (built in, shipped with the workflow)
+# and the team's own lanes in defaults.ini [lane.<name>] (`lane define`). The change's lane is
+# the first lane name in its proposal.md `## Lane` section; a `skip_specs: true` change is S.
+LANES_FILE = ".claude/gh/lanes.ini"
+BUILT_IN_LANES = ("S", "Q", "M", "L")
+DEFAULT_LANE = "M"  # the settings used while a change has no lane yet
+STEPS = ("shape", "G1", "design", "G2", "G2s", "scaffold", "red-green", "gate-task", "C1",
+         "review", "verify", "G4", "branch-check")
+APPROVALS = ("G1", "G2", "G2s", "G4")
+# The irremovable minimum: no lane, built in or the team's own, runs without these steps.
+# step -> (the steps that satisfy it, why it stays)
+MINIMUM = {
+    "G1": (("G1", "G2s"), "the owner approves what gets built (G2s in a bugfix)"),
+    "G4": (("G4",), "the owner approves the code"),
+    "red-green": (("red-green",), "every test fails first, then passes"),
+    "gate-task": (("gate-task",), "the machine gate of every task"),
+    "review": (("review",), "one review pass"),
+    "branch-check": (("branch-check",), "the branch is checked before the PR"),
+}
+LANE_KEYS = {"summary": "text", "fits": "text", "time": "text", "steps": "steps",
+             "plan_checker": ["on", "off"], "verify": ["full", "trace"],
+             "shape_rounds": "count", "scenario_budget": "count", "from": "lane"}
+LANE_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
+
+
+def lanes_text(root):
+    """lanes.ini of the project, else the one shipped beside this script."""
+    text = read(os.path.join(root, LANES_FILE))
+    if text is None:
+        here = os.path.dirname(os.path.abspath(__file__))
+        text = read(os.path.join(here, "..", "lanes.ini"))
+    return text or ""
+
+
+def lane_problems(name, lane):
+    """The problems of one resolved lane: unknown keys and values, and the minimum."""
+    problems = []
+    for key, value in lane.items():
+        kind = LANE_KEYS.get(key)
+        if key in SHORT:
+            problem = validate(SHORT[key], value)
+            problems += [f"lane {name}: {problem}"] if problem else []
+        elif kind is None:
+            problems.append(f"lane {name}: unknown key {key} (known: "
+                            f"{', '.join(list(LANE_KEYS) + list(SHORT))})")
+        elif kind == "count" and not value.isdigit():
+            problems.append(f"lane {name}: {key} = {value!r}: a whole number expected")
+        elif isinstance(kind, list) and value not in kind:
+            problems.append(f"lane {name}: {key} = {value!r}: one of {', '.join(kind)} expected")
+    steps = lane.get("steps", "").split()
+    unknown = [s for s in steps if s not in STEPS]
+    if unknown:
+        problems.append(f"lane {name}: unknown step(s) {', '.join(unknown)} "
+                        f"(known: {' '.join(STEPS)})")
+    for step, (any_of, why) in MINIMUM.items():
+        if not any(s in steps for s in any_of):
+            problems.append(f"lane {name} drops {step} ({why}): refused. Every lane keeps the "
+                            f"irremovable minimum: {', '.join(MINIMUM)}")
+    return problems
+
+
+def lanes(root):
+    """({name: {key: value}} resolved, problems): the built-in lanes, then the team's own."""
+    problems, raw, order = [], {}, []
+    try:
+        built = parse_ini(lanes_text(root))
+    except configparser.Error as e:
+        return {}, [f"{LANES_FILE} does not parse: {e}"]
+    for name in built.sections():
+        raw[name] = {k: " ".join(v.split()) for k, v in built[name].items()}
+        order.append(name)
+    custom = parse_ini(read(os.path.join(root, DEFAULTS_FILE)))
+    for section_name in custom.sections():
+        if not section_name.startswith("lane."):
+            continue
+        name = section_name[5:]
+        if not LANE_NAME.match(name) or name.upper() in BUILT_IN_LANES:
+            problems.append(f"{DEFAULTS_FILE}: [lane.{name}]: a lane name is lower-case "
+                            f"kebab-case and not a built-in lane ({', '.join(BUILT_IN_LANES)})")
+            continue
+        values = {k: " ".join(v.split()) for k, v in custom[section_name].items()}
+        raw[name] = {k: v for k, v in values.items() if v}
+        order.append(name)
+    out = {}
+    for name in order:
+        base = raw[name].get("from")
+        lane = {}
+        if base is not None and name not in BUILT_IN_LANES:
+            if base not in raw or base == name or raw[base].get("from"):
+                problems.append(f"lane {name}: from = {base!r}: a built-in lane expected")
+            else:
+                lane.update(raw[base])
+        elif name not in BUILT_IN_LANES:
+            lane.update(raw.get(DEFAULT_LANE, {}))
+        lane.update(raw[name])
+        out[name] = lane
+        problems += [f"{DEFAULTS_FILE if name not in BUILT_IN_LANES else LANES_FILE}: {p}"
+                     for p in lane_problems(name, lane)]
+    return out, problems
+
+
+def lane_section_body(text):
+    m = re.search(r"^##\s+Lane\s*$(.*?)(?=^##\s|\Z)", text or "", re.M | re.S | re.I)
+    return m
+
+
+def change_lane(root, change, known=None):
+    """The change's lane: the first known lane name in proposal.md `## Lane`; S for a
+    `skip_specs: true` change; None when not chosen yet."""
+    known = known if known is not None else lanes(root)[0]
+    base = os.path.join(root, CHANGES, change)
+    m = lane_section_body(read(os.path.join(base, "proposal.md")))
+    if m:
+        body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+        for word in re.findall(r"[A-Za-z][A-Za-z0-9-]*", body):
+            if word in known:
+                return word
+    if re.search(r"^skip_specs:\s*true", read(os.path.join(base, ".openspec.yaml")) or "", re.M):
+        return "S"
+    return None
+
+
+def lane_unknown(root, change, known):
+    """A problem when proposal.md has a `## Lane` text but names no known lane."""
+    m = lane_section_body(read(os.path.join(root, CHANGES, change, "proposal.md")))
+    body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S).strip() if m else ""
+    if body and change_lane(root, change, known) is None:
+        return (f"proposal.md ## Lane names no known lane ({', '.join(known)}): "
+                f"`gh_quality.py lane set <name>`")
+    return None
+
+
+def lane_starts(root, lane):
+    """{quality key: value} the lane starts the change's Quality decisions with; a fintech or
+    crypto pack keeps stages.security = yes."""
+    out = {SHORT[k]: v for k, v in lane.items() if k in SHORT}
+    if security_required_by(root) and "stages.security" in out:
+        out["stages.security"] = "yes"
+    return out
+
+
+def lane_value(lane, key, defaults):
+    """One setting of a resolved lane; quality keys fall back to the project defaults."""
+    if key == "approvals":
+        steps = lane.get("steps", "").split()
+        return " ".join(s for s in steps if s in APPROVALS)
+    full = SHORT.get(key, key)
+    if full in QUALITY:
+        return lane.get(full.split(".", 1)[1], defaults[full])
+    return lane.get(key, "")
+
+
+def lane_summary(root, name, lane, defaults):
+    steps = lane.get("steps", "").split()
+    approvals = lane_value(lane, "approvals", defaults).split()
+    starts = lane_starts(root, lane)
+    lines = [f"{name} — {lane.get('summary', '')}",
+             f"  fits: {lane.get('fits', '')}",
+             f"  time: {lane.get('time', '')}; approvals: {len(approvals)} "
+             f"({' '.join(approvals)}); steps: {' '.join(steps)}",
+             f"  plan-checker: {lane.get('plan_checker', 'on')}; verify: "
+             f"{lane.get('verify', 'full')}; shape rounds: "
+             f"{lane.get('shape_rounds', '0') if lane.get('shape_rounds', '0') != '0' else 'as needed'}"
+             f"; scenario budget: "
+             f"{lane.get('scenario_budget', '0') if lane.get('scenario_budget', '0') != '0' else 'none'}"]
+    if starts:
+        lines.append("  starts with: " + ", ".join(f"{k} = {v}" for k, v in starts.items()))
+    if name not in BUILT_IN_LANES:
+        lines[0] += " (own lane, defaults.ini)"
+    return "\n".join(lines)
+
+
+def set_change_lane(root, change, name, why=""):
+    """Write `name` as the lane of `change` into proposal.md `## Lane`."""
+    path = os.path.join(root, CHANGES, change, "proposal.md")
+    text = read(path)
+    if text is None:
+        return f"{CHANGES}/{change}/proposal.md does not exist yet"
+    known = lanes(root)[0]
+    line = f"{name} — {why}" if why else name
+    m = lane_section_body(text)
+    if m:
+        body = m.group(1)
+        parts = re.split(r"(<!--.*?-->)", body, flags=re.S)
+        done = False
+        for i, part in enumerate(parts):
+            if done or part.startswith("<!--"):
+                continue
+            for word in re.finditer(r"[A-Za-z][A-Za-z0-9-]*", part):
+                if word.group(0) in known:
+                    if why:
+                        end = part.find("\n", word.start())
+                        end = len(part) if end < 0 else end
+                        parts[i] = part[:word.start()] + line + part[end:]
+                    else:
+                        parts[i] = part[:word.start()] + name + part[word.end():]
+                    done = True
+                    break
+        body = "".join(parts)
+        if not done:
+            body = body.rstrip("\n") + f"\n\n{line}\n\n"
+        text = text[:m.start(1)] + body + text[m.end(1):]
+    else:
+        text = text.rstrip("\n") + f"\n\n## Lane\n\n{line}\n"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return None
+
+
+def define_lane(root, name, pairs):
+    """Save the team's own lane as [lane.<name>] in defaults.ini (replacing an older one)."""
+    if not LANE_NAME.match(name) or name.upper() in BUILT_IN_LANES:
+        return (f"lane name {name!r}: lower-case kebab-case, not a built-in lane "
+                f"({', '.join(BUILT_IN_LANES)})")
+    values = {}
+    for pair in pairs:
+        if "=" not in pair:
+            return f"{pair!r}: key=value expected"
+        key, value = pair.split("=", 1)
+        values[key.strip()] = " ".join(value.split())
+    values.setdefault("from", DEFAULT_LANE)
+    known = lanes(root)[0]
+    if values["from"] not in BUILT_IN_LANES or values["from"] not in known:
+        return f"from = {values['from']!r}: a built-in lane expected ({', '.join(BUILT_IN_LANES)})"
+    lane = dict(known[values["from"]])
+    lane.update(values)
+    problems = lane_problems(name, lane)
+    if problems:
+        return "\n".join(problems)
+    path = os.path.join(root, DEFAULTS_FILE)
+    out, skip = [], False
+    for line in (read(path) or "").splitlines():
+        m = re.match(r"^\[([^\]]+)\]\s*$", line)
+        if m:
+            skip = m.group(1) == f"lane.{name}"
+        if not skip:
+            out.append(line)
+    while out and not out[-1].strip():
+        out.pop()
+    out += ([""] if out else []) + [f"[lane.{name}]"] + [f"{k} = {v}" for k, v in values.items()]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    return None
+
+
+def active_change(root):
+    return (read(os.path.join(root, ".claude/change")) or "").strip() or None
+
+
+def lane_command(root, args, change):
+    """`lane list | get [KEY] | set NAME [WHY…] | define NAME key=value…`."""
+    known, problems = lanes(root)
+    defaults = load(root)[0]
+    sub, rest = (args[0], args[1:]) if args else ("list", [])
+    if sub == "list":
+        for p in problems:
+            print(f"gh-quality: {p}")
+        print("\n".join(lane_summary(root, n, l, defaults) for n, l in known.items()))
+        return 1 if problems else 0
+    if sub == "define":
+        if not rest:
+            print("gh-quality: lane define NAME [from=S|Q|M|L] key=value…")
+            return 2
+        problem = define_lane(root, rest[0], rest[1:])
+        if problem:
+            print(f"gh-quality: {problem}")
+            return 1
+        print(lane_summary(root, rest[0], lanes(root)[0][rest[0]], defaults))
+        return 0
+    change = change or active_change(root)
+    if sub == "set":
+        if not rest or not change:
+            print("gh-quality: lane set NAME [WHY…] needs an active change (.claude/change or --change)")
+            return 2
+        if rest[0] not in known:
+            print(f"gh-quality: unknown lane {rest[0]} (known: {', '.join(known)})")
+            return 1
+        problem = set_change_lane(root, change, rest[0], " ".join(rest[1:]))
+        if problem:
+            print(f"gh-quality: {problem}")
+            return 1
+        return 0
+    if sub == "get":
+        name = change_lane(root, change, known) if change else None
+        if not rest:
+            print(name or "")
+            return 0
+        key = rest[0]
+        if key not in LANE_KEYS and key != "approvals" and SHORT.get(key, key) not in QUALITY:
+            print(f"gh-quality: unknown lane key {key}")
+            return 2
+        lane = known.get(name or DEFAULT_LANE, {})
+        if SHORT.get(key, key) in QUALITY:
+            print(lane_starts(root, lane).get(SHORT.get(key, key), defaults[SHORT.get(key, key)]))
+        else:
+            print(lane_value(lane, key, defaults) or {"plan_checker": "on", "verify": "full"}.get(key, ""))
+        return 0
+    print(f"gh-quality: lane {sub}: one of list, get, set, define expected")
+    return 2
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command",
                         choices=["check", "get", "env", "show", "stages", "table", "set", "record",
-                                 "stubs", "branch"])
+                                 "stubs", "branch", "lane"])
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("args", nargs="*")
     parser.add_argument("--change")
@@ -375,6 +702,12 @@ def main(argv=None):
         parser.error(f"invalid change name {a.change!r}")
     if a.command in ("stages", "record") and not a.change:
         parser.error("--change is required")
+    if a.command == "lane":
+        try:
+            return lane_command(a.root, a.args, a.change)
+        except configparser.Error as e:
+            print(f"gh-quality: {DEFAULTS_FILE} does not parse: {e}")
+            return 1
     try:
         values, problems, notes = effective(a.root, a.change)
     except configparser.Error as e:
@@ -418,8 +751,14 @@ def main(argv=None):
         return 1 if found or problems else 0
     elif a.command == "table":
         defaults, _, recorded = load(a.root)
+        known = lanes(a.root)[0]
+        lane_name = change_lane(a.root, a.change, known) if a.change else None
+        starts = lane_starts(a.root, known[lane_name]) if lane_name in known else {}
         print("| Key | Value | Why |\n|---|---|---|")
         for key in QUALITY:
+            if key in starts:
+                print(f"| {key} | {starts[key]} | lane {lane_name} starting value |")
+                continue
             print(f"| {key} | {defaults[key]} | "
                   f"{'project default' if recorded else 'built-in default'} |")
     elif a.command == "set":
@@ -434,9 +773,17 @@ def main(argv=None):
             for p in problems:
                 print(f"gh-quality: {p}")
             return 1
+        known = lanes(a.root)[0]
+        lane_name = change_lane(a.root, a.change, known)
+        starts = lane_starts(a.root, known[lane_name]) if lane_name in known else {}
+        kept = [k for k in QUALITY if k in starts and values[k] == starts[k]]
         for key in QUALITY:
-            set_key(a.root, key, values[key])
+            if key not in kept:
+                set_key(a.root, key, values[key])
         print(f"recorded the quality decisions of {a.change} as the project defaults")
+        if kept:
+            print(f"left out (lane {lane_name} starting values, not project defaults): "
+                  f"{', '.join(kept)}")
     return 1 if problems and a.command not in ("show", "table", "set") else 0
 
 

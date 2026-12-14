@@ -127,15 +127,22 @@ def summary():
         lines.append("Active change: none.")
         return lines
     base = f"{gh_quality.CHANGES}/{change}"
-    meta = read(f"{base}/.openspec.yaml") or ""
-    lane = section_word(read(f"{base}/proposal.md"), "Lane", ["S", "M", "L"])
-    if lane is None and re.search(r"^skip_specs:\s*true", meta, re.M):
-        lane = "S"
+    try:
+        known = gh_quality.lanes(ROOT)[0]
+    except Exception:  # a broken defaults.ini is reported by the settings line
+        known = {}
+    lane = gh_quality.change_lane(ROOT, change, known)
     mode = section_word(gh_quality.plan_text(ROOT, change), "Build mode",
                         ["iteratively", "at-once"])
     fix_round = (read(".claude/fix-round") or "0").strip()
     lines.append(f"Active change: {change}; lane: {lane or '?'}; build mode: {mode or '?'}; "
                  f"fix round: {fix_round}.")
+    lane_settings = known.get(lane or "")
+    if lane_settings:
+        lines.append(f"Lane {lane}: steps {lane_settings.get('steps', '')}; plan-checker "
+                     f"{lane_settings.get('plan_checker', 'on')}; verify "
+                     f"{lane_settings.get('verify', 'full')} "
+                     f"(`gh_quality.py lane get <key>`, `lane list`).")
     tasks = read(f"{base}/tasks.md")
     if tasks is None:
         lines.append("Tasks: tasks.md not written yet.")

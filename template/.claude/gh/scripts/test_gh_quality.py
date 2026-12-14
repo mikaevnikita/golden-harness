@@ -301,6 +301,127 @@ loadtests:
                          "feat/add-pay")
 
 
+PROPOSAL = "## Why\nx\n\n## Lane\n\n<!-- S | Q | M | L -->\n\nM - new behaviour\n\n## Impact\nx\n"
+
+
+class LaneTest(unittest.TestCase):
+    """The lanes: lanes.ini, the team's own in defaults.ini, the change's lane."""
+    setUp = QualityTest.setUp
+    write = QualityTest.write
+    run_cmd = QualityTest.run_cmd
+
+    def proposal(self, text=PROPOSAL):
+        self.write("openspec/changes/ch/proposal.md", text)
+        self.write(".claude/change", "ch\n")
+
+    def test_built_in_lanes_are_valid_and_keep_the_minimum(self):
+        known, problems = gh_quality.lanes(self.root)
+        self.assertEqual(problems, [])
+        self.assertEqual(list(known), ["S", "Q", "M", "L"])
+        for name, lane in known.items():
+            self.assertEqual(gh_quality.lane_problems(name, lane), [], name)
+
+    def test_list_shows_steps_approvals_time_and_fit(self):
+        code, out = self.run_cmd("lane", "list")
+        self.assertEqual(code, 0)
+        self.assertIn("Q — quick", out)
+        self.assertIn("approvals: 3 (G1 G2 G4)", out)
+        self.assertIn("approvals: 2 (G2s G4)", out)
+        self.assertIn("about 1 hour", out)
+        self.assertIn("plan-checker: off; verify: trace", out)
+
+    def test_get_reads_the_proposal_and_falls_back_to_m(self):
+        self.assertEqual(self.run_cmd("lane", "get"), (0, ""))
+        self.assertEqual(self.run_cmd("lane", "get", "verify"), (0, "full"))
+        self.proposal()
+        self.assertEqual(self.run_cmd("lane", "get"), (0, "M"))
+        self.write("openspec/changes/ch/proposal.md", "## Why\nx\n")
+        self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
+        self.assertEqual(self.run_cmd("lane", "get", "--change", "ch"), (0, "S"))
+
+    def test_set_q_rewrites_the_lane_line_and_its_settings_follow(self):
+        self.proposal()
+        self.assertEqual(self.run_cmd("lane", "set", "Q", "a one-hour budget")[0], 0)
+        with open(os.path.join(self.root, "openspec/changes/ch/proposal.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("Q — a one-hour budget\n", text)
+        self.assertNotIn("M - new behaviour", text)
+        self.assertIn("<!-- S | Q | M | L -->", text)
+        self.assertEqual(self.run_cmd("lane", "get", "verify")[1], "trace")
+        self.assertEqual(self.run_cmd("lane", "get", "plan_checker")[1], "off")
+        self.assertEqual(self.run_cmd("lane", "get", "mutation")[1], "0")
+        self.assertEqual(self.run_cmd("lane", "get", "stages.security")[1], "no")
+        self.assertIn("| tests.mutation | 0 | lane Q starting value |",
+                      self.run_cmd("table", "--change", "ch")[1])
+        self.assertEqual(self.run_cmd("lane", "set", "X")[0], 1)
+
+    def test_a_security_pack_keeps_security_on_in_lane_q(self):
+        self.proposal(PROPOSAL.replace("M - new", "Q - new"))
+        self.write(gh_quality.PROJECT_FILE, "## Rule packs\n@rules/domain/fintech/money-ledger.md\n")
+        self.assertEqual(self.run_cmd("lane", "get", "security")[1], "yes")
+        self.assertIn("| stages.security | yes | lane Q",
+                      self.run_cmd("table", "--change", "ch")[1])
+
+    def test_define_saves_an_own_lane_that_is_offered_next_time(self):
+        code, out = self.run_cmd("lane", "define", "spike", "from=Q", "time=two hours",
+                                 "fits=a throwaway experiment", "load=no")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[lane.spike]", gh_quality.read(os.path.join(self.root, gh_quality.DEFAULTS_FILE)))
+        self.assertIn("spike — quick", self.run_cmd("lane", "list")[1])
+        self.assertEqual(self.run_cmd("check"), (0, ""))
+        self.proposal()
+        self.assertEqual(self.run_cmd("lane", "set", "spike")[0], 0)
+        self.assertEqual(self.run_cmd("lane", "get", "time")[1], "two hours")
+        self.assertEqual(self.run_cmd("lane", "get", "verify")[1], "trace")
+        # defined again: replaced, not duplicated
+        self.assertEqual(self.run_cmd("lane", "define", "spike", "verify=full")[0], 0)
+        self.assertEqual(self.run_cmd("lane", "get", "verify")[1], "full")
+        self.assertEqual(self.run_cmd("get", "tests.mutation")[0], 0)
+
+    def test_a_lane_that_drops_the_minimum_is_refused(self):
+        for steps, dropped in (("shape G2 red-green gate-task review G4 branch-check", "G1"),
+                               ("shape G1 red-green gate-task review branch-check", "G4"),
+                               ("shape G1 gate-task review G4 branch-check", "red-green"),
+                               ("shape G1 red-green review G4 branch-check", "gate-task"),
+                               ("shape G1 red-green gate-task G4 branch-check", "review"),
+                               ("shape G1 red-green gate-task review G4", "branch-check")):
+            code, out = self.run_cmd("lane", "define", "fast", f"steps={steps}")
+            self.assertEqual(code, 1)
+            self.assertIn(f"lane fast drops {dropped}", out)
+            self.assertIn("irremovable minimum", out)
+        self.assertFalse(gh_quality.lanes(self.root)[0].get("fast"))
+
+    def test_bad_definitions_are_refused(self):
+        self.assertIn("built-in lane", self.run_cmd("lane", "define", "Q", "time=x")[1])
+        self.assertIn("unknown key", self.run_cmd("lane", "define", "x", "speed=fast")[1])
+        self.assertIn("one of full, trace", self.run_cmd("lane", "define", "x", "verify=half")[1])
+        self.assertIn("unknown step", self.run_cmd(
+            "lane", "define", "x", "steps=G1 G4 red-green gate-task review branch-check deploy")[1])
+
+    def test_a_hand_written_lane_that_drops_the_minimum_fails_check(self):
+        with open(os.path.join(self.root, gh_quality.DEFAULTS_FILE), "a", encoding="utf-8") as f:
+            f.write("\n[lane.yolo]\nsteps = shape red-green gate-task\n")
+        code, out = self.run_cmd("check")
+        self.assertEqual(code, 1)
+        self.assertIn("lane yolo drops G1", out)
+
+    def test_check_names_an_unknown_lane_in_the_proposal(self):
+        self.proposal(PROPOSAL.replace("M - new", "turbo - new"))
+        code, out = self.run_cmd("check", "--change", "ch")
+        self.assertEqual(code, 1)
+        self.assertIn("names no known lane", out)
+
+    def test_record_leaves_the_lane_starting_values_out(self):
+        self.proposal(PROPOSAL.replace("M - new", "Q - new"))
+        self.write("openspec/changes/ch/test-plan.md", FULL.replace(
+            "| tests.mutation | 40 | prototype |", "| tests.mutation | 0 | lane Q |"))
+        code, out = self.run_cmd("record", "--change", "ch")
+        self.assertEqual(code, 0, out)
+        self.assertIn("left out", out)
+        self.assertEqual(self.run_cmd("get", "tests.mutation")[1], "60")
+        self.assertEqual(self.run_cmd("get", "tests.coverage_other")[1], "70")
+
+
 class InstalledFilesTest(unittest.TestCase):
     """The tests pass in a project whose defaults.ini is recorded and commands.mk is filled."""
 

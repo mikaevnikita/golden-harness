@@ -8,7 +8,9 @@ disable-model-invocation: true
 Read only; change no file (except `cancel` below). Answer in the owner's language, one screen:
 
 1. Stage (`.claude/phase`), change (`.claude/change`), lane and build mode
-   (`python3 -I .claude/hooks/session_start.py` prints them), fix round; the components with
+   (`python3 -I .claude/hooks/session_start.py` prints them, with the lane's steps, builder
+   check and verify depth; `python3 -I .claude/gh/scripts/gh_quality.py lane list` for its
+   rough time and the other lanes), fix round; the components with
    their profiles and the number of enabled rule packs (the same output, from `.claude/gh/PROJECT.md`),
    and which components the active change touches (from its `design.md` or proposal); the
    models and context windows per step (the `Models` line of the same output; `python3 -I .claude/gh/scripts/gh_models.py
