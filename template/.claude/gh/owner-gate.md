@@ -1,6 +1,9 @@
 # Owner gate protocol
 
-Every `/gh-*` command that ends at an owner gate (G1, G2a, G2b, G2s, G3, G4) runs it this way.
+Every `/gh-*` command that ends at an owner gate runs it this way. A change has three
+approvals: **G1** (acceptance criteria and their mandatory checks, `/gh-shape`), **G2** (design
+and plan on one card, `/gh-design`), **G4** (the code, `/gh-release`); G3 only for a fix plan
+after verify findings, G2s instead of G2 in lane S (`/gh-fix`).
 The channel is `owner.channel` in `.claude/gh/defaults.ini` (`python3 .claude/gh/scripts/gh_quality.py get
 owner.channel`). Only an explicit approval passes a gate.
 
@@ -32,6 +35,13 @@ owner to answer by typing (`ok, 2: B`).
 
 ## 1. Card first
 
+**A check beside the gate.** At G1 and G2 the card and the documents go out first; the builder
+check (`plan-checker`) starts in the background right after, while the owner reads (unless
+the change's lane turns it off). Its questions for the owner join the same gate: added to the
+gate document as `:::question` blocks (`plannotator`: open the gate session once the check is
+back) or asked in the approval's `AskUserQuestion` call before "Approve <gate>?" (`terminal`).
+Never a separate round of questions.
+
 Send a gate card (output style `owner-brief`) in the chat language: line 1 = what is ready and
 what you need; at most 5 one-line bullets; the decisions; the files to open. About 15 lines.
 Reports, logs and evidence stay in files.
@@ -52,7 +62,7 @@ smart contract the commands on a local fork or testnet.
 
 ## 2. Channel `plannotator`
 
-- Documents (G1–G3): the `plannotator` tool with
+- Documents (G1, G2, G2s, G3): the `plannotator` tool with
   `{"action": "annotate", "target": [<files>], "gate": true}`. CLI fallback:
   `plannotator annotate <files> --gate --json`. Put each pending decision into the main document
   as a `:::question` block (choices in natural order, `Recommended: <label>` on its own line).
@@ -76,9 +86,8 @@ smart contract the commands on a local fork or testnet.
 ## 4. After approval
 
 - Record it in the gate artefact: `Status: accepted by owner, <YYYY-MM-DD>, <gate>` (G1:
-  `proposal.md`; G2a: `## Status` of `design.md`, plus the *Approved stack* dates in
-  `.claude/gh/PROJECT.md` when the stack was chosen; G2b and G2s: `## Status` of `test-plan.md`; G3: the
-  fix plan; G4: `docs/release/<change>/pr.md`).
+  `## Status` of `acceptance.md`; G2: `## Status` of `plan.md`; G2s: `## Status` of
+  `test-plan.md`; G3: the fix plan; G4: `docs/release/<change>/pr.md`).
 - Switch the stage through the shell (`printf '<stage>\n' > .claude/phase`) and name the next
   command in one line.
 - Commit only if the owner asks or the command says so.

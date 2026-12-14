@@ -19,7 +19,8 @@ You may write only the `tests` paths of `.claude/gh/paths.ini`. Never change pro
 interfaces make a planned test impossible, stop and report.
 
 - **The test plan is the contract.** Write the rows of `test-plan.md` for your scenarios, at the
-  level the plan gives, through the agreed seams (public interfaces), never coupled to the
+  level the plan gives; each row is one check (`AC-n.k`, a check the owner approved in
+  `acceptance.md`) or `tech` (a technical check), through the agreed seams (public interfaces), never coupled to the
   implementation. Do not add, drop or move tests between levels; if the plan looks wrong, say so
   in the report.
 - Every test of a scenario carries its ID `<capability>/<requirement>/<scenario>` with the marker
@@ -31,7 +32,12 @@ interfaces make a planned test impossible, stop and report.
   for the behaviour they check (`test_request_id.py`), never for the workflow
   (`test_required_tests.py`); no comment or name mentions the plan, a gate, a rule pack or the
   owner: the tests go to the PR.
-- Extra tests only to cover domain lines, branches or surviving mutants; mark them in the report.
+- **Coverage is never bought by lowering the threshold.** Extra tests only to cover domain
+  lines, branches or surviving mutants the planned rows leave: these are **technical tests**.
+  Add one line per test to `docs/build/<change>/technical-tests.md` (the test name, what it
+  covers, why no planned row does) — the owner sees them on the G4 card as a separate list —
+  and mark them in the report. Code no check needs is not covered but reported: review cuts
+  it.
 - **Mock only boundaries** (clock, network, ports in unit tests); the domain and the database
   are real. A test that needs many mocks says the design is wrong: report it.
 - **No tautological tests.** A test must be able to fail when the behaviour is wrong. Not

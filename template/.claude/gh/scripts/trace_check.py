@@ -7,10 +7,17 @@ joined by "-". Names are English by rule; older Cyrillic names are transliterate
 Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/paths.ini
 (default: the directories of those names). Commands (exit 1 on a failed check):
 
+  criteria --change C every scenario of the change's delta specs names its acceptance
+                      criteria (`Criterion: AC-n`) and every criterion of acceptance.md has a
+                      scenario; no unknown, duplicate or check-less criterion (T3, before G1;
+                      gate-plan)
+  checks --change C   every mandatory check of acceptance.md (`- [x] AC-n.k`) has a row in
+                      test-plan.md -> ## Tests that names it and a delta scenario of its
+                      criterion; the test plan names no unknown check (gate-plan)
   plan   --change C   every scenario of the change's delta specs has a row in test-plan.md and
                       is cited in tasks.md; test-plan.md cites no unknown scenario; every task
-                      has a `Demo:` line; the Quality decisions table is complete and valid
-                      (gh_quality.py)
+                      has a `Demo:` line; plan.md and tasks.md list the same tasks; the
+                      Quality decisions table is complete and valid (gh_quality.py)
   tests  --change C   every delta scenario has at least one test carrying its ID; no test
                       carries an unknown or removed ID of a known capability, or a required
                       test ID (`RT:` belongs in the plan, never in test code); every test the
@@ -28,6 +35,9 @@ Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/
                       `## Required tests` section. Run by gate-plan.
   done   --change C   every task in tasks.md is checked off (verify)
   ids    --change C   prints the delta scenario IDs, one per line
+
+A lane S change (`skip_specs: true` in its .openspec.yaml) has no acceptance.md and no plan.md:
+criteria and checks pass, and plan does not compare plan.md with tasks.md.
 
 Standard library only. Paths are relative to --root (default: current directory).
 """
@@ -58,6 +68,16 @@ FOLLOW_UP = re.compile(r"^(R|S|FIX)-\d+")
 # A test named in the plan: `path::name` (in backticks, the name may hold spaces) or bare.
 TEST_REF = re.compile(r"`([^`\s]+?)::([^`]+)`|(?<![`\w])([\w./-]+\.\w+)::([\w.:\[\]-]+)")
 NA_RE = re.compile(r"\bn/a\b")
+# acceptance.md: a criterion `- **AC-3** ...` (or a heading `### AC-3 ...`), a check
+# `- [x] AC-3.2 ...` ([x] = mandatory); a spec scenario names its criteria `Criterion: AC-3, AC-5`.
+CRITERION_DEF = re.compile(r"^\s*(?:[-*]\s+|#{2,4}\s+)(?:\*\*)?AC-(\d+)(?:\*\*)?(?![.\d\w-])")
+CHECK_DEF = re.compile(r"^\s*[-*]\s+\[([ xX])\]\s*(?:\*\*)?AC-(\d+)\.(\d+)(?![.\d])")
+CRITERION_REF = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?Criterion(?:\*\*)?\s*:(?:\*\*)?\s*(.*)$",
+                           re.I)
+AC_ID = re.compile(r"\bAC-(\d+)(?![.\d])")
+CHECK_ID = re.compile(r"\bAC-(\d+)\.(\d+)(?![.\d])")
+# plan.md -> ## Tasks: a table row `| 1.2 | ...`, a list item `- 1.2 ...` or a heading `### 1.2 ...`.
+PLAN_TASK = re.compile(r"^\s*(?:\|\s*|[-*]\s+(?:\*\*)?|#{2,4}\s+)(\d+(?:\.\d+)+)(?![.\d])")
 
 
 TRANSLIT = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
@@ -79,23 +99,29 @@ def read(path):
         return None
 
 
-def parse_spec(text, capability, bad=None):
+def parse_spec(text, capability, bad=None, refs=None):
     """Return {section: [scenario IDs]}; section is ADDED/MODIFIED/REMOVED/RENAMED or BASE.
 
-    Names without an ASCII slug are appended to `bad` (if given) and get no ID.
+    Names without an ASCII slug are appended to `bad` (if given) and get no ID. With `refs`
+    (a dict), every scenario ID gets the list of criteria (`AC-n`) its `Criterion:` lines name.
     """
     out = {}
-    section, requirement = "BASE", None
+    section, requirement, scenario = "BASE", None, None
     for line in text.splitlines():
         m = re.match(r"^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\b", line, re.I)
         if m:
-            section, requirement = m.group(1).upper(), None
+            section, requirement, scenario = m.group(1).upper(), None, None
             continue
         if re.match(r"^##\s", line):
-            section, requirement = "BASE", None
+            section, requirement, scenario = "BASE", None, None
+            continue
+        m = CRITERION_REF.match(line)
+        if m and scenario and refs is not None:
+            refs[scenario].extend(f"AC-{n}" for n in AC_ID.findall(m.group(1)))
             continue
         m = re.match(r"^###\s+Requirement:\s*(.+?)\s*$", line)
         if m:
+            scenario = None
             requirement = slug(m.group(1))
             if not requirement:
                 if bad is not None:
@@ -106,10 +132,15 @@ def parse_spec(text, capability, bad=None):
                 out.setdefault(section, []).append(f"{capability}/{requirement}/")
             continue
         m = re.match(r"^####\s+Scenario:\s*(.+?)\s*$", line)
+        if m:
+            scenario = None
         if m and requirement:
             name = slug(m.group(1))
             if name:
-                out.setdefault(section, []).append(f"{capability}/{requirement}/{name}")
+                scenario = f"{capability}/{requirement}/{name}"
+                out.setdefault(section, []).append(scenario)
+                if refs is not None:
+                    refs.setdefault(scenario, [])
             elif bad is not None:
                 bad.append(f"{capability}: scenario '{m.group(1)}' has no ASCII slug")
     return out
@@ -174,6 +205,114 @@ def change_dir(root, change):
     return os.path.join(root, gh_quality.CHANGES, change)
 
 
+def lane_s(root, change):
+    """A lane S change (`skip_specs: true`) has no acceptance criteria and no plan.md."""
+    meta = read(os.path.join(change_dir(root, change), ".openspec.yaml")) or ""
+    return bool(re.search(r"^skip_specs:\s*true\b", meta, re.M))
+
+
+def uncomment(text):
+    return re.sub(r"<!--.*?-->", "", text or "", flags=re.S)
+
+
+def parse_acceptance(text):
+    """(criteria in order, {check ID: mandatory}, errors) of an acceptance.md."""
+    criteria, checks, errors = [], {}, []
+    for line in uncomment(text).splitlines():
+        m = CHECK_DEF.match(line)
+        if m:
+            crit, check = f"AC-{m.group(2)}", f"AC-{m.group(2)}.{m.group(3)}"
+            if check in checks:
+                errors.append(f"acceptance.md: check {check} appears twice")
+            elif crit not in criteria:
+                errors.append(f"acceptance.md: check {check} is not under criterion {crit}")
+            checks[check] = m.group(1) in "xX"
+            continue
+        m = CRITERION_DEF.match(line)
+        if m:
+            crit = f"AC-{m.group(1)}"
+            if crit in criteria:
+                errors.append(f"acceptance.md: criterion {crit} appears twice")
+            else:
+                criteria.append(crit)
+    errors += [f"acceptance.md: criterion {c} has no checks (`- [x] {c}.1 ...`)"
+               for c in criteria if not any(k.startswith(c + ".") for k in checks)]
+    return criteria, checks, errors
+
+
+def scenario_criteria(root, change):
+    """{delta scenario ID: [AC-n named by its `Criterion:` lines]} (ADDED and MODIFIED)."""
+    out = {}
+    for cap, text in spec_files(os.path.join(root, "openspec", "changes", change, "specs")):
+        refs = {}
+        parsed = parse_spec(text, cap, refs=refs)
+        for section in ("ADDED", "MODIFIED"):
+            for i in parsed.get(section, []):
+                out[i] = refs.get(i, [])
+    return out
+
+
+def cmd_criteria(root, change):
+    if lane_s(root, change):
+        return [], "lane S: no acceptance criteria"
+    text = read(os.path.join(change_dir(root, change), "acceptance.md"))
+    if text is None:
+        return ["acceptance.md is missing"], "no criteria"
+    criteria, _, errors = parse_acceptance(text)
+    if not criteria:
+        errors.append("acceptance.md has no criteria (`- **AC-1** ...`)")
+    refs = scenario_criteria(root, change)
+    for i, acs in refs.items():
+        if not acs:
+            errors.append(f"scenario {i} names no criterion (a line `Criterion: AC-n` under it)")
+        errors += [f"scenario {i} names unknown criterion {a}" for a in acs if a not in criteria]
+    named = {a for acs in refs.values() for a in acs}
+    errors += [f"criterion {c} has no scenario (`Criterion: {c}` under one)"
+               for c in criteria if c not in named]
+    return errors, f"{len(criteria)} criteria, {len(refs)} scenarios"
+
+
+def cmd_checks(root, change):
+    if lane_s(root, change):
+        return [], "lane S: no acceptance checks"
+    base = change_dir(root, change)
+    text = read(os.path.join(base, "acceptance.md"))
+    if text is None:
+        return ["acceptance.md is missing"], "no checks"
+    test_plan = read(os.path.join(base, "test-plan.md"))
+    if test_plan is None:
+        return ["test-plan.md is missing"], "no test plan"
+    _, checks, errors = parse_acceptance(text)
+    refs = scenario_criteria(root, change)
+    rows = section(test_plan, "Tests").splitlines()
+    mandatory = [c for c, required in checks.items() if required]
+    for check in mandatory:
+        crit = check.rsplit(".", 1)[0]
+        cited = re.compile(rf"\b{re.escape(check)}(?![.\d])")
+        lines = [line for line in rows if cited.search(line)]
+        named = [i for line in lines for i in ID_RE.findall(RT_TOKEN.sub(" ", line))
+                 if i in refs]
+        if not named:
+            errors.append(f"mandatory check {check} has no test in test-plan.md (a row of "
+                          f"## Tests with {check} and the scenario ID that proves it)")
+        elif not any(crit in refs[i] for i in named):
+            errors.append(f"mandatory check {check}: no scenario on its test-plan.md row names "
+                          f"criterion {crit}")
+    cited = {f"AC-{a}.{b}" for line in rows for a, b in CHECK_ID.findall(line)}
+    errors += [f"test-plan.md cites unknown check {c}" for c in sorted(cited) if c not in checks]
+    return errors, f"{len(mandatory)} mandatory of {len(checks)} checks"
+
+
+def plan_tasks(text):
+    """Task numbers listed in plan.md -> ## Tasks, in order."""
+    out = []
+    for line in section(text, "Tasks").splitlines():
+        m = PLAN_TASK.match(line)
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
 def cmd_plan(root, change):
     _, problems, _ = gh_quality.effective(root, change)
     base = change_dir(root, change)
@@ -186,6 +325,18 @@ def cmd_plan(root, change):
         return errors + ["tasks.md is missing"], "no tasks"
     errors += [f"task {t} has no `Demo:` line (what is observable when it is done)"
                for t in tasks_without_demo(tasks)]
+    if not lane_s(root, change):
+        work_plan = read(os.path.join(base, "plan.md"))
+        if work_plan is None:
+            errors.append("plan.md is missing")
+        else:
+            planned = plan_tasks(work_plan)
+            listed = [m.group(1) for m in TASK_RE.finditer(tasks)
+                      if not FOLLOW_UP.match(m.group(1))]
+            errors += [f"task {t} of tasks.md is not in plan.md" for t in listed
+                       if t not in planned]
+            errors += [f"task {t} of plan.md is not in tasks.md" for t in planned
+                       if t not in listed]
     delta, known, _, caps = scenarios(root, change)
     plan = section(test_plan, "Tests")
     errors += [f"scenario {i} has no row in test-plan.md" for i in delta if i not in plan]
@@ -323,7 +474,8 @@ def cmd_tests(root, change):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["plan", "tests", "required", "stages", "ids", "done"])
+    parser.add_argument("command", choices=["criteria", "checks", "plan", "tests", "required",
+                                            "stages", "ids", "done"])
     parser.add_argument("--change", required=True)
     parser.add_argument("--root", default=".")
     args = parser.parse_args(argv)
@@ -348,7 +500,8 @@ def main(argv=None):
             print(f"FAIL {b}", file=sys.stderr)
         print("\n".join(scenarios(args.root, args.change)[0]))
         return 1 if bad else 0
-    command = {"plan": cmd_plan, "tests": cmd_tests, "required": cmd_required}[args.command]
+    command = {"criteria": cmd_criteria, "checks": cmd_checks, "plan": cmd_plan,
+               "tests": cmd_tests, "required": cmd_required}[args.command]
     errors, summary = command(args.root, args.change)
     errors = bad_names(args.root, args.change) + errors
     for e in errors:

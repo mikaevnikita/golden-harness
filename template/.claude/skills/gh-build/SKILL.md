@@ -5,7 +5,7 @@ argument-hint: "[task number]"
 disable-model-invocation: true
 ---
 
-Precondition: `.claude/phase` is `build:*`, the change's `test-plan.md` is accepted (G2b), or the
+Precondition: `.claude/phase` is `build:*`, the change's `plan.md` is accepted (G2), or the
 change is lane S prepared by `/gh-fix`. Otherwise stop.
 
 You are the **orchestrator**: subagents write; you switch stages, check results against the
@@ -37,17 +37,16 @@ overturn them.
 question** (never ask the owner about rule codes). Settle it, then record it:
 - *rename to satisfy the rule* when the name is not part of the contract — e.g. ruff N818
   wants an `Error` suffix on an exception the design named `InsufficientFunds` → `InsufficientFundsError`
-  (update `design.md` notes only if a later reader would look for the old name);
+  (rename it in `design.md` too, through *Amend* below, when a later reader would look for
+  the old name);
 - *a rule exception for one folder* when the rule does not fit that code — e.g. S311 for a
   seeded `random` in a simulator, S603 for `subprocess` in autotests: write an ADR
   (`openspec/adr/`, for the team: which rule, where, and why the code is right as it is; no
   ruling, guard or `suppressions.txt` in it) and a line in
   `.claude/gh/suppressions.txt` citing it (`sim/*   # ADR-0007: seeded random, not crypto`),
   then the subagent adds the inline suppression in that folder. Suppressions still need an
-  ADR; there is no other way past the guard. If the guard refuses the ADR or the
-  `suppressions.txt` line in this stage, never work around it: put the ruling with the ADR
-  text in `notes/rulings.md` and tell the owner it is blocked (one line, plain words, no rule
-  codes);
+  ADR; there is no other way past the guard. In build both files are written through
+  *Amend* below (`amend design --files openspec/adr/<n>-<slug>.md .claude/gh/suppressions.txt`);
 - *the same fix in a protected interface* (the name sits in `.claude/protected-interfaces.txt`):
   the rename is still a ruling, but `implementer` may not make it — `printf
   'build:scaffold\n' > .claude/phase`, `domain-scaffolder` makes the rename only, then back
@@ -57,6 +56,23 @@ question** (never ask the owner about rule codes). Settle it, then record it:
   already pulls in — instead of adding a new one.
 What changes behaviour, the contract (a renamed field or error code in `api/openapi.yaml`)
 or the stack (a new dependency) still goes to the owner.
+
+**Amend: a document fix during build.** When a ruling needs a line in `design.md`, an ADR,
+`.claude/gh/suppressions.txt`, or a delta spec corrected where it contradicts the design or
+itself without changing what the owner approved (a name, a typo, the same status code written
+two ways), open a window for exactly those files:
+`python3 -I .claude/gh/scripts/gh_phase.py amend design|spec --files <paths> --reason "<the
+ruling>"` (run it as its own command). It works only from `build:*`, switches to `build:amend`,
+lets you (not the subagents) write only the named files, and records the ruling itself in
+`notes/rulings.md`. Make the edit, then `python3 -I .claude/gh/scripts/gh_phase.py amend done`
+returns to the stage you were in. After a **design** amend run `plan-checker` with the brief
+`amend` (the amended files, the delta specs, `api/openapi.yaml`): every mismatch it finds
+(e.g. 422 in the design, 409 in the spec) is fixed before the build goes on — by another
+amend, or by the owner if it changes behaviour. Never write a document or `.claude/phase`
+around this: the guard reverts shell writes into protected documents (`sed -i`, `python3 -`,
+heredocs) and a stage written back to shape or design by hand; going back with the owner
+(T14, T15) is `gh_phase.py set <stage> --reason "<the owner's words>"`. A change of behaviour,
+the contract or the plan is never an amend: ask the owner.
 
 Resume from the stage in `.claude/phase`. `$ARGUMENTS` picks the task (iteratively), else the
 first unchecked task in `tasks.md`.
@@ -91,7 +107,7 @@ nothing new — back to `test-writer` to fix or drop it (dropping a plan row is 
 run to a log. **UI components:** component tests, accessibility checks (axe on every screen
 and state of the plan) and E2E of the flows are written here like any test and fail first.
 Visual-regression baselines are the one exception (WORKFLOW.md section 3): `test-writer`
-records them through `make` only for screens the owner approved (the G2a prototype or a
+records them through `make` only for screens the owner approved (the G2 prototype or a
 checkpoint), at every breakpoint of the plan, and says so in its report; it never records a
 baseline of a screen that does not match the prototype yet.
 3. **GREEN + REFACTOR** — `printf 'build:green\n' > .claude/phase`; run `implementer`
@@ -133,16 +149,20 @@ the change touches a UI component (`web`, `mobile`, `desktop`), run `ui-reviewer
 parallel** (two Agent calls in one message): it starts the app, takes screenshots of every
 screen and state at every breakpoint, compares them with the approved prototype (or Figma)
 and checks the UI packs. Save the reports as `docs/build/<name>/review-<n>.md` and
-`docs/build/<name>/ui-review-<n>.md`; findings of both are handled the same way. Must-fix findings — including code no test or design line
+`docs/build/<name>/ui-review-<n>.md`; findings of both are handled the same way.
+
+**Review runs once per change.** Must-fix findings — including code no test or design line
 requires (*minimal implementation*) — become tasks `R-n` in `tasks.md` (T7) and go back to
 step 1 (code → implementer, tests → test-writer); brief each finding with the spec
-requirements and test-plan rows it touches, so the fix does not break another scenario. The agent checks each finding before acting
-and may refuse one with evidence; you decide: accept the refusal (a ruling, the finding is
-closed in the report) or send it back once with the reviewer's answer; still disputed → the
-owner. Should and
-nit stay in the report for G4. Repeat until review has no must-fix; after 2 rounds without
-that, stop and ask the owner (the same limit as fix rounds after verify). Clean (T8) → the first approved of security and e2e; neither
-approved → Done.
+requirements and test-plan rows it touches, so the fix does not break another scenario. The
+fixes are checked by the gates (`gate-task` green, the same as any task), **not by a second
+review**: no new review round, no review of the fix diff. The agent checks each finding before
+acting and may refuse one with evidence; you decide: accept the refusal (a ruling, the finding
+is closed in the report) or insist (the fix goes ahead); a dispute you cannot settle from the
+documents → the owner. Should and nit stay in the report for G4. When the `R-n` tasks are `[x]`
+with a green gate, or review had no must-fix (T8) → the first approved of security and e2e;
+neither approved → Done. A fix round after verify (`FIX-n` tasks, T13) skips this section:
+review already ran on the change, the gates check the fixes.
 
 ## 3. build:security (T8, only if approved)
 
@@ -174,9 +194,13 @@ format at the top of `.claude/gh/scripts/security_check.py` (scope and coverage;
 verdict, the method's sections, 7 or 13 devil's-advocate answers, the six gates, the 13-item
 checklist; severity, location and fix for a true positive; exploit chains; counts), then
 `make -f .claude/gh/gh.mk gate-security > docs/build/<name>/gate-security-<n>.log 2>&1` until it passes —
-it is the only completeness check, no hook asks again. Confirmed findings → tasks `S-n` → steps 2–4, then `reviewer` on **the fix
-diff only** (T9; its must-fix go back the same way). No confirmed findings → no new review, next
-stage (T10).
+it is the only completeness check, no hook asks again. Confirmed findings → tasks `S-n` →
+steps 2–4; the gates check the fixes and there is no review of the fix diff (T9). **Exception:**
+when `.claude/gh/PROJECT.md` → *Rule packs* enables a `domain/fintech` or `domain/crypto` pack,
+run `security-auditor` once more with the brief `fix-check` (the `S-n` findings and the diff of
+their fixes only, `docs/build/<name>/security-fix-check.md`): a fix that does not close its
+finding or opens a new hole becomes one more `S-n` task, checked by the gates, with no further
+review. Then the next stage (T10).
 
 ## 4. build:e2e (only the approved writers)
 

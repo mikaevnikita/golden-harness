@@ -17,8 +17,9 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
    (`python3 -I .claude/gh/scripts/gh_quality.py branch <name>`), with one line when they differ
    or when the change's work sits on the base branch.
 2. Planning artifacts: `openspec status --change <name> --json` → which are done; which gates
-   are accepted (`Status: accepted by owner` in `proposal.md` for G1, in `design.md` for G2a,
-   in `test-plan.md` for G2b / G2s).
+   are accepted (`Status: accepted by owner` in `acceptance.md` for G1, in `plan.md` for G2,
+   in `test-plan.md` for G2s in lane S); the criteria and mandatory checks
+   (`trace_check.py criteria --change <name>` prints the counts).
 3. Tasks: done / total, the next unchecked task; `R-n`, `S-n`, `FIX-n` still open; the
    number of rulings in `notes/rulings.md`.
 4. Latest reports with verdicts: `docs/build/<name>/review-*.md`, `ui-review-*.md`, `security-*.md`,
@@ -35,7 +36,7 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 | `verify` | `/gh-verify`, or `/gh-fix <IDs>` after a FAIL |
 | `release` | `/gh-release` |
 
-If something is inconsistent (stage says build but no test plan is accepted, a change named in
+If something is inconsistent (stage says build but no plan is accepted (G2), a change named in
 `.claude/change` does not exist), say so in one line and suggest the fix.
 
 **`/gh-status cancel`** (T17): confirm with the owner first, naming the change. Then either

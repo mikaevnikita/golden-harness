@@ -2,11 +2,12 @@
 
 The counterpart of `.claude/gh/skeleton.md` for a repository that already has code
 (`[project] kind = adopted` in `.claude/gh/defaults.ini`, set by `.claude/gh/bootstrap.md`). Done by
-`/gh-design` right after the first G2a, while `.claude/gh/paths.ini` has no `code` paths. G2a
-of the first change approved the stack **as it is** (*Approved stack* in `.claude/gh/PROJECT.md`):
+`/gh-design` right after part 1 of the first change's design, while `.claude/gh/paths.ini` has
+no `code` paths. Part 1 showed the stack **as it is** and asked only the missing slices
+(*Approved stack* in `.claude/gh/PROJECT.md`):
 nothing is rewritten, re-laid out or re-tooled here. This step teaches the machine gates the
 repository's own commands and fixes the line between old code and new code. No owner gate: the
-result goes on the G2b card. A new tool G2a did not approve still needs the owner's "yes"
+result goes on the G2 card. A new tool the owner has not approved still needs their "yes"
 (WORKFLOW.md rule 5).
 
 **Ground rules.** The repository's own files stay as they are: the root `CLAUDE.md`, the
@@ -41,7 +42,7 @@ work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made 
      whole legacy tree;
    - `contract`: the linter on `api/openapi.yaml` once a change writes one (lint the existing
      spec if the repository has one; describing an undocumented API is a change of its own);
-   - `autotests`, `loadtests`: wait until a G2b turns them on.
+   - `autotests`, `loadtests`: wait until a G2 turns them on.
    Every new tool is in *Approved stack*. A target with nothing to run says so and passes only
    through an ADR (`echo "arch: not used, ADR-0003"`), never as a silent `true`.
 3. **Baseline** — before any change code, on the untouched tree, run and log to
@@ -71,8 +72,22 @@ work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made 
 6. **Release exclusions** — check `.claude/gh/PROJECT.md` → *Release exclusions*: the team's own
    files under `.claude/` stay as they are (`release_clean.py check` allows any excluded path
    unchanged since the base); add project-specific paths and the file size limit.
+7. **The design's names against the linter** — so a rule clash surfaces now, not in build.
+   Write a throwaway stub from `design.md`: every exception or error type, class, function
+   and method it names, with the signatures as designed and empty bodies, plus one line per
+   call the design plans that a linter or a rule pack may forbid (`random`, `subprocess`,
+   `eval`, `pickle`, a raw SQL string, `print`). Give each stub the path its code will have,
+   so per-folder settings apply: either the stack's stdin-filename option (`ruff check
+   --stdin-filename src/sim/engine.py - < .scratch/design-names.py`) or a file in that folder
+   deleted right after. Run the project's lint and type check (the repository's own commands, with its own config) on it and save the output
+   to `docs/build/adopt/design-names.log`. Each finding is a **ruling** settled the way
+   `/gh-build` → *Rulings* says, recorded in the change's `notes/rulings.md`: rename (and fix
+   the name in `design.md`) when the name is not in the contract; one folder's rule exception →
+   an ADR and its line in `.claude/gh/suppressions.txt`; a name in `api/openapi.yaml` → a
+   question to the owner on the next card. No stub stays in the repository; the next
+   card lists the rulings in one line.
 
-Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2b
+Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
 card: one line "adopted: baseline green" with the log path, what the commands call, and the
 line between old and new code. The first change's Quality decisions are about **changed
 code** (say so in the *Why* column of the coverage and mutation rows).

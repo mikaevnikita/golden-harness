@@ -17,6 +17,13 @@ Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` 
 3. Edge cases (input, authorisation, concurrency, failure paths): each mapped to its test
    (`file:line`) with exact assertions on status and resulting state. No test → a candidate.
 
+**Brief `fix-check`** (only with a `domain/fintech` or `domain/crypto` pack, once, after the
+`S-n` fixes): read the confirmed findings of the latest `docs/build/<change>/security-<n>.md`
+and only the diff of their fixes (the commits or range in your brief). For each `S-n`: closed
+or not (`file:line`, why), and any new hole the fix opens. Write
+`docs/build/<change>/security-fix-check.md`: line 1 `clean` or `N open`, then one row per
+`S-n` and one candidate per new hole. No second fix-check follows.
+
 Write the file named in your brief (`docs/build/<change>/security-auditor-<n>.md`): a compliance
 table, an invariants table, an edge-case table, then numbered candidates (location, what could
 go wrong, evidence). Report to the orchestrator: the file path and the count of candidates. Do not

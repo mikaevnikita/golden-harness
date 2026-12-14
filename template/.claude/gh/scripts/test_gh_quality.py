@@ -13,12 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh_quality  # noqa: E402
 
 # The installed .claude/gh/ next to this script. In a project its defaults.ini is recorded at
-# G2b and its commands.mk is filled by the skeleton, so the tests never use their values.
+# G2 and its commands.mk is filled by the skeleton, so the tests never use their values.
 GH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # The template's commands.mk as shipped (same targets, same `$(gh-todo)` stub).
 STUB_COMMANDS = """.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
 
-gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first G2a)"; exit 1
+gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first design)"; exit 1
 
 build:        ## build the service image
 \t$(gh-todo)
@@ -45,7 +45,7 @@ loadtests:    ## production-like topology + load scenarios + invariant check
 
 def pristine_defaults():
     """The installed defaults.ini with every value emptied: its sections, keys and comments as
-    shipped, without what /gh-setup, the first /gh-shape and G2b have recorded since."""
+    shipped, without what /gh-setup, the first /gh-shape and G2 have recorded since."""
     with open(os.path.join(GH_DIR, "defaults.ini"), encoding="utf-8") as f:
         text = f.read()
     return re.sub(r"^([A-Za-z0-9_-]+\s*=)[^;\n]*", r"\1 ", text, flags=re.M)

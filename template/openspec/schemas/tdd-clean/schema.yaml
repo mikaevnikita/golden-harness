@@ -1,8 +1,9 @@
 name: tdd-clean
 version: 1
 description: >-
-  spec-driven + an owner-approved test plan, for TDD with clean architecture.
-  proposal → specs → design → test-plan → tasks. A superset of spec-driven: a change made
+  spec-driven + plain-language acceptance criteria, an owner-approved test plan and work plan,
+  for TDD with clean architecture. proposal → acceptance → specs → design → test-plan → plan →
+  tasks. A superset of spec-driven: a change made
   with it validates and archives with the plain OpenSpec CLI.
 
 artifacts:
@@ -18,6 +19,26 @@ artifacts:
       M (feature in an existing system) or L (new project or large feature).
       No technology names. Use the terms from openspec/glossary.md when it exists.
     requires: []
+
+  - id: acceptance
+    generates: acceptance.md
+    description: Acceptance criteria and their checks in plain words, approved by the owner (G1)
+    template: acceptance.md
+    instruction: |
+      Write in the documents language, for a person who does not read specs: no technology,
+      no scenario IDs. 10–20 criteria `AC-n`, numbered across the change and grouped under one
+      `## <heading>` per thing the user does. Each criterion is one line with an example of
+      real values ("Example: invoice 100.00, payment 100.00 → paid, nothing due").
+      Under each criterion, the checks in plain words, `AC-n.k`, as checkboxes: the normal
+      case, the edge cases, the errors (what the user sees, what stays unchanged). `[x]` marks
+      a mandatory check: a planned test must prove it. Propose the marks; the owner changes
+      them at G1. Then one line "<N> more technical checks for coverage, no decision needed"
+      (in the documents language) for the checks the builder adds on their own.
+      Every criterion is carried by at least one spec scenario (`Criterion: AC-n` under the
+      scenario) and every scenario names one; `trace_check.py criteria` checks both ways.
+      End with `## Status` (G1 is recorded there).
+    requires:
+      - proposal
 
   - id: specs
     generates: "specs/**/*.md"
@@ -41,8 +62,11 @@ artifacts:
       No technology. Non-functional requirements (latency, throughput, error rate, volume) are
       requirements with numbers in THEN.
       A scenario's ID is <capability>/<requirement-slug>/<scenario-slug>; tests carry it.
+      Each scenario ends with a line `Criterion: AC-n` (several: `Criterion: AC-2, AC-5`)
+      naming the criteria of acceptance.md it makes exact.
     requires:
       - proposal
+      - acceptance
 
   - id: design
     generates: design.md
@@ -66,20 +90,37 @@ artifacts:
     description: Minimal owner-approved test set, quality decisions, build mode
     template: test-plan.md
     instruction: |
-      The MINIMAL set of tests that proves every scenario, agreed with the owner before code.
-      One row per scenario ID: level (domain / use-case / integration / contract / autotest /
-      load), what is checked, why this level. Test each scenario at the lowest level that can
+      The MINIMAL set of tests that proves every scenario, agreed with the owner before code,
+      built from acceptance.md. One row per test: the check it proves (`AC-n.k`, or `tech` for
+      a technical check the builder adds), the scenario ID, level (domain / use-case /
+      integration / contract / autotest / load), what is checked, why this level. Every
+      mandatory check ([x]) has a row; every scenario has at least one. Test each scenario at the lowest level that can
       prove it; repeat it higher only with a reason. Add the mandatory groups from WORKFLOW.md
       and the enabled rule packs.
       "## Quality decisions" (| Key | Value | Why |) holds all nine keys: process.tdd_cycle,
       tests.scope, tests.coverage_domain, tests.coverage_other, tests.mutation,
       tests.integration, stages.security, stages.autotests, stages.load. Start from the project
       defaults (.claude/gh/defaults.ini); a value looser than the default gets its reason here
-      and is named to the owner at G2b.
+      and is named to the owner at G2.
       Build mode: iteratively (recommended) or at-once.
     requires:
       - specs
       - design
+
+  - id: plan
+    generates: plan.md
+    description: The work plan in plain words, approved with the design (G2)
+    template: plan.md
+    instruction: |
+      Write in the documents language, for a person who does not read code. One row per task
+      in build order: the task number (`N.M`, as in tasks.md), what starts working after it
+      (what a person can see or try), the tasks it waits for, what can run in parallel with
+      it, a rough time. Then the rough total. tasks.md is derived from this plan: the same
+      task numbers, nothing more and nothing less (gate-plan checks both ways).
+      End with `## Status` (G2 is recorded there).
+    requires:
+      - design
+      - test-plan
 
   - id: tasks
     generates: tasks.md
@@ -93,11 +134,12 @@ artifacts:
       can see or run when the task is done, concrete (a request and its answer, a command and
       its output); a task with no demo is not a vertical slice. A wide mechanical refactor is
       sequenced expand → migrate in batches → contract. Checkbox format "- [ ] N.M <title>"
-      so progress is tracked.
+      so progress is tracked. The tasks and their numbers are those of plan.md.
     requires:
       - specs
       - design
       - test-plan
+      - plan
 
 apply:
   requires: [tasks]

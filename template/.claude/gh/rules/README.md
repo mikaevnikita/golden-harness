@@ -58,7 +58,7 @@ design part 1 (stack and topics) and recorded in `.claude/gh/PROJECT.md`.
 
 What enabling a pack does:
 - Its rules bind every agent (`WORKFLOW.md` intro).
-- `make -f .claude/gh/gh.mk gate-plan` (G2b) requires every `RT:` ID of every enabled pack to appear in the
+- `make -f .claude/gh/gh.mk gate-plan` (G2) requires every `RT:` ID of every enabled pack to appear in the
   change's `test-plan.md` → `## Required tests`, naming the test that proves it
   (`` `RT:common/observability/request-id` → `tests/api/test_logging.py::test_log_lines_carry_the_request_id` ``,
   or a scenario ID whose tests prove it), or on its own line `RT:<id> — n/a: <reason>`

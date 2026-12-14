@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values), the lane, proposal.md and delta specs whose scenarios are the acceptance criteria, openspec/glossary.md, and a builder check. Ends at G1.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values), the lane, proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -12,9 +12,9 @@ Preconditions, by the current stage:
   is the owner's description of what to build.
 - `shape` with the same change: resume where the files show you stopped.
 - `design`, `design:plan`, `build:*` or `verify` (**T15**, the owner says a requirement is
-  wrong or ambiguous): keep the change, `printf 'shape\n' > .claude/phase`, fix only the
-  affected delta specs, then G1 again for what changed. After G1 go back to design (G2a and
-  G2b again for what the spec change touches).
+  wrong or ambiguous, or a criterion or check is): keep the change, `python3 -I .claude/gh/scripts/gh_phase.py set
+  shape --reason "<the owner's words>"` (a hand-written move back is reverted by the guard), fix only the affected criteria, checks and delta specs, then G1 again for
+  what changed. After G1 go back to design (G2 again for what the change touches).
 - anything else: stop and say which stage we are in.
 
 Talk in the chat language and write in the documents language (`owner.chat`,
@@ -68,7 +68,7 @@ answered), `notes/for-design.md`, `notes/adr-drafts.md`. Never write notes into
 user of the service can see: rules, limits, who may do what, what the user gets in each case.
 Never ask about tables, columns, the DB schema, indexes, locks, endpoints and their paths,
 status codes, libraries, layers or the code structure: they are decided in `/gh-design`
-(G2a), where you propose them yourself. If such a question comes to mind, rephrase it as
+(G2), where you propose them yourself. If such a question comes to mind, rephrase it as
 behaviour ("may two people book the same seat?", not "a unique index on seat_id?"); if it
 cannot be rephrased, write it to `openspec/changes/<name>/notes/for-design.md` and do not ask.
 If the owner volunteers a technical detail, note it there too. Read the code only to know
@@ -184,10 +184,33 @@ are constraints, not text to copy). In the documents language:
 - `proposal.md` — why (with a `Ticket:` line when the owner named an issue link; ask once if
   the request reads like a ticket), what changes, capabilities (new and modified), **Lane**,
   impact, `## Not needed`.
+- `acceptance.md` — **what the owner approves at G1**, for a reader who does not read specs:
+  10–20 criteria `AC-n`, numbered across the change and grouped under one heading per thing
+  the user does ("Pay an invoice", "See the history"); each criterion one line and an example
+  with real values. Under each, its checks `AC-n.k` in plain words as checkboxes: the normal
+  case, the edge cases, the errors (what the user sees, what stays unchanged). Mark `[x]` the
+  checks you recommend as mandatory (a planned test must prove each; the business edge cases
+  the owner settled in the interview, money, access and data loss always), `[ ]` the rest;
+  the owner changes the marks at G1. Close each criterion with one line "<N> more technical
+  checks for coverage, no decision needed" in the documents language. Fewer than 10 criteria
+  is fine for a small change; more than 20 means the change should be split (step 2 of
+  *Start*). Example:
+
+  ```
+  ## Refund a payment
+
+  - **AC-3** The payer gets the money back for a paid order. Example: paid 100.00, refund 40.00 → 60.00 still refundable.
+    - [x] AC-3.1 a refund of the full amount returns everything
+    - [x] AC-3.2 a refund above what is left is refused, nothing changes
+    - [ ] AC-3.3 a refund of 0 is refused as invalid
+    - 4 more technical checks for coverage, no decision needed.
+  ```
 - `specs/<capability>/spec.md` — a new capability starts with `## Purpose`; then delta
-  sections; every requirement SHALL/MUST with its scenarios WHEN/THEN. **The scenarios are the
-  acceptance criteria**: the normal case, every accepted business edge case, every
-  non-functional limit with its number; each gets an ID, a test and an acceptance check later.
+  sections; every requirement SHALL/MUST with its scenarios WHEN/THEN. **The scenarios make
+  the criteria exact**: the normal case, every accepted business edge case, every
+  non-functional limit with its number; each gets an ID and a test later. Every scenario ends
+  with a line `Criterion: AC-n` (several: `Criterion: AC-2, AC-5`), and every criterion of
+  `acceptance.md` is named by at least one scenario.
   MODIFIED copies the whole requirement from `openspec/specs/` and edits it; no technology
   names. In a Russian spec the headings, SHALL / MUST and **WHEN** / **THEN** / **AND** stay
   English ("Система SHALL …"); the capability directory is English kebab-case; requirement and
@@ -195,28 +218,13 @@ are constraints, not text to copy). In the documents language:
 - `openspec/glossary.md` — only when the interview settled a domain term that is ambiguous or
   means something special here (created with the first such term); ordinary words stay out.
 
-## 5. Builder check
-
-Before G1, start the `plan-checker` agent with the change name, in the background, and tell the
-owner in plain words what happens, for example: "I gave the requirements to a second agent that
-reads them as a developer who has to build from them and cannot ask us anything. It looks for
-places where a wrong guess would change the result. Nothing to answer meanwhile; then I bring
-the few questions only you can answer and show the requirements for approval." Sort its
-questions into three piles:
-- **already answered** by the interview or the project → write the answer into the spec (or
-  the proposal);
-- **minor** — a sensible builder could settle it without changing what gets built → settle it
-  yourself, write it in, and add it to `notes/rulings.md` (see `/gh-build`, *Rulings*);
-- **the owner's** — only the owner can answer, and the answer changes what gets built.
-Ask the owner's pile with `AskUserQuestion` (up to 4 per call, most important first, your
-recommendation the first option), write the answers in, then go to the checks. This is the only
-round the check produces; `nothing important left` → straight on.
-
 ## Check, then G1
 
 - `openspec validate <name> --strict` passes; `python3 -I .claude/gh/scripts/trace_check.py ids --change
   <name>` lists the scenario IDs (each requirement has one or more) and reports no name
   without an ID.
+- `python3 -I .claude/gh/scripts/trace_check.py criteria --change <name>` passes: every
+  scenario names a criterion, every criterion has a scenario and at least one check.
 - Every new capability has a `## Purpose` of at least 50 characters (strict validation of
   the living spec rejects a missing or shorter one after archive).
 - No open questions remain; no technology names in the specs.
@@ -224,12 +232,33 @@ round the check produces; `nothing important left` → straight on.
   states, wireframes in `notes/wireframes/`; game: `notes/gdd.md`).
 - Every item of the second pass is either in the specs or under `## Not needed`.
 
-**G1** — card: lane, capabilities, requirements with their number of scenarios (acceptance
-criteria), the business edge cases per requirement (one line each), the non-functional
-requirements with their numbers and the ones marked not needed, open risks, the calls you made
-after the builder check (the rulings, so the owner can check them while reading). Open
-`proposal.md`, the delta specs, `openspec/glossary.md` and, for UI components, the wireframes
-(`notes/wireframes/*.html`; in `terminal` the card lists them with `open <path>`) per
-`.claude/gh/owner-gate.md`. After
-approval: `Status: accepted by owner, <date>` at the end of `proposal.md`,
+**G1** — the owner approves the criteria and their checks. The main document is
+`acceptance.md`; `proposal.md`, the delta specs, `openspec/glossary.md` and, for UI
+components, the wireframes (`notes/wireframes/*.html`; in `terminal` the card lists them with
+`open <path>`) are behind it. Card: lane, the number of criteria and of mandatory checks per
+user action, the non-functional requirements with their numbers and the ones marked not
+needed, open risks, the rulings made so far; the decision "the mandatory checks as marked /
+change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
+**before** the builder check, so the owner reads while it runs.
+
+**Builder check, beside G1** (unless the change's lane turns it off). Right after the card is
+sent, start the `plan-checker` agent in the background with the change name, and say in plain
+words on the card what runs, for example: "A second agent reads the same documents as a
+developer who has to build from them and cannot ask us anything, and checks that every
+criterion and its scenarios say the same thing. Its few questions for you join this approval
+in a minute or two; nothing to answer before." When it returns, sort its questions:
+- **already answered** by the interview or the project → write the answer into the spec,
+  `acceptance.md` or the proposal;
+- **minor** — a sensible builder could settle it without changing what gets built → settle it
+  yourself, write it in, and add it to `notes/rulings.md` (see `/gh-build`, *Rulings*);
+- **the owner's** — only the owner can answer, and the answer changes what gets built.
+The owner's pile joins **the same G1 round**: append it to `acceptance.md` under `## Questions`
+(`:::question` blocks in `plannotator`), and ask it in the gate's own call — the
+`AskUserQuestion` of the approval in `terminal` (the questions first, "Approve G1?" last), the
+gate session of `acceptance.md` in `plannotator` (open it once the check is back). There is no
+separate round of questions; `nothing important left` → the approval alone. Rerun `criteria`
+after any edit.
+
+After approval: write the answers in (and remove `## Questions`), the final check marks,
+`Status: accepted by owner, <date>, G1` in `## Status` of `acceptance.md`,
 `printf 'design\n' > .claude/phase`, next command `/gh-design`.

@@ -75,12 +75,14 @@ rounds).
    (the bug reproduced); a test that already passes does not prove the fix.
 2. Write `docs/verify/<name>/round-N/fix-plan.md`: one block per finding with class, evidence
    and the proposed path (decisions as `:::question` blocks in the plannotator channel).
-3. **G3** per `.claude/gh/owner-gate.md`; the card also lists the rulings made since G2b
+3. **G3** per `.claude/gh/owner-gate.md`; the card also lists the rulings made since G2
    (`notes/rulings.md`), so the owner can overturn any of them. Before the card run
    `plan-checker` with the brief `rulings`; each `ask` line is a decision on the card.
    Nothing changes before approval.
 4. After approval: `Status: accepted by owner, <date>` in the plan; increment
    `.claude/fix-round` through the shell; append `FIX-n` tasks to `tasks.md` (each cites the
    finding and the scenario); `printf 'build:red\n' > .claude/phase` and continue as
-   `/gh-build` (T13): fixes, then review, security again if approved, autotests and load
-   rewritten only for test defects, then `/gh-verify`.
+   `/gh-build` (T13): fixes checked by the gates, with no new review and no review of the
+   fix diff (with a `domain/fintech` or `domain/crypto` pack the fixes of security findings get
+   the `security-auditor` fix-check of `/gh-build` section 3), autotests and load rewritten only
+   for test defects, then `/gh-verify`.

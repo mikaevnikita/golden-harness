@@ -60,7 +60,7 @@ written in (`.claude/gh/defaults.ini`).
    - **Commit**: one Conventional Commit for the whole PR, so the history stays clean whatever
      the merge style. Subject = the PR title (`feat(bulk-payments): all-or-nothing bulk
      payments`), body 1–3 lines. Exception: the skeleton of a new project, when the owner
-     committed it at G2b (`build: project skeleton`), stays its own commit before the feature
+     committed it at G2 (`build: project skeleton`), stays its own commit before the feature
      one, so the reviewer does not look for the feature among config files (step 5).
    - **PR description** by `.claude/gh/pr-template.md` — or the team's own PR template when the
      repository has one (that file lists where to look): Context (ticket, why), What changed,
@@ -91,6 +91,9 @@ written in (`.claude/gh/defaults.ini`).
 the screenshots or video for UI components, linked or shown inline in `plannotator`), the
 external audit line for smart contracts,
 the feature flag (name, default, how to turn it on, the removal task — or "no flag"),
+the tests in two lists — those that prove the owner's mandatory checks (count per criterion)
+and the **technical** ones added for coverage (`docs/build/<change>/technical-tests.md` and the
+`tech` rows of `test-plan.md`, one line each: test, what it covers),
 review should items left from build, the rulings of the change (`notes/rulings.md`, one line
 each; `plan-checker` with the brief `rulings` runs before the card and each `ask` line is a
 decision on it), risks, what was left out, and the capabilities whose living specs the

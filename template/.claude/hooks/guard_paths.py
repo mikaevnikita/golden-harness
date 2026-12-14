@@ -15,7 +15,7 @@ test group belongs to that group only: it is writable in the group's stage even 
 matches `code`.
 
 Stages that set the project up — `init` (the first /gh-shape: languages, channel, OpenSpec)
-and `design:skeleton` (after the first G2a: layout, paths, commands, CI, a green skeleton) —
+and `design:skeleton` (after the first design, before G2: layout, paths, commands, CI, a green skeleton) —
 are the only ones that write linter, type checker and CI configuration.
 
 Content rules (deterministic, on the text a write adds; .claude/ and the set-up
@@ -33,19 +33,37 @@ recorded output, not test code: the content rules skip them, so a baseline that 
 contain `test(` or `.only(` in rendered text is not counted as new tests or skip markers. Their
 paths still belong to their test group (only the test's writer records them).
 Bash: `--no-verify`, `git commit -n` and `core.hooksPath` overrides are refused.
+
+Amend window (`build:amend`, opened by `.claude/gh/scripts/gh_phase.py amend`): only the files
+named in `.claude/amend` (and tasks.md, rulings) are writable; `amend done` closes it.
+
+Shell writes (`post` mode, a PostToolUse hook on Bash): before each command the protected paths
+are snapshotted (PreToolUse), after it they are compared. Reverted and reported:
+- a change of `.claude/phase` that goes back into a document stage (shape, design*) or into or
+  out of `build:amend`, and any change of `.claude/amend`, unless `gh_phase.py` made it (its
+  `.claude/phase-log` moved during the command);
+- in `build:*` and `verify`, a change of the documents (the change's proposal, design, test plan
+  and specs, `api/`, ADRs, living specs and docs, `suppressions.txt`) that `decide` refuses in
+  the stage before or after the command (`python3 -`, `sed -i`, heredocs, ...).
+Other files (code, logs, build output) are not checked after shell commands.
 """
 import configparser
 import fnmatch
 import json
 import os
+import base64
+import hashlib
 import re
 import sys
+import tempfile
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "scripts"))
 try:
     import gh_quality  # .claude/gh/scripts/gh_quality.py: the change's quality decisions (TDD cycle)
 except ImportError:  # pragma: no cover  (a project without the workflow scripts)
     gh_quality = None
+import gh_phase  # noqa: E402  (.claude/gh/scripts/gh_phase.py: stages, the amend window)
 
 C = "openspec/changes/{c}"
 SETUP = ("init", "design:skeleton")
@@ -133,22 +151,26 @@ ALLOWED = {
     "init": [".claude/gh/PROJECT.md", ".gitignore", "openspec/config.yaml", "openspec/schemas/*",
              ".claude/settings.json"],
     "idle": [],
-    "shape": [f"{C}/proposal.md", f"{C}/specs/*", f"{C}/notes/*", f"{C}/.openspec.yaml",
-              "openspec/glossary.md"],
-    # Part 1, architecture (G2a): model, interfaces, schema, contract, stack, ADRs.
+    "shape": [f"{C}/proposal.md", f"{C}/acceptance.md", f"{C}/specs/*", f"{C}/notes/*",
+              f"{C}/.openspec.yaml", "openspec/glossary.md"],
+    # Part 1, architecture (decided at G2): model, interfaces, schema, contract, stack, ADRs.
     "design": [f"{C}/design.md", f"{C}/notes/*", *LIVING, "api/*", "openspec/glossary.md",
                ".claude/gh/PROJECT.md", SUPPRESSIONS_FILE],
-    # Once, after the first G2a: the approved stack becomes a green skeleton.
+    # Once, after the first design: the approved stack becomes a green skeleton.
+    # design.md: names the skeleton's lint check of the design renamed (rulings).
     "design:skeleton": [".claude/gh/PROJECT.md", "README.md", ".gitignore", ".github/*", *LIVING,
+                        f"{C}/design.md",
                         "Makefile", ".claude/gh/gh.mk", ".claude/gh/*", "docs/build/skeleton/*"],
-    # Part 2, the plan (G2b): test plan with the quality decisions, tasks.
-    "design:plan": [f"{C}/test-plan.md", f"{C}/notes/*"],
+    # Part 2, the plan (G2): test plan with the quality decisions, tasks.
+    "design:plan": [f"{C}/test-plan.md", f"{C}/plan.md", f"{C}/notes/*"],
     "build:scaffold": REPORTS,
     "build:red": REPORTS,
     "build:green": REPORTS,
     "build:review": REPORTS,
     "build:security": REPORTS,
     "build:e2e": REPORTS,
+    # The amend window: only the files gh_phase.py opened (.claude/amend).
+    gh_phase.AMEND_STAGE: [],
     "verify": ["docs/verify/{change}/*"],
     # README/CHANGELOG, merging the design delta into the living docs, release notes.
     "release": ["README.md", "CHANGELOG.md", "openspec/architecture.md",
@@ -176,6 +198,7 @@ EXPLAIN = ["docs/explain/*"]
 # Never writable by Edit/Write. State files change through the shell; .claude/gh/vendor/ only by
 # re-vendoring; the living specs and the archive change only through `openspec archive`.
 ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_FIX_FILE,
+                  gh_phase.AMEND_FILE, gh_phase.LOG_FILE,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*"]
 CONTRACT = ["api/*"]
@@ -213,13 +236,14 @@ DRAFT_STAGES = {"autotests": "stages.autotests", "loadtests": "stages.load"}
 
 
 def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None, test_fix=(),
-           drafts=()):
+           drafts=(), window=()):
     """Return None if `rel` may be written in `phase`, else the reason it may not.
 
     `paths` maps each group of GROUPS to its globs (from paths.ini); missing groups are empty.
     `agent` is the hook input's `agent_type` ("" for the main session); None skips the check.
     `test_fix` lists the tests test-writer may fix in build:green; `drafts` the black-box groups
-    whose stage is approved, which their writer may draft in any build stage.
+    whose stage is approved, which their writer may draft in any build stage; `window` the
+    files an open amend window (`build:amend`) lets the orchestrator write.
     """
     paths = paths or {}
     if phase not in ALLOWED:
@@ -231,6 +255,11 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
                 ".claude/gh/vendor/ by re-vendoring, openspec/specs/ and the archive by `openspec archive`.")
     if matches(rel, expand(ALWAYS_ALLOWED, change)) or matches(rel, EXPLAIN):
         return None
+    if phase == gh_phase.AMEND_STAGE:
+        if rel in window:
+            return None
+        return (f"the amend window is open for {', '.join(window) or 'nothing'} only, not {rel}; "
+                "close it with `gh_phase.py amend done`, or open one for this file.")
     if matches(rel, CONFIG + paths.get("config", [])) and phase not in SETUP:
         return (f"{rel} configures the linter, formatter, type checker or CI; it changes only "
                 "when the project is set up (init, design:skeleton), with the owner (fix the "
@@ -272,7 +301,7 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
     if not matches(rel, allowed):
         if STACK.get(phase) and not any(paths.get(g) for g in STACK[phase]):
             return (f"no {'/'.join(STACK[phase])} paths in {PATHS_FILE}; they are filled "
-                    "when the skeleton is built (design:skeleton, after the first G2a).")
+                    "when the skeleton is built (design:skeleton, after the first design).")
         if rel.startswith("openspec/changes/") and change:
             return f"only the active change ({change}) may be edited, and only its stage files."
         return f"stage '{phase}' may write only {allowed or 'nothing'}, not {rel}."
@@ -400,13 +429,171 @@ def subagent(event):
     return (event.get("agent_type") or "") if event.get("agent_id") else ""
 
 
+# ------------------------------------------------------------- shell writes (post mode)
+
+# Documents a shell command may not change in build:* and verify unless `decide` lets the stage
+# (or the amend window) write them. Code, logs and build output are not watched.
+DOCS = [f"{C}/proposal.md", f"{C}/design.md", f"{C}/test-plan.md", f"{C}/acceptance.md",
+        f"{C}/plan.md", f"{C}/specs/*", "api/*", "openspec/adr/*", "openspec/specs/*",
+        "openspec/architecture.md", "openspec/security-model.md", "openspec/glossary.md",
+        SUPPRESSIONS_FILE]
+DOC_DIRS = [C, "api", "openspec/adr", "openspec/specs"]
+STATE = [gh_phase.PHASE_FILE, gh_phase.AMEND_FILE]
+WATCHED_STAGES = ("build:", "verify")
+MAX_SAVED = 1 << 20  # bigger files are compared by hash only and cannot be restored
+
+
+def watched(root, change):
+    """Relative paths of the files the shell check compares: state files, and the documents."""
+    out = set(STATE)
+    docs = expand(DOCS, change)
+    for top in expand(DOC_DIRS, change):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(root, top)):
+            dirnames[:] = [d for d in dirnames if d != "notes"]
+            for name in filenames:
+                rel = os.path.relpath(os.path.join(dirpath, name), root)
+                if matches(rel, docs):
+                    out.add(rel)
+    out.update(p for p in docs if "*" not in p and os.path.isfile(os.path.join(root, p)))
+    return out
+
+
+def file_state(root, rel):
+    try:
+        with open(os.path.join(root, rel), "rb") as f:
+            data = f.read()
+    except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+        return None
+    return {"sha": hashlib.sha256(data).hexdigest(),
+            "data": base64.b64encode(data).decode() if len(data) <= MAX_SAVED else None}
+
+
+def take_snapshot(root):
+    change = read_word(root, ".claude/change") or ""
+    change = change if CHANGE_NAME.match(change) else ""
+    window = gh_phase.read_window(root) or {}
+    return {"phase": read_word(root, gh_phase.PHASE_FILE) or "", "change": change,
+            "log": len(gh_phase.read_log(root)), "window": window.get("files") or [],
+            "files": {rel: file_state(root, rel) for rel in watched(root, change or None)}}
+
+
+def snapshot_path(root, event):
+    key = re.sub(r"[^A-Za-z0-9_-]", "_", str(event.get("tool_use_id") or "bash"))[:80]
+    folder = os.path.join(tempfile.gettempdir(), "gh-guard")
+    name = hashlib.sha256(root.encode()).hexdigest()[:16] + "-" + key + ".json"
+    return folder, os.path.join(folder, name)
+
+
+def save_snapshot(root, event):
+    folder, path = snapshot_path(root, event)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        for old in os.listdir(folder):  # left over when another hook blocked the command
+            full = os.path.join(folder, old)
+            if time.time() - os.path.getmtime(full) > 86400:
+                os.remove(full)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(take_snapshot(root), f)
+    except OSError:
+        pass  # no snapshot, no check: the Edit/Write guard still holds
+
+
+def load_snapshot(root, event):
+    _, path = snapshot_path(root, event)
+    try:
+        with open(path, encoding="utf-8") as f:
+            snap = json.load(f)
+        os.remove(path)
+        return snap
+    except (OSError, ValueError):
+        return None
+
+
+def check_shell_writes(root, snap):
+    """Paths a shell command changed against the rules, given the snapshot taken before it."""
+    change = snap.get("change") or None
+    before = snap.get("files") or {}
+    now = {rel: file_state(root, rel) for rel in set(before) | watched(root, change)}
+    changed = sorted(rel for rel in now
+                     if (before.get(rel) or {}).get("sha") != (now[rel] or {}).get("sha"))
+    if not changed:
+        return []
+    log = gh_phase.read_log(root)
+    by_script = gh_phase.log_entries(log[snap.get("log", 0):]) if len(log) != snap.get("log") else []
+    old_phase, new_phase = snap.get("phase") or "", read_word(root, gh_phase.PHASE_FILE) or ""
+    bad = []
+    if gh_phase.PHASE_FILE in changed:
+        if not (by_script and by_script[-1].get("to") == new_phase) and (
+                gh_phase.AMEND_STAGE in (old_phase, new_phase)
+                or gh_phase.is_backward(old_phase, new_phase)):
+            bad.append(gh_phase.PHASE_FILE)
+            new_phase = old_phase
+    if gh_phase.AMEND_FILE in changed and not by_script:
+        bad.append(gh_phase.AMEND_FILE)
+    window = set(snap.get("window") or []) | set((gh_phase.read_window(root) or {}).get("files") or [])
+    for entry in by_script:
+        window.update(entry.get("files") or [])
+    stages = [p for p in (old_phase, new_phase) if p.startswith(WATCHED_STAGES)]
+    for rel in changed:
+        if rel in STATE or not stages:
+            continue
+        if all(decide(rel, p, change, window=tuple(window)) for p in stages):
+            bad.append(rel)
+    return bad
+
+
+def restore(root, snap, paths):
+    """Put each path back as the snapshot holds it; False for a file too big to have been saved."""
+    ok = True
+    for rel in paths:
+        full = os.path.join(root, rel)
+        saved = (snap.get("files") or {}).get(rel)
+        if saved is None:
+            if os.path.isfile(full):
+                os.remove(full)
+        elif saved.get("data") is None:
+            ok = False
+        else:
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "wb") as f:
+                f.write(base64.b64decode(saved["data"]))
+    return ok
+
+
+def post(event):
+    """PostToolUse on Bash: revert what the command changed against the rules, and say so."""
+    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+    snap = load_snapshot(root, event)
+    if snap is None:
+        return
+    bad = check_shell_writes(root, snap)
+    if not bad:
+        return
+    restored = restore(root, snap, bad)
+    print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}, which the "
+          f"stage does not allow; {'restored' if restored else 'restore it by hand (too big to save)'}. "
+          "A stage back to shape or design goes only through `python3 -I "
+          ".claude/gh/scripts/gh_phase.py set <stage> --reason \"<the owner's words>\"`; a "
+          "document in build only through `gh_phase.py amend design|spec --files ... --reason ...` "
+          "(the amend window opens and closes only through gh_phase.py). Never work around the "
+          "guard; if this blocks needed work, stop and tell the owner.", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
     event = json.load(sys.stdin)
     tool_input = event.get("tool_input") or {}
+    if sys.argv[1:] == ["post"]:
+        if event.get("tool_name") == "Bash":
+            post(event)
+        return
     if event.get("tool_name") == "Bash":
         reason = check_command(tool_input.get("command"))
         if reason:
             block(reason)
+        root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+        if os.path.isdir(os.path.join(root, ".claude")):
+            save_snapshot(root, event)
         return
     target = tool_input.get("file_path") or tool_input.get("notebook_path")
     if not target:
@@ -427,11 +614,14 @@ def main():
     else:
         change_ok = change
     paths = read_paths(root)
+    window = ()
+    if phase == gh_phase.AMEND_STAGE:
+        window = tuple((gh_phase.read_window(root) or {}).get("files") or ())
     reason = decide(rel, phase, change,
                     read_patterns(root, ".claude/protected-interfaces.txt"),
                     read_patterns(root, ".claude/readonly-files.txt"),
                     paths, subagent(event), read_patterns(root, TEST_FIX_FILE),
-                    approved_drafts(root, change_ok))
+                    approved_drafts(root, change_ok), window)
     if reason is None:
         old, new = written_text(event.get("tool_name"), tool_input, path)
         reason = check_content(rel, phase, old, new, paths,

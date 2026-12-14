@@ -34,6 +34,8 @@ The system SHALL refund.
 - **WHEN** a refund
 - **THEN** money returns
 
+Criterion: AC-1
+
 ## MODIFIED Requirements
 
 ### Requirement: Transfer money
@@ -43,18 +45,44 @@ The system SHALL move money atomically.
 - **WHEN** a valid transfer
 - **THEN** balances change in one transaction
 
+- **Criterion:** AC-2, AC-1
+
 ## REMOVED Requirements
 
 ### Requirement: Legacy export
 **Reason**: unused
 """
 
+ACCEPTANCE = """<!-- [x] AC-9.9 in a comment is not a check -->
+## Refund a payment
+
+- **AC-1** The payer gets the money back. Example: paid 100 → refund 100 → balance +100.
+  - [x] AC-1.1 a full refund returns everything
+  - [ ] AC-1.2 a refund of 0 is refused
+  - 2 more technical checks for coverage, no decision needed.
+
+## Transfer money
+
+- **AC-2** Money moves at once or not at all. Example: 50 from A to B → A -50, B +50.
+  - [x] AC-2.1 a valid transfer moves the money
+"""
+
+WORK_PLAN = """## Tasks
+
+| Task | What starts working | After | In parallel with | Time |
+|---|---|---|---|---|
+| 1.1 | refunds | — | 1.2 | ~2 h |
+| 1.2 | transfers | — | 1.1 | ~1 h |
+
+## Status
+"""
+
 PLAN = """## Tests
 
-| Scenario ID | Level | What | Why |
-|---|---|---|---|
-| `pay/refund-a-payment/full-refund` | domain | | |
-| `pay/transfer-money/valid-transfer` | integration | | |
+| Check | Scenario ID | Level | What | Why |
+|---|---|---|---|---|
+| AC-1.1 | `pay/refund-a-payment/full-refund` | domain | | |
+| AC-2.1 | `pay/transfer-money/valid-transfer` | integration | | |
 
 ## Quality decisions
 
@@ -86,6 +114,8 @@ class TraceCheckTests(unittest.TestCase):
         self.write("openspec/changes/ch/specs/pay/spec.md", DELTA)
         self.write("openspec/changes/ch/test-plan.md", PLAN)
         self.write("openspec/changes/ch/tasks.md", TASKS)
+        self.write("openspec/changes/ch/plan.md", WORK_PLAN)
+        self.write("openspec/changes/ch/acceptance.md", ACCEPTANCE)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -204,6 +234,82 @@ class TraceCheckTests(unittest.TestCase):
                 self.write("autotests/api_test.go", '// "pay/transfer-money/valid-transfer"\n')
                 code, out = self.run_cmd("tests")
                 self.assertEqual(code, 0, out)
+
+    def test_criteria_pass_when_scenarios_and_criteria_match_both_ways(self):
+        code, out = self.run_cmd("criteria")
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 criteria, 2 scenarios", out)
+
+    def test_criteria_fail_on_scenario_without_criterion_and_criterion_without_scenario(self):
+        self.write("openspec/changes/ch/specs/pay/spec.md",
+                   DELTA.replace("Criterion: AC-1\n", "")
+                   .replace("**Criterion:** AC-2, AC-1", "Criterion: AC-7"))
+        code, out = self.run_cmd("criteria")
+        self.assertEqual(code, 1)
+        self.assertIn("scenario pay/refund-a-payment/full-refund names no criterion", out)
+        self.assertIn("names unknown criterion AC-7", out)
+        self.assertIn("criterion AC-1 has no scenario", out)
+        self.assertIn("criterion AC-2 has no scenario", out)
+
+    def test_criteria_fail_on_duplicate_or_checkless_criteria_and_missing_file(self):
+        self.write("openspec/changes/ch/acceptance.md",
+                   ACCEPTANCE + "- **AC-2** again\n- **AC-3** no checks\n")
+        out = self.run_cmd("criteria")[1]
+        self.assertIn("criterion AC-2 appears twice", out)
+        self.assertIn("criterion AC-3 has no checks", out)
+        self.assertNotIn("AC-9", out)
+        os.remove(os.path.join(self.root, "openspec/changes/ch/acceptance.md"))
+        code, out = self.run_cmd("criteria")
+        self.assertEqual(code, 1)
+        self.assertIn("acceptance.md is missing", out)
+
+    def test_checks_pass_when_every_mandatory_check_has_a_row(self):
+        code, out = self.run_cmd("checks")
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 mandatory of 3 checks", out)
+
+    def test_checks_fail_on_missing_row_wrong_scenario_and_unknown_check(self):
+        self.write("openspec/changes/ch/test-plan.md", PLAN.replace("| AC-1.1 |", "| AC-1.5 |")
+                   .replace("| AC-2.1 | `pay/transfer-money/valid-transfer`",
+                            "| AC-2.1 | `pay/refund-a-payment/full-refund`"))
+        code, out = self.run_cmd("checks")
+        self.assertEqual(code, 1)
+        self.assertIn("mandatory check AC-1.1 has no test in test-plan.md", out)
+        self.assertIn("mandatory check AC-2.1: no scenario on its test-plan.md row names "
+                      "criterion AC-2", out)
+        self.assertIn("test-plan.md cites unknown check AC-1.5", out)
+
+    def test_optional_check_needs_no_row(self):
+        self.write("openspec/changes/ch/acceptance.md",
+                   ACCEPTANCE.replace("[x] AC-1.1", "[ ] AC-1.1"))
+        self.write("openspec/changes/ch/test-plan.md",
+                   PLAN.replace("| AC-1.1 |", "| tech |"))
+        code, out = self.run_cmd("checks")
+        self.assertEqual(code, 0, out)
+
+    def test_plan_fails_when_plan_md_and_tasks_md_differ(self):
+        self.write("openspec/changes/ch/plan.md", WORK_PLAN.replace("| 1.2 |", "| 1.3 |"))
+        code, out = self.run_cmd("plan")
+        self.assertEqual(code, 1)
+        self.assertIn("task 1.2 of tasks.md is not in plan.md", out)
+        self.assertIn("task 1.3 of plan.md is not in tasks.md", out)
+        os.remove(os.path.join(self.root, "openspec/changes/ch/plan.md"))
+        self.assertIn("plan.md is missing", self.run_cmd("plan")[1])
+
+    def test_plan_md_as_a_list_and_follow_up_tasks_are_not_compared(self):
+        self.write("openspec/changes/ch/plan.md",
+                   "## Tasks\n\n- **1.1** refunds, ~2 h\n- 1.2 transfers, after 1.1\n")
+        self.write("openspec/changes/ch/tasks.md", TASKS + "- [ ] R-1 fix naming\n")
+        code, out = self.run_cmd("plan")
+        self.assertEqual(code, 0, out)
+
+    def test_lane_s_needs_no_acceptance_or_plan_md(self):
+        self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
+        os.remove(os.path.join(self.root, "openspec/changes/ch/acceptance.md"))
+        os.remove(os.path.join(self.root, "openspec/changes/ch/plan.md"))
+        for cmd in ("criteria", "checks", "plan"):
+            code, out = self.run_cmd(cmd)
+            self.assertEqual(code, 0, (cmd, out))
 
     def test_plan_fails_on_task_without_demo_but_not_on_follow_ups(self):
         self.write("openspec/changes/ch/tasks.md", TASKS + "- [ ] 1.3 docs only\n"

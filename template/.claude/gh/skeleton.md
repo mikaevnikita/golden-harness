@@ -3,11 +3,12 @@
 For a new project (`[project] kind = new`). A repository with existing code is adopted instead:
 `.claude/gh/adopt.md`.
 
-Built by `/gh-design` right after the first G2a, while `.claude/gh/paths.ini` has no `code`
-paths. The stack is already approved (G2a, *Approved stack* in `.claude/gh/PROJECT.md`, ADR 0001); this
-step turns it into a project the machine gates can check. No owner gate: the machines check it
-and the result goes on the G2b card. A new tool that G2a did not approve still needs the
-owner's "yes" (WORKFLOW.md rule 5) — ask in one message, do not stop the rest.
+Built by `/gh-design` right after part 1 of the first change's design, while
+`.claude/gh/paths.ini` has no `code` paths. The stack is already approved (asked slice by slice
+in part 1, *Approved stack* in `.claude/gh/PROJECT.md`, ADR 0001); this step turns it into a
+project the machine gates can check. No owner gate: the machines check it and the result goes
+on the G2 card. A new tool the stack answers did not approve still needs the owner's "yes"
+(WORKFLOW.md rule 5) — ask in one message, do not stop the rest.
 
 `printf 'design:skeleton\n' > .claude/phase`. Then:
 
@@ -40,7 +41,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    arch, test, test-fast, mutate, mutate-incr, autotests, loadtests) by calling the tools, or
    the product's target, with the workflow's options on the command line — the thresholds
    from the `GH_*` variables `.claude/gh/gh.mk` exports (`GH_COVERAGE_DOMAIN`,
-   `GH_COVERAGE_OTHER`, `GH_MUTATION`, `GH_TEST_SCOPE`, `GH_INTEGRATION`; decided at G2b of
+   `GH_COVERAGE_OTHER`, `GH_MUTATION`, `GH_TEST_SCOPE`, `GH_INTEGRATION`; decided at G2 of
    each change, never written as numbers), the integration switch as a selection
    (`pytest -m "not integration"`), the workflow's folders as an exclusion flag
    (`ruff check --extend-exclude .claude,openspec .`) or by naming the product's folders
@@ -55,7 +56,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    budget checks inside `test` (or `loadtests` when `stages.load` holds the budgets),
    *Autotests* and *Load tests* (how the service starts in Docker from a clean state;
    topology) and *Release exclusions* (project-specific paths, the file size limit). A tool
-   for a stage nobody has turned on yet (mutation, load) may wait until a G2b turns it on.
+   for a stage nobody has turned on yet (mutation, load) may wait until a G2 turns it on.
 4. **CI** — copy `.claude/gh/ci/ci.yml` to `.github/workflows/ci.yml` and complete it (project
    checks; it stays in PRs). Nothing of the workflow is committed, so it gets no CI of its
    own: `ci.yml` runs the product's own commands only. If the repository already has CI, extend it instead of adding a
@@ -71,7 +72,21 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    in this setup, never by loosening the check.
    Test files and tests are named for the behaviour they check (`test_request_id.py`,
    `test_health.py`), never for the workflow (`test_required_tests.py`, `test_skeleton.py`).
+6. **The design's names against the linter** — so a rule clash surfaces now, not in build.
+   Write a throwaway stub from `design.md`: every exception or error type, class, function
+   and method it names, with the signatures as designed and empty bodies, plus one line per
+   call the design plans that a linter or a rule pack may forbid (`random`, `subprocess`,
+   `eval`, `pickle`, a raw SQL string, `print`). Give each stub the path its code will have,
+   so per-folder settings apply: either the stack's stdin-filename option (`ruff check
+   --stdin-filename src/sim/engine.py - < .scratch/design-names.py`) or a file in that folder
+   deleted right after. Run the project's lint and type check on it and save the output
+   to `docs/build/skeleton/design-names.log`. Each finding is a **ruling** settled the way
+   `/gh-build` → *Rulings* says, recorded in the change's `notes/rulings.md`: rename (and fix
+   the name in `design.md`) when the name is not in the contract; one folder's rule exception →
+   an ADR and its line in `.claude/gh/suppressions.txt`; a name in `api/openapi.yaml` → a
+   question to the owner on the next card. No stub stays in the repository; the next
+   card lists the rulings in one line.
 
-Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2b
+Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
 card: one line "skeleton: green" with the log paths and what CI runs. Propose a commit of the
 skeleton separately from the change.

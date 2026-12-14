@@ -69,7 +69,8 @@ OUR_ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
 SETTINGS_FILE = ".claude/settings.local.json"
 WRITES = (".claude", "openspec")  # every path apply/update may change (+ .gitignore, migration)
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
-STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix"]
+STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix",
+               ".claude/amend", ".claude/phase-log"]
 OPENSPEC_CONFIG = "openspec/config.yaml"
 # Everything of the workflow besides its engine and project files: listed in
 # .git/info/exclude, never committed. A test checks each one against the default *Release

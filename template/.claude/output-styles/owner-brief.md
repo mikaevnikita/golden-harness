@@ -43,7 +43,7 @@ Every message to the owner at a gate, or after a stage step, is a gate card:
 Example:
 
 ```
-Plan for add-payments is ready for G2b: approve or annotate.
+Plan for add-payments is ready for G2: approve or annotate.
 - Skeleton: green (docs/build/skeleton/)
 - Test plan: 14 scenarios → 11 domain, 2 integration, 1 autotest
 - Stages: security yes, autotests yes, load no (no NFR in specs)

@@ -85,7 +85,7 @@ def settings(change):
     other = v["tests.coverage_other"]
     source = ("change's Quality decisions" if change and gh_quality.plan_text(ROOT, change)
               else "project defaults" if recorded
-              else "built-in defaults (recorded after the first G2b)")
+              else "built-in defaults (recorded after the first G2)")
     lines.append(
         f"Quality ({source}): TDD cycle {v['process.tdd_cycle']}; unit tests "
         f"{v['tests.scope']}; coverage domain {v['tests.coverage_domain']}%, other "
@@ -100,10 +100,10 @@ def settings(change):
     if adopted:
         lines.append("Adopted repository (base " + (v.get("project.base") or "?") + "): " +
                      ("commands and baseline set; quality on changed code." if skeleton_built()
-                      else "not adopted yet (.claude/gh/adopt.md, after the first G2a)."))
+                      else "not adopted yet (.claude/gh/adopt.md, after the first design)."))
     else:
         lines.append("Skeleton: built." if skeleton_built()
-                     else "Skeleton: not built yet (built once, after the first G2a).")
+                     else "Skeleton: not built yet (built once, after the first design).")
     lines += [f"Settings problem: {p}" for p in problems]
     lines += [f"Looser than the project default: {n}" for n in notes]
     return lines
@@ -116,6 +116,10 @@ def summary():
         change = ""
     lines = [f"Workflow stage: {phase} (WORKFLOW.md section 4; /gh-status for the next step).",
              *settings(change or None), *project_lines()]
+    if phase == "build:amend":
+        lines.append("Amend window open (gh_phase.py amend): finish the named files, then "
+                     "`python3 -I .claude/gh/scripts/gh_phase.py amend done`; "
+                     "files in .claude/amend.")
     if phase == "init":
         lines.append("Workflow not set up yet: run /gh-shape to describe the first change "
                      "(it sets OpenSpec up first).")

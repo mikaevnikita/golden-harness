@@ -69,7 +69,7 @@ Design part 1, topic 4:
   Figma through a Figma MCP server when available.
 - **Screens, navigation and deep links** — the navigation graph and each link's parameters.
 - **Clickable prototype** of the key screens with all states (HTML at phone size, or a build
-  in a simulator), in `notes/prototype/`, shown at **G2a**; the reference for snapshot
+  in a simulator), in `notes/prototype/`, shown at **G2**; the reference for snapshot
   baselines and `ui-reviewer`.
 - **Offline and sync** — the local schema, the sync and conflict rule (ADR), the idempotency
   keys of queued writes.
@@ -90,7 +90,7 @@ Design part 1, topic 4:
 | performance | startup time, frame drops on lists, app size, memory | when `stages.load = yes` |
 
 **Snapshot baselines are the exception to "every new test fails first"** (same rule as
-`web.md`): recorded only after the owner approved the screen (G2a prototype or a checkpoint),
+`web.md`): recorded only after the owner approved the screen (G2 prototype or a checkpoint),
 then guarding against regressions; files under `__Snapshots__/`, `snapshots/`,
 `src/test/snapshots/`, `goldens/` are written by the tool through `make`, and the path guard
 does not count them as new tests.

@@ -10,7 +10,7 @@
 - `[quality]` — the project defaults for the quality decisions, recorded from the first
   change's approved test plan (`record`). Empty until then: the built-in values below stand in.
 
-Every change decides its quality at G2b, in the `## Quality decisions` table of its
+Every change decides its quality at G2, in the `## Quality decisions` table of its
 `test-plan.md`, one row per key of QUALITY:
 
     | Key | Value | Why |
@@ -106,7 +106,7 @@ COMMANDS_FILE = ".claude/gh/commands.mk"
 # A recipe line that does nothing: the template's stub, a silent success or a bare echo. An
 # echo that names an ADR is a decided "not used" (adopt.md) and counts as real.
 STUB_LINE = re.compile(r"^[@+-]*\s*(\$\(gh-todo\)|true|:|exit\s+0|(echo|printf)\b.*)?\s*(;\s*(true|exit\s+0))?\s*$")
-# With a fintech or crypto pack, the built-in values are the floor the G2b card warns under.
+# With a fintech or crypto pack, the built-in values are the floor the G2 card warns under.
 FLOOR_KEYS = ("tests.coverage_domain", "tests.mutation", "tests.integration")
 
 
@@ -236,7 +236,7 @@ def security_problem(root, values, where):
 def effective(root, change=None):
     """(values, problems, notes): defaults with the change's decisions applied.
 
-    Problems fail `check`; notes are values looser than the project default, which the G2b
+    Problems fail `check`; notes are values looser than the project default, which the G2
     card must name.
     """
     defaults, problems, recorded = load(root)
@@ -316,7 +316,7 @@ def stubs(root, values, verify=False):
 
 
 def floor_notes(root, values):
-    """With a fintech or crypto pack: values below the built-in defaults, for the G2b card."""
+    """With a fintech or crypto pack: values below the built-in defaults, for the G2 card."""
     if not security_required_by(root):
         return []
     return [f"{k} = {values[k]} is below the built-in default ({BUILT_IN[k]}) while a "

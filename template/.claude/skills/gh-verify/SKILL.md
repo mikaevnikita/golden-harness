@@ -23,7 +23,7 @@ owner whether to commit before verifying: release squashes the change's branch i
    - `check-acceptance` → `acceptance.md` (always);
    - `check-autotests` → `autotests.md` (if `autotests` approved);
    - `check-perf` → `perf.md` (if `load` approved).
-   For a stage not approved, write its file yourself: `skipped by owner, G2b`.
+   For a stage not approved, write its file yourself: `skipped by owner, G2`.
    **Fast verify** (only when the owner chose it at `/gh-release`): no checkers and no
    `gate-verify`; run `make -f .claude/gh/gh.mk gate-trace` (every scenario has a test) into
    `trace.log`, write each other file as `skipped by owner, fast verify`, and say so on top of

@@ -1,10 +1,13 @@
 ## Tests
 
-<!-- The minimal set. Lowest level that proves the scenario; higher only with a reason. -->
+<!-- Built from acceptance.md: one row per test. Every mandatory check ([x] AC-n.k) has a row
+     naming it and its scenario (gate-plan); the builder's technical checks are rows marked
+     `tech`. Lowest level that proves the check; higher only with a reason. -->
 
-| Scenario ID | Level | What is checked | Why this level |
-|---|---|---|---|
-| `<capability>/<requirement>/<scenario>` | domain | | |
+| Check | Scenario ID | Level | What is checked | Why this level |
+|---|---|---|---|---|
+| AC-1.1 | `<capability>/<requirement>/<scenario>` | domain | | |
+| tech | `<capability>/<requirement>/<scenario>` | domain | | |
 
 ### Mandatory groups
 <!-- From WORKFLOW.md section 3 and the enabled rule packs, mapped to rows above. -->
@@ -20,9 +23,9 @@
 
 ## Quality decisions
 
-<!-- All nine keys, decided at G2b before any code. Start from the project defaults
+<!-- All nine keys, decided at G2 before any code. Start from the project defaults
      (`python3 .claude/gh/scripts/gh_quality.py table`); the first change sets them. A value looser than
-     the project default is named on the G2b card and its reason is written here. -->
+     the project default is named on the G2 card and its reason is written here. -->
 
 | Key | Value | Why |
 |---|---|---|
@@ -41,4 +44,4 @@
 <!-- iteratively (recommended: one task through RED → GREEN → gate at a time) or at-once. -->
 
 ## Status
-<!-- accepted by owner, <date>, G2b (or G2s) -->
+<!-- Lane S only: accepted by owner, <date>, G2s. Other lanes record G2 in plan.md. -->

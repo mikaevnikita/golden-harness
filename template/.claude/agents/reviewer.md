@@ -49,6 +49,8 @@ Write the file named in your brief (`docs/build/<change>/review-<n>.md`): verdic
 (`clean` or `N must-fix`), then findings, each with ID `F-k`, axis, severity (**must-fix**:
 breaks a rule, a spec or a test-plan row; **should**: real but not blocking; **nit**), location
 `file:line`, what is wrong, the fix in one line, and owner (`implementer` or `test-writer`).
-Report to the orchestrator: the verdict line and the file path.
+Report to the orchestrator: the verdict line and the file path. Review runs once per change:
+there is no second round and no review of the fixes (the gates check them), so put every
+must-fix you see in this one report.
 
 Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

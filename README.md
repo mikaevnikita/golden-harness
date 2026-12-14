@@ -67,8 +67,8 @@ repository, `golden-harness uninstall` on the machine.
 
 ```mermaid
 flowchart LR
-    T([idea or ticket]) --> S["<b>shape</b><br/>interview, edge cases,<br/>specs with scenarios"]
-    S -->|"you approve"| D["<b>design</b><br/>stack, architecture,<br/>contract, test plan"]
+    T([idea or ticket]) --> S["<b>shape</b><br/>interview, edge cases,<br/>acceptance criteria and checks"]
+    S -->|"you approve"| D["<b>design</b><br/>stack, architecture,<br/>contract, test plan,<br/>work plan"]
     D -->|"you approve"| B["<b>build</b><br/>TDD per task · review<br/>security · autotests · load"]
     B --> V["<b>verify</b><br/>acceptance · autotests<br/>performance"]
     V -->|"findings: you approve a fix plan"| B
@@ -76,8 +76,8 @@ flowchart LR
     R -->|"you review the code"| P([pull request])
 ```
 
-- **You decide, the agents do the work.** You approve the requirements, then the architecture and
-  the test plan, then the whole diff, once. Everything in between runs on its own.
+- **You decide, the agents do the work.** Three approvals per change: the acceptance criteria
+  and their checks, then the design and the work plan on one card, then the whole diff, once. Everything in between runs on its own.
 - **Agents with narrow jobs.** 12 subagents: `test-writer` writes the tests, `implementer` makes
   them pass and never touches tests, `reviewer` and `security-auditor` only write reports.
 - **Hooks and gates enforce the order.** A path guard lets each stage write only its own files.

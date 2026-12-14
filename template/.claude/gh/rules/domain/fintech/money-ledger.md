@@ -65,7 +65,7 @@ standing decision.
   otherwise review only.
 - Rules 7, 11: database grants, triggers and `CHECK` constraints (enforced by the database
   itself; the migration is reviewed).
-- The rest: review only. A stricter mutation threshold for the domain is recommended at G2b
+- The rest: review only. A stricter mutation threshold for the domain is recommended at G2
   (`tests.mutation` 80).
 
 ## Review checklist

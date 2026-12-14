@@ -38,6 +38,7 @@ class StageMapTests(unittest.TestCase):
         "build:review": (f"docs/build/{CH}/review.md", "src/domain/order.py"),
         "build:security": (f"docs/build/{CH}/security.md", "src/domain/order.py"),
         "build:e2e": ("autotests/test_pay.py", "src/domain/order.py"),
+        "build:amend": (f"{C}/tasks.md", f"{C}/design.md"),
         "verify": (f"docs/verify/{CH}/round-1/acceptance.md", "autotests/test_pay.py"),
         "release": ("README.md", "src/domain/order.py"),
     }
@@ -74,6 +75,17 @@ class RuleTests(unittest.TestCase):
                 with self.subTest(phase=phase, change=change):
                     self.assertIsNone(decide("docs/explain/2026-12-12-payments.md", phase, change))
         self.assertIsNotNone(decide("docs/explain/x.md", "idle", "", readonly=["docs/explain/x.md"]))
+
+    def test_amend_window_opens_only_the_named_files(self):
+        window = (f"{C}/design.md", ".claude/gh/suppressions.txt")
+        for rel in window:
+            self.assertIsNone(guard_paths.decide(rel, "build:amend", CH, window=window))
+        for rel in (f"{C}/specs/pay/spec.md", "api/openapi.yaml", "src/domain/order.py",
+                    "openspec/adr/0007-x.md", ".claude/amend", ".claude/phase-log"):
+            with self.subTest(rel=rel):
+                self.assertIsNotNone(guard_paths.decide(rel, "build:amend", CH, paths=PY,
+                                                        agent="", window=window))
+        self.assertIsNotNone(decide(f"{C}/design.md", "build:green", CH))
 
     def test_readonly_files_are_always_blocked(self):
         self.assertIsNotNone(decide("docs/task.md", "design:skeleton", CH, readonly=["docs/task.md"]))
@@ -472,6 +484,106 @@ class MainTests(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
         self.assertIn("skips git hooks", res.stderr)
         self.assertEqual(self.run_hook("git status", tool="Bash").returncode, 0)
+
+    def run_bash(self, command, tool_use_id="t1"):
+        """Pre hook, the command itself, then the post hook, as Claude Code runs them."""
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
+        event = json.dumps({"tool_name": "Bash", "tool_use_id": tool_use_id,
+                            "tool_input": {"command": command}})
+        pre = subprocess.run([sys.executable, "-I", self.script], input=event, env=env,
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        subprocess.run(command, shell=True, cwd=self.root, env=env, check=False,
+                       capture_output=True)
+        return subprocess.run([sys.executable, "-I", self.script, "post"], input=event, env=env,
+                              capture_output=True, text=True, check=False)
+
+    def read(self, name):
+        try:
+            with open(os.path.join(self.root, name), encoding="utf-8") as f:
+                return f.read()
+        except FileNotFoundError:
+            return None
+
+    def phase_script(self):
+        return os.path.join(os.path.dirname(self.script), "..", "gh", "scripts", "gh_phase.py")
+
+    def amend_setup(self):
+        self.build_stage("build:green")
+        self.write(".claude/change", CH + "\n")
+        self.write(f"{C}/design.md", "# Design\nInsufficientFunds\n")
+        self.write(f"{C}/specs/pay/spec.md", "spec\n")
+
+    def test_shell_edit_of_a_document_in_build_is_reverted(self):
+        self.amend_setup()
+        for command in (f"sed -i.bak s/InsufficientFunds/X/ {C}/design.md && rm {C}/design.md.bak",
+                        f"python3 -c \"open('{C}/design.md','w').write('x')\"",
+                        f"cat > {C}/design.md <<'X'\nnew\nX",
+                        f"rm {C}/specs/pay/spec.md", "mkdir -p api && echo x > api/openapi.yaml"):
+            with self.subTest(command=command):
+                res = self.run_bash(command)
+                self.assertEqual(res.returncode, 2, res.stderr)
+                self.assertIn("gh_phase.py amend", res.stderr)
+                self.assertEqual(self.read(f"{C}/design.md"), "# Design\nInsufficientFunds\n")
+                self.assertEqual(self.read(f"{C}/specs/pay/spec.md"), "spec\n")
+                self.assertIsNone(self.read("api/openapi.yaml"))
+
+    def test_other_shell_writes_and_forward_stages_pass(self):
+        self.amend_setup()
+        for command in ("echo x > src_x.py", f"mkdir -p docs/build/{CH} && echo ok > docs/build/{CH}/g.log",
+                        f"echo '- [x] 1' >> {C}/tasks.md", "printf 'build:review\\n' > .claude/phase"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_bash(command).returncode, 0)
+        self.assertEqual(self.read(".claude/phase"), "build:review\n")
+
+    def test_backward_stage_by_hand_is_reverted(self):
+        self.amend_setup()
+        for stage in ("design", "design:plan", "shape", "build:amend"):
+            with self.subTest(stage=stage):
+                res = self.run_bash(f"printf '{stage}\\n' > .claude/phase")
+                self.assertEqual(res.returncode, 2)
+                self.assertIn("gh_phase.py set", res.stderr)
+                self.assertEqual(self.read(".claude/phase"), "build:green\n")
+        res = self.run_bash(f"printf 'design\\n' > .claude/phase && sed -i.b s/I/J/ {C}/design.md")
+        self.assertEqual(res.returncode, 2)
+        self.assertEqual(self.read(f"{C}/design.md"), "# Design\nInsufficientFunds\n")
+        self.assertEqual(self.run_bash("printf 'idle\\n' > .claude/phase").returncode, 0)
+
+    def test_amend_window_through_gh_phase(self):
+        self.amend_setup()
+        py = f"{sys.executable} -I {self.phase_script()}"
+        res = self.run_bash(f"{py} amend design --files {C}/design.md --reason 'ruff N818 rename'")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.read(".claude/phase"), "build:amend\n")
+        design = os.path.join(self.root, C, "design.md")
+        self.assertEqual(self.run_hook(design, "# Design\nInsufficientFundsError\n").returncode, 0)
+        self.assertEqual(self.run_hook(os.path.join(self.root, C, "specs/pay/spec.md"), "x").returncode, 2)
+        self.assertEqual(self.run_bash(f"sed -i.b s/Funds/FundsError/ {C}/design.md").returncode, 0)
+        res = self.run_bash(f"echo x >> {C}/specs/pay/spec.md")
+        self.assertEqual(res.returncode, 2)
+        self.assertEqual(self.run_bash("echo '{}' > .claude/amend").returncode, 2)
+        self.assertEqual(self.run_bash("printf 'build:green\\n' > .claude/phase").returncode, 2)
+        res = self.run_bash(f"{py} amend done")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.read(".claude/phase"), "build:green\n")
+        self.assertIn("amend design", self.read(f"{C}/notes/rulings.md"))
+
+    def test_owner_stage_back_through_gh_phase_passes(self):
+        self.amend_setup()
+        py = f"{sys.executable} -I {self.phase_script()}"
+        self.assertEqual(self.run_bash(f"{py} set design").returncode, 0)  # refused by the script
+        self.assertEqual(self.read(".claude/phase"), "build:green\n")
+        res = self.run_bash(f"{py} set design --reason 'owner: the schema changes'")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.read(".claude/phase"), "design\n")
+
+    def test_post_without_snapshot_passes(self):
+        self.write(".claude/phase", "build:green\n")
+        res = subprocess.run([sys.executable, "-I", self.script, "post"], check=False,
+                             input='{"tool_name": "Bash", "tool_use_id": "none"}',
+                             capture_output=True, text=True,
+                             env=dict(os.environ, CLAUDE_PROJECT_DIR=self.root))
+        self.assertEqual(res.returncode, 0)
 
     def test_event_without_path_passes(self):
         self.write(".claude/phase", "idle\n")

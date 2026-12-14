@@ -12,3 +12,5 @@ The system SHALL <behaviour>.
 #### Scenario: <scenario name>
 - **WHEN** <condition>
 - **THEN** <expected outcome>
+
+Criterion: AC-1

@@ -90,7 +90,7 @@ Design part 1, topic 4 (profile topics), after stack, domain model and interface
   client).
 - **Clickable prototype** — static HTML (or a running localhost app) of the key screens with
   every state from the screen list, built with the chosen tokens, in
-  `openspec/changes/<change>/notes/prototype/`. It is shown at **G2a**. In `plannotator` it is
+  `openspec/changes/<change>/notes/prototype/`. It is shown at **G2**. In `plannotator` it is
   annotated (Plannotator can annotate a running localhost app). In `terminal` the card gives
   the start command and URL. The approved prototype is the reference for visual baselines and
   for `ui-reviewer`.
@@ -99,7 +99,7 @@ Design part 1, topic 4 (profile topics), after stack, domain model and interface
 - **Client-side state and caching** — what is cached, invalidated after which mutation,
   optimistic or not.
 
-G2a card adds: the screen list with states, the prototype link, the token summary.
+G2 card adds: the screen list with states, the prototype link, the token summary.
 
 ## Test levels
 
@@ -118,7 +118,7 @@ Scenario IDs and `gate-trace` apply to component and E2E tests: the ID goes in t
 
 **Visual baselines are the exception to "every new test fails first".** A baseline is a
 recorded picture, not an assertion written in advance. It is recorded only after the owner
-approved the screen, either the G2a prototype or the screen shown at a checkpoint. From then on
+approved the screen, either the G2 prototype or the screen shown at a checkpoint. From then on
 it guards against regressions. A baseline update is reviewed like a test change. Baseline
 files (`__screenshots__/`, `*-snapshots/`, `__snapshots__/`, `*.snap`, `*.png` under the test
 paths) are written by the test tool through `make`, and the path guard does not count them as

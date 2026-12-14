@@ -44,7 +44,7 @@ gate-fast:
 	$(SUB) test-fast
 
 ## gate-quality: the defaults and the change's Quality decisions are valid; values looser than
-## the project default are printed as notes (the G2b card names them); the agents' models match
+## the project default are printed as notes (the G2 card names them); the agents' models match
 ## [models] of defaults.ini
 gate-quality:
 	$(PYTHON) .claude/gh/scripts/gh_quality.py check $(if $(CHANGE),--change $(CHANGE))
@@ -68,11 +68,14 @@ ifneq ($(GH_MUTATION),0)
 endif
 	$(OPENSPEC) validate $(CHANGE) --strict
 
-## gate-plan: every scenario has a test-plan row and a task, every task has a Demo line, the
-## Quality decisions table is complete and valid, every required test (RT:) of the enabled
-## rule packs names its test in the plan or is marked n/a with a reason, the contract lints
-## (checked before G2b)
+## gate-plan: scenarios and acceptance criteria match both ways, every mandatory check has a
+## test-plan row, every scenario has a test-plan row and a task, plan.md and tasks.md list the
+## same tasks, every task has a Demo line, the Quality decisions table is complete and valid,
+## every required test (RT:) of the enabled rule packs names its test in the plan or is marked
+## n/a with a reason, the contract lints (checked before G2)
 gate-plan: gh-change gate-contract
+	$(PYTHON) .claude/gh/scripts/trace_check.py criteria --change $(CHANGE)
+	$(PYTHON) .claude/gh/scripts/trace_check.py checks --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py plan --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py required --change $(CHANGE)
 

@@ -42,7 +42,7 @@ What would change the choice: one line per choice. Hard-to-reverse choices link 
 health/readiness endpoints. The reviewer checks the code against these lines. -->
 
 ## Rollout and feature flags
-<!-- Owner's decision at G2a. Flag: name, guarded scenario IDs, default, behaviour when off,
+<!-- Owner's decision at G2. Flag: name, guarded scenario IDs, default, behaviour when off,
 who turns it on, rollout steps, removal task. Or: "no flag" and why. -->
 
 ## Contract delta (api/openapi.yaml)
@@ -57,5 +57,3 @@ who turns it on, rollout steps, removal task. Or: "no flag" and why. -->
 
 ## Migration Plan
 
-## Status
-<!-- accepted by owner, <date>, G2a -->

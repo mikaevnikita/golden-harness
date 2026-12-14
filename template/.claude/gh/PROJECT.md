@@ -26,7 +26,7 @@ every component.
 
 The owner's languages, channel and models per step, and the project's quality defaults (tests, thresholds,
 stages, TDD cycle), live in `.claude/gh/defaults.ini`: languages, channel and the models preset are asked by
-`/gh-setup` right after the install, the quality defaults are the values approved at G2b of the first change.
+`/gh-setup` right after the install, the quality defaults are the values approved at G2 of the first change.
 Change them only through `.claude/gh/scripts/gh_quality.py set` (models and context windows:
 `.claude/gh/scripts/gh_models.py preset | set | window`, which also updates `.claude/agents/*.md` and `.claude/settings.local.json`); the session start
 prints them. Each
@@ -122,11 +122,11 @@ Writable paths of the stack (code, build files, tests, autotests, load tests) ar
 `.claude/gh/paths.ini`, filled when the skeleton is built; the path guard and `gate-trace` read them.
 
 ## Autotests
-<Filled when a G2b first turns autotests on: runner and HTTP client, clean start in Docker, BASE_URL,
+<Filled when a G2 first turns autotests on: runner and HTTP client, clean start in Docker, BASE_URL,
 AUTOTEST_DB_URL (read-only).>
 
 ## Load tests
-<Filled when a G2b first turns load tests on: load tool, topology (instances, load balancer, limits), commands.
+<Filled when a G2 first turns load tests on: load tool, topology (instances, load balancer, limits), commands.
 Targets come from the perf requirements in the specs.>
 
 ## Release exclusions

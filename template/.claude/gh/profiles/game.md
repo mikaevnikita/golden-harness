@@ -72,7 +72,7 @@ Design part 1, topic 4:
 - **Performance budget** — frame time and memory per hardware tier
   (`.claude/gh/rules/game/performance-budget.md`).
 - **Prototype** — a grey-box playable build (or HTML mock of menus and HUD) for the key
-  mechanic, shown at **G2a**.
+  mechanic, shown at **G2**.
 
 ## Test levels
 

@@ -21,7 +21,7 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    without `origin/`, else `main` / `master`, whichever exists); otherwise `project.kind new`.
    An adopted repository keeps its root `CLAUDE.md` (the team's rules load beside the workflow;
    a conflict between them is asked, never settled silently), its build files and its CI; its
-   stack is approved as it is at the first G2a, and `.claude/gh/adopt.md` replaces the skeleton.
+   stack is kept as it is (design of the first change shows it), and `.claude/gh/adopt.md` replaces the skeleton.
 
 1. **Owner settings** in two `AskUserQuestion` calls. Every question is its own tab with its
    own options (recommendation first, the owner can always type another language); never
@@ -110,7 +110,7 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
      the owner chooses. This is the only install question of this step. After "yes": install,
      run `openspec init --scope project --tools claude`, and list the OpenSpec skills it
      installed; remove the ones the owner does not want. OpenSpec and Node get their row in
-     *Approved stack* when the stack is approved (G2a of the first change).
+     *Approved stack* when the stack is approved (design of the first change).
    - Our commands never clash with OpenSpec's: ours are `/gh-*`, theirs `/openspec-*`.
    - OpenSpec sends anonymous usage stats by default. Ask whether to turn them off
      (`openspec config set telemetry.enabled false`).
@@ -122,7 +122,7 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    `openspec init` created are workflow files: listed in `.git/info/exclude`, never committed.
 5. **Components and profiles** — fill `.claude/gh/PROJECT.md` → *Components* (name, path, profile, rule
    packs; one row per deployable or buildable part). Adopted: also prefill *Approved stack* with
-   what the repository already uses (one row per slice found, `as found, <date>`; G2a confirms
+   what the repository already uses (one row per slice found, `as found, <date>`; the first design shows
    them) and *Commands* with the commands `detect` found. Detect components from the repository: a server
    with HTTP routes or a database → `backend`; a queue consumer, scheduler or batch job with no
    HTTP API → `worker`; `package.json` with React / Vue / Svelte / Angular / Next and pages →
@@ -159,5 +159,5 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
 
 Then `printf 'idle\n' > .claude/phase` and go on with the `/gh-shape` start. The stack, layout,
 commands and CI are not decided here: the stack is chosen (new) or confirmed (adopted) in
-design of the first change (G2a); right after it the skeleton is built (`.claude/gh/skeleton.md`)
+design of the first change (part 1); right after it the skeleton is built (`.claude/gh/skeleton.md`)
 or the repository is adopted (`.claude/gh/adopt.md`).

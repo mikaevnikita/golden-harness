@@ -42,7 +42,7 @@ Against the real database, each with a timeout.
 Review only (no linter sees lock order or transaction scope). The required tests run against
 the real database in `make -f .claude/gh/gh.mk test` when `tests.integration = yes`.
 
-## Design checklist (before G2a, `design.md` → `## Concurrency`)
+## Design checklist (before G2, `design.md` → `## Concurrency`)
 - Every operation that writes shared rows: its explicit locks in order, and its implicit ones
   (FK parent `FOR KEY SHARE`, unique-index waits, triggers, cascades).
 - Every pair of such operations takes all its locks in one global order.

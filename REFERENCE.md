@@ -10,7 +10,8 @@ services and workers, web, mobile and desktop apps, games, smart contracts, and 
 several of them.
 Work happens in [OpenSpec](https://github.com/Fission-AI/OpenSpec) changes; each change goes
 through **shape → design → build → verify → release**. Each decision is made when there is a
-basis for it: what and why (G1) → how it is built (G2a) → how it is checked (G2b) → code (G4).
+basis for it. Three approvals per change: the acceptance criteria and their checks (G1) →
+the design and the work plan, one card (G2) → the code (G4).
 Between the gates, agents write code under TDD, and machine gates check every step: tests,
 coverage, mutation testing, traceability from scenarios to tests, review and security.
 Colleagues get a clean PR that contains no workflow files.
@@ -42,7 +43,7 @@ an `n/a` with a reason. Enabling a `domain/fintech` or
 `domain/crypto` pack makes the security stage mandatory (`make -f .claude/gh/gh.mk gate-quality`).
 
 For UI components the pipeline adds design validation: low-fi wireframes at G1, a design
-system and a clickable prototype at G2a, visual regression, accessibility (axe), breakpoints
+system and a clickable prototype at G2, visual regression, accessibility (axe), breakpoints
 and performance budgets in build, a `ui-reviewer` beside the reviewer, and screenshots or a
 video in "Try it" at G4.
 
@@ -158,6 +159,7 @@ The first `/gh-shape` asks which it is.
 │   ├── ci/                   ci.yml (project checks, copied with the skeleton)
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, release_clean.py, product_traces.py,
+│   │                         gh_phase.py (stage moves back, the amend window),
 │   │                         with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy
@@ -168,7 +170,7 @@ The first `/gh-shape` asks which it is.
 ├── skills/gh-*/              the /gh-* commands
 ├── hooks/                    guard_paths.py (writable paths per stage), session_start.py
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
-└── phase, change, fix-round  workflow state (shell only, after a gate)
+└── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
 openspec/                     every project document: living specs, adr/, architecture.md,
                               security-model.md, glossary.md (when needed); changes/ (working
                               documents) and schemas/tdd-clean (proposal → specs → design →
@@ -198,10 +200,11 @@ version. For the `plannotator` owner channel you also need
    (detected from the repository, or asked) with each profile's default rule packs. Then it
    proposes the scope and the name of the first change and goes straight to the requirements
    interview. Everything else is decided when it is needed:
-   - the stack (new project), domain model, DB schema and contract in `/gh-design` part 1 (G2a);
-   - the skeleton (new project) or the adoption (existing code) right after the first G2a;
-   - tests, thresholds, stages and the TDD cycle in `/gh-design` part 2 (G2b). The first
-     change's values become the project defaults.
+   - the stack (new project), domain model, DB schema and contract in `/gh-design` part 1
+     (the stack asked slice by slice, the rest approved at G2);
+   - the skeleton (new project) or the adoption (existing code) right after the first design;
+   - tests, thresholds, stages, the TDD cycle and the work plan in `/gh-design` part 2 (G2).
+     The first change's values become the project defaults.
 4. Check: `/plugin` lists the `trailofbits-vendored` and `mattpocock-vendored` marketplaces. If
    the same plugins are also installed at user level, uninstall those copies so skill names do
    not clash.
@@ -223,10 +226,10 @@ Run `/gh-status` whenever you are unsure what comes next.
 
 | Command | Stage | You do | Result |
 |---|---|---|---|
-| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane, the builder check's questions | **G1**: `proposal.md` with lane, delta specs whose scenarios are the acceptance criteria, `openspec/glossary.md` |
-| `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | **G2a**: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
-| (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton; shown on the G2b card |
-| `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2b**: `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; tests per scenario; build mode), `tasks.md` with a `Demo:` per task |
+| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane, the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md` |
+| `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
+| (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton; shown on the G2 card |
+| `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:` per task |
 | `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task → review → security → autotests ∥ load tests, each step checked by a machine gate |
 | `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` |
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
@@ -244,7 +247,7 @@ the review and security agents hold quality.
 | Lane | When | Path |
 |---|---|---|
 | S | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): a short plan at G2s, then the code at G4; steps in `.claude/skills/gh-fix/SKILL.md` |
-| M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2b |
+| M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 |
 | L | new project or large feature | full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed; checkpoint C1 after the first vertical slice |
 
 ### Bugs, slow queries and debugging
@@ -295,9 +298,9 @@ it off everywhere, put `"attribution": {"commit": "", "pr": "", "sessionUrl": fa
 | Transition | When | How |
 |---|---|---|
 | T13 | verify found problems | `/gh-fix [IDs]` → triage → fix plan (G3) → `FIX-n` tasks through build → verify again |
-| T14 | an interface, the DB schema or the contract must change during build | the agent asks; you agree → `/gh-design`, G2a and G2b again for the changed part only |
-| T14 | only the test plan, a stage, a threshold or the TDD cycle must change | → `/gh-design` part 2, G2b again for the changed part only |
-| T15 | a requirement is wrong or ambiguous | `/gh-shape` on the same change, G1 again for the changed specs |
+| T14 | an interface, the DB schema or the contract must change during build | the agent asks; you agree → `/gh-design`, G2 again for the changed part only |
+| T14 | only the test plan, the work plan, a stage, a threshold or the TDD cycle must change | → `/gh-design` part 2, G2 again for the changed part only |
+| T15 | a requirement is wrong or ambiguous | `/gh-shape` on the same change, G1 again for the changed criteria and specs |
 | T17 | drop the change | `/gh-status cancel` |
 
 The full table of transitions is in `.claude/gh/WORKFLOW.md` section 4.
@@ -330,15 +333,15 @@ Reports and logs stay in files.
 
 ### Quality decisions and project defaults
 
-Tests, thresholds, verification stages and the TDD cycle are decided at **G2b** of each
+Tests, thresholds, verification stages and the TDD cycle are decided at **G2** of each
 change, after the requirements and the architecture are known and before any code. They live
 in `test-plan.md` → `## Quality decisions` (nine keys). The first change's values become the
 project defaults in `.claude/gh/defaults.ini`; later changes start from them, and lane S
 bugfixes use them as they are. A value looser than the project default (a lower threshold, a
-stage turned off) is named on the G2b card as your call; `make -f .claude/gh/gh.mk gate-quality` lists it.
+stage turned off) is named on the G2 card as your call; `make -f .claude/gh/gh.mk gate-quality` lists it.
 
 TDD is always on. `tdd_cycle = task` (default) writes a task's tests, then its code;
-`tdd_cycle = test` goes one test at a time — slower, so you turn it on at G2b.
+`tdd_cycle = test` goes one test at a time — slower, so you turn it on at G2.
 
 ### Languages
 
@@ -368,6 +371,13 @@ the requirement and scenario names, which give the scenario IDs
   per write with `tdd_cycle = test`, and shell commands that bypass git hooks
   (`--no-verify`). Known gap: two separate writes of one test each pass the one-test rule;
   review catches the rest.
+- **Shell writes and the amend window.** After every shell command the guard compares the
+  stage files and the change's documents with a snapshot taken before it and reverts a stage
+  written back into shape or design by hand, or a document changed by `sed -i`, `python3 -`
+  or a heredoc in build and verify. A document fix a ruling needs during build goes through
+  `gh_phase.py amend design|spec --files … --reason …`: it opens only the named files, logs the
+  ruling and `amend done` returns to the stage; going back with your approval (T14, T15) is
+  `gh_phase.py set <stage> --reason …`.
 - **Proof, not claims.** Agents end with a status (`DONE`, `DONE_WITH_CONCERNS`,
   `NEEDS_CONTEXT`, `BLOCKED`) and pair each claim with its proof; every new test must fail
   first; review rejects tautological tests and code no test asks for. Small calls the agent

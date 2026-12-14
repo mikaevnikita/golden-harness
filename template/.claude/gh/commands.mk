@@ -1,5 +1,5 @@
 # .claude/gh/commands.mk — the project's commands, as the workflow gates call them (included by
-# .claude/gh/gh.mk). New project: the skeleton step (after the first G2a) fills each target with
+# .claude/gh/gh.mk). New project: the skeleton step (after the first design) fills each target with
 # the approved tools. Existing project (adopted): each target calls the repository's own
 # command (`$(MAKE) -f Makefile test`, `npm run lint`, `./gradlew check`, ...); a target the
 # project has no command for stays a stub until the owner approves one.
@@ -25,7 +25,7 @@
 
 .PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
 
-gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first G2a)"; exit 1
+gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first design)"; exit 1
 
 build:        ## build the service image
 	$(gh-todo)
