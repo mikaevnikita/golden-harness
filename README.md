@@ -224,6 +224,22 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
+## What's new in 2.0 (upgrading from 1.x)
+
+- **One way to install.** The workflow always stays on your machine: its files are listed in
+  `.git/info/exclude`, its hooks go to `settings.local.json`, and `.gitignore` is not touched.
+  The "for the whole team" mode and the workflow's own CI file are gone.
+- **Upgrading a team install.** Run `golden-harness update`, then `/gh-setup update` in the
+  repository. It moves the install to the local one; if workflow files are already in git, it
+  prints a `git rm -r --cached …` command. Nothing leaves git unless you agree; that runs as a
+  commit of its own.
+- **One branch per change**, from `/gh-shape` to the PR, named the team's way
+  (`feature/<change>` by default). No separate working branch or clean copy.
+- **Squash before the final approval.** `/gh-release` squashes the branch into one commit, and
+  you review that commit at G4. Push and PR come after.
+- **No workflow traces in the product.** No `GH_*` variables in your `Makefile`, no `RT:` IDs
+  in tests (the test plan maps them), ADRs written for colleagues; `gate-traces` checks it.
+
 ## FAQ
 
 <details>

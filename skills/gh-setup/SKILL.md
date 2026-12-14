@@ -82,7 +82,7 @@ on this machine (listed in `.git/info/exclude`); only code, tests and lasting do
    (when the owner chose it) → `gh_install.py apply --target .` → `gh_install.py doctor --target .`
    → `gh_quality.py set project.branch <pattern>` (the installed
    `.claude/gh/scripts/gh_quality.py`; skip it when the pattern is `feature/<name>`, the default).
-6. **Owner settings**, right after the install, before the commit: do steps 1 (languages,
+6. **Owner settings**, right after the install: do steps 1 (languages,
    owner channel — with installing Plannotator when chosen and missing — the models
    preset and the context windows, in two `AskUserQuestion` calls, more for custom windows) and 2 (output style) of the installed
    `.claude/gh/bootstrap.md`, exactly as written there; skip the `/reload-plugins` request:

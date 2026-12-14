@@ -37,7 +37,8 @@ path, profile, rule packs); the first `/gh-shape` detects them or asks.
 
 Precedence when two packs disagree: **domain > profile > common**, recorded in an ADR. Every
 pack lists required tests with stable IDs (`RT:<pack>/<slug>`); `make -f .claude/gh/gh.mk gate-plan` requires each
-enabled one in the test plan or an `n/a` with a reason. Enabling a `domain/fintech` or
+enabled one in the test plan (the plan names the test; test code never carries the ID) or
+an `n/a` with a reason. Enabling a `domain/fintech` or
 `domain/crypto` pack makes the security stage mandatory (`make -f .claude/gh/gh.mk gate-quality`).
 
 For UI components the pipeline adds design validation: low-fi wireframes at G1, a design
@@ -143,8 +144,8 @@ The first `/gh-shape` asks which it is.
 │   ├── commands.mk           project targets: build lint types arch test test-fast mutate
 │   │                         mutate-incr autotests loadtests (may call your own build)
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
-│   │                         gate-task gate-plan gate-trace gate-verify gate-release
-│   │                         gate-security gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
+│   │                         gate-task gate-plan gate-trace gate-traces gate-verify
+│   │                         gate-release gate-security gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults
 │   ├── paths.ini             writable paths of the stack (filled with the skeleton or adopt)
 │   ├── suppressions.txt      lint suppressions approved by an ADR
@@ -156,7 +157,8 @@ The first `/gh-shape` asks which it is.
 │   ├── owner-gate.md         gate protocol; security-kits.md (opt-in security methods)
 │   ├── ci/                   ci.yml (project checks, copied with the skeleton)
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
-│   │                         security_check.py, release_clean.py, with their tests
+│   │                         security_check.py, release_clean.py, product_traces.py,
+│   │                         with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy
 │   └── install.ini, installed.txt   what was installed (written by the installer)
@@ -373,6 +375,9 @@ the requirement and scenario names, which give the scenario IDs
 - **Traceability.** Every scenario has an ID `<capability>/<requirement>/<scenario>`.
   - `make -f .claude/gh/gh.mk gate-plan`: each ID has a test-plan row and a task.
   - `make -f .claude/gh/gh.mk gate-trace`: each ID has a test carrying it, and tests carry no unknown IDs.
+  - `make -f .claude/gh/gh.mk gate-traces`: no workflow word (`.claude`, `GH_*`, `RT:`, gate
+    names, "owner") in the product's files; the product's `Makefile` and configs stay free of
+    the workflow, whose thresholds and switches live only in `.claude/gh/commands.mk`.
 - **Quality bar.**
   - Thresholds from the change's Quality decisions: domain coverage (built-in 100 % line and
     branch), mutation score on the domain (built-in 60 %, 0 = off), coverage of the other

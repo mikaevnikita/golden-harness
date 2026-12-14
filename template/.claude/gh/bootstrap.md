@@ -113,15 +113,13 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
      *Approved stack* when the stack is approved (G2a of the first change).
    - Our commands never clash with OpenSpec's: ours are `/gh-*`, theirs `/openspec-*`.
    - OpenSpec sends anonymous usage stats by default. Ask whether to turn them off
-     (`openspec config set telemetry.enabled false`); CI already runs with
-     `OPENSPEC_TELEMETRY=0`.
+     (`openspec config set telemetry.enabled false`).
 4. **Schema** — `openspec/schemas/tdd-clean/` ships with the workflow; run
    `openspec schema validate tdd-clean`. Our rules live inside the schema's instructions, so
    `openspec/config.yaml` is never changed: OpenSpec applies its `rules` to every schema, and
    colleagues who use OpenSpec their own way must not get ours. Our changes pick the schema
    with `--schema tdd-clean`. The schema, `openspec/changes/` and a `config.yaml` that
-   `openspec init` created are workflow files: never in a PR (release exclusions), and in local
-   mode not committed at all.
+   `openspec init` created are workflow files: listed in `.git/info/exclude`, never committed.
 5. **Components and profiles** — fill `.claude/gh/PROJECT.md` → *Components* (name, path, profile, rule
    packs; one row per deployable or buildable part). Adopted: also prefill *Approved stack* with
    what the repository already uses (one row per slice found, `as found, <date>`; G2a confirms

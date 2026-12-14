@@ -247,7 +247,7 @@ def migrate_legacy(target):
     out = git(target, "grep", "-l", "-F", ".claude/wf/", "--", ".", ":!.claude/", check=False)
     for rel in out.split():
         notes.append(f"{rel} still names .claude/wf/: change it to .claude/gh/ "
-                     "(for the CI file: copy .claude/gh/ci/gh.yml again)")
+                     "(the workflow's old CI file .github/workflows/gh.yml: delete it)")
     return notes
 
 

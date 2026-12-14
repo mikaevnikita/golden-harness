@@ -28,7 +28,7 @@ The owner's languages, channel and models per step, and the project's quality de
 stages, TDD cycle), live in `.claude/gh/defaults.ini`: languages, channel and the models preset are asked by
 `/gh-setup` right after the install, the quality defaults are the values approved at G2b of the first change.
 Change them only through `.claude/gh/scripts/gh_quality.py set` (models and context windows:
-`.claude/gh/scripts/gh_models.py preset | set | window`, which also updates `.claude/agents/*.md` and `.claude/settings.json`); the session start
+`.claude/gh/scripts/gh_models.py preset | set | window`, which also updates `.claude/agents/*.md` and `.claude/settings.local.json`); the session start
 prints them. Each
 change records its own values in `test-plan.md` → *Quality decisions*.
 
