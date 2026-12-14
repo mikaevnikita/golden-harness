@@ -497,10 +497,21 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   `design:plan` (drafts in `notes/drafts/` before it); in `verify` a `general-purpose`
   subagent writes the release drafts in `docs/release/<change>/drafts/`. `implementer` never touches tests,
   the contract or files in `.claude/protected-interfaces.txt`.
+- **Done gate.** `.claude/hooks/done_gate.py` (PostToolUse, PostToolUseFailure, Stop,
+  SubagentStop): an agent that changed a `code` or `tests` path (`paths.ini`) with
+  Edit/Write after its last test run cannot finish. A test run is `make -f .claude/gh/gh.mk
+  gate-fast | gate-task | gate-verify | gate-release`, the `test` / `test-fast` command of
+  *Commands*, or a common runner (pytest, npm test, go test, …); it clears only when it
+  passes (in `build:red` a failing run counts too), and never when the command hides its exit
+  code (`| tail`, `|| true`, `; …`: write the log with `> <log> 2>&1`). The stop is blocked
+  with the command to run, at most 2 times in a row; then the agent stops and a line goes to
+  `docs/build/<change>/done-gate.md` and to the owner's screen. Each agent has its own
+  record (`.claude/done-gate.json`, by `agent_id`, the main session by `session_id`);
+  reviewers and checkers are never held, and nothing happens without an active change.
 - **Timing.** `.claude/gh/scripts/gh_timing.py` appends a row per stage and per subagent run
   (start, end, duration) to `docs/build/<change>/timing.md`: the guard's after-command check
-  records every stage change, the `SubagentStart` / `SubagentStop` hooks every subagent; its
-  open timers live in `.claude/timing.json` (never edited by hand). `/gh-status` prints the
+  records every stage change, the `SubagentStart` hook and the done gate's `SubagentStop`
+  every subagent; its open timers live in `.claude/timing.json` (never edited by hand). `/gh-status` prints the
   totals per stage and the top agents (`gh_timing.py summary`).
 - Scope changes need the owner. `.claude/gh/vendor/` holds third-party skills unchanged; update them only
   by re-vendoring.

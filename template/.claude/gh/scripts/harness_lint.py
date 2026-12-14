@@ -48,7 +48,8 @@ PACK_SECTIONS = ["Rules", "Required tests", "Tooling", "Review checklist"]
 RUNTIME = (
     ".claude/change", ".claude/phase-log", ".claude/fix-round", ".claude/test-fix",
     ".claude/amend", ".claude/timing.json", ".claude/wave", ".claude/wave-agents.json",
-    ".claude/wave-agents.lock", ".claude/settings.local.json", ".claude/projects",
+    ".claude/wave-agents.lock", ".claude/done-gate.json", ".claude/done-gate.lock",
+    ".claude/settings.local.json", ".claude/projects",
     ".claude/gh/traces-allow.txt", ".claude/gh/install.ini", ".claude/gh/installed.txt",
     ".claude/gh/backup", ".claude/skills/gh-setup",
     ".claude/gh/task.md",  # the text copy of a PDF task (PROJECT.md -> Task)

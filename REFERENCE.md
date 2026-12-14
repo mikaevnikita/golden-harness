@@ -185,10 +185,12 @@ The first `/gh-shape` asks which it is.
 │                             drafts in notes/drafts/ while G1 is open, the skeleton is built
 │                             ahead in design once the stack is chosen)
 ├── skills/gh-*/              the /gh-* commands
-├── hooks/                    guard_paths.py (writable paths per stage), session_start.py;
-│                             SubagentStart/Stop run gh_timing.py hook
+├── hooks/                    guard_paths.py (writable paths per stage), session_start.py,
+│                             done_gate.py (no finish with untested edits); SubagentStart runs
+│                             gh_timing.py hook, the done gate closes the timer on SubagentStop
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
 ├── timing.json               open timers of gh_timing.py (docs/build/<change>/timing.md)
+├── done-gate.json            who changed code or tests after their last test run
 ├── wave, wave-agents.json   the wave being built and its agents (build mode waves)
 ├── shared-files.txt        shared files no agent writes in a parallel wave (router, wiring)
 └── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
@@ -421,6 +423,16 @@ the requirement and scenario names, which give the scenario IDs
   `NEEDS_CONTEXT`, `BLOCKED`) and pair each claim with its proof; every new test must fail
   first; review rejects tautological tests and code no test asks for. Small calls the agent
   made on its own are listed as **rulings** (`notes/rulings.md`) on the G1, G3 and G4 cards.
+- **Done gate.** An agent cannot finish with code or tests changed after its last test run.
+  `.claude/hooks/done_gate.py` notes each Edit/Write to a `code` or `tests` path
+  (`paths.ini`) per agent, and clears it when a test command passes: `make … gate-fast`,
+  `gate-task`, `gate-verify`, `test`, `test-fast`, the project's test command or a common
+  runner (pytest, npm test, go test, …); in `build:red` a failing run counts too. A command
+  that hides the exit code (`| tail`, `|| true`, `; …`) does not count. On Stop or
+  SubagentStop it sends the agent back once or twice to run the tests; after two reminders it
+  lets the agent stop and writes a line to `docs/build/<change>/done-gate.md` for you.
+  Reviewers and checkers are never held, nothing happens without an active change, and
+  edits made through the shell are not tracked.
 - **Traceability.** Every scenario has an ID `<capability>/<requirement>/<scenario>`.
   - `make -f .claude/gh/gh.mk gate-plan`: each ID has a test-plan row and a task.
   - `make -f .claude/gh/gh.mk gate-trace`: each ID has a test carrying it, and tests carry no unknown IDs.
