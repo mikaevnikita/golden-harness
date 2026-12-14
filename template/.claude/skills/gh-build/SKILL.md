@@ -181,8 +181,8 @@ All tasks `[x]` and gate-task green → `printf 'build:review\n' > .claude/phase
 - `reviewer` with the change name and the diff base (the merge base with the base branch); in
   waves, continue the background reviewer of the finished waves with the last wave's tasks
   and files instead (SendMessage), so no line is reviewed twice;
-- `ui-reviewer` when the change touches a UI component (`web`, `mobile`, `desktop`): it
-  starts the app, takes screenshots of every screen and state at every breakpoint, compares
+- `ui-reviewer` with the brief `build` when the change touches a UI component (`web`,
+  `mobile`, `desktop`): it starts the app, takes screenshots of every screen and state at every breakpoint, compares
   them with the approved prototype (or Figma) and checks the UI packs;
 - **security** (section 3) when `stages.security` is approved: its candidate sources start
   now, beside the reviewers, not after them.

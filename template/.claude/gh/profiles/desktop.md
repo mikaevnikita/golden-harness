@@ -77,6 +77,11 @@ Design part 1, topic 4:
 | E2E | the packaged app driven by Playwright / WebdriverIO / Appium / XCUITest | when `stages.autotests = yes`; scenario IDs apply |
 | install smoke | each package installs, starts and shows its first window on a clean runner | every release |
 
+**Evidence per step.** An E2E test of a scenario takes a screenshot after each WHEN and THEN
+step through the project's driver and writes the same `$EVIDENCE_DIR/<scenario-id>/` folder and
+`evidence.json` as web (`profiles/web.md`, *Test levels*); the process output of the run goes
+into its `console` and `network` lists (`.claude/gh/rules/desktop/runtime-health.md`).
+
 ## Quality keys meaning
 - `tests.scope`, `tests.coverage_*`, `tests.mutation`, `process.tdd_cycle`: as in WORKFLOW.md.
 - `tests.integration`: the `platform` adapters on the real OS, run on all three CI runners.
@@ -100,8 +105,9 @@ hijacking, DLL/dylib hijacking from writable folders, secrets in local files.
 ## Try it / Demo
 - Demo lines: what a person does in a window and sees.
 - "Try it" at G4: how to run the dev build (`make run`), where the CI packages for each OS are
-  downloaded, the steps of 1–3 key scenarios, plus **screenshots or a short video** per OS
-  that differs, in `docs/release/<change>/`.
+  downloaded, the steps of 1–3 key scenarios, plus the E2E evidence of the last verify round
+  (the link to its `evidence/index.md`, at most 3 key screenshots inline), or **screenshots or
+  a short video** per OS that differs when there is no E2E, in `docs/release/<change>/`.
 
 ## Release
 CI builds, signs and notarizes the package on each OS runner. The update feed is signed. The
@@ -120,4 +126,4 @@ applies and is true:
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
 `desktop/os-conventions`, `desktop/packaging-signing`, `desktop/ipc-security` (web-tech shells
-or any IPC), `web/ui-states`, and `mobile/secure-storage` when it stores secrets.
+or any IPC), `desktop/runtime-health`, `web/ui-states`, and `mobile/secure-storage` when it stores secrets.

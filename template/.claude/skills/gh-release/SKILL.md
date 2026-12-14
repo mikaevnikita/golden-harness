@@ -53,7 +53,11 @@ written in (`.claude/gh/defaults.ini`).
    *Commands*: `backend` / `worker` — 2–5 commands (start, one request or job per new
    behaviour with the expected answer, stop); UI profiles — the start command and URL (or the
    build to install) plus **screenshots or a short video of each new flow**, saved in
-   `docs/release/<name>/media/`; `game` — a build and what to try; `smart-contract` — the
+   `docs/release/<name>/media/`. When the last verify round has E2E evidence
+   (`docs/verify/<name>/round-N/evidence/`), use it instead of new shots: `python3 -I
+   .claude/gh/scripts/evidence_index.py build <that folder>` (the table scenario, step,
+   screenshot, console, network, axe, verdict in its `index.md`) and `evidence_index.py key
+   <that folder>` (at most 3 key screenshots); the evidence stays where it is; `game` — a build and what to try; `smart-contract` — the
    commands on a local fork or testnet. **The first command reproduces the spec's example
    exactly**: pass the parameters that make it deterministic (a seed, a fixed clock, the
    simulated failure rate set to 0 or to the example's value, the example's input), so the
@@ -93,8 +97,9 @@ written in (`.claude/gh/defaults.ini`).
      `python3 -I .claude/gh/scripts/release_clean.py check --base <base>` is PASS again;
      `git status --porcelain` is empty.
 
-**G4** — card: the diff stat of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (with
-the screenshots or video for UI components, linked or shown inline in `plannotator`), the
+**G4** — card: the diff stat of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (for UI
+components the link to the evidence `index.md` and at most 3 key screenshots inline, or the
+screenshots or video of `media/` when there is no E2E evidence; shown inline in `plannotator`), the
 external audit line for smart contracts,
 the feature flag (name, default, how to turn it on, the removal task — or "no flag"),
 the tests in two lists — those that prove the owner's mandatory checks (count per criterion)

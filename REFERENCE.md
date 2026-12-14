@@ -30,7 +30,7 @@ path, profile, rule packs); the first `/gh-shape` detects them or asks.
 |---|---|---|
 | `backend` | HTTP services with a database | common/*, backend/http-api, backend/db-concurrency |
 | `worker` | queue consumers, schedulers, batch jobs | common/*, common/external-integrations, backend/queues-workers, backend/db-concurrency |
-| `web` | browser apps (SPA, SSR) | common/*, web/a11y, web/web-security, web/performance, web/ui-states, web/forms |
+| `web` | browser apps (SPA, SSR) | common/*, web/a11y, web/web-security, web/performance, web/ui-states, web/runtime-health, web/forms |
 | `mobile` | iOS, Android, cross-platform apps | common/*, mobile/*, web/ui-states, web/forms |
 | `desktop` | Electron, Tauri, native desktop apps | common/*, desktop/*, web/ui-states |
 | `game` | Unity, Godot, Unreal, web games | common/observability, common/security-baseline, game/* |
@@ -44,8 +44,9 @@ an `n/a` with a reason. Enabling a `domain/fintech` or
 
 For UI components the pipeline adds design validation: low-fi wireframes at G1, a design
 system and a clickable prototype at G2, visual regression, accessibility (axe), breakpoints
-and performance budgets in build, a `ui-reviewer` beside the reviewer, and screenshots or a
-video in "Try it" at G4.
+and performance budgets in build, a `ui-reviewer` beside the reviewer, E2E tests that leave a
+screenshot per WHEN/THEN step and fail on console or network errors, `ui-reviewer` again in
+verify on that evidence, and `evidence/index.md` with key screenshots on the G3 and G4 cards.
 
 ---
 
@@ -162,7 +163,8 @@ The first `/gh-shape` asks which it is.
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
-│   │                         gh_timing.py (time per stage and subagent), with their tests
+│   │                         gh_timing.py (time per stage and subagent),
+│   │                         evidence_index.py (UI test evidence page), with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy
 │   └── install.ini, installed.txt   what was installed (written by the installer)

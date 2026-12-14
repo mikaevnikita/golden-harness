@@ -30,9 +30,22 @@ way to observe a result), stop and report it.
   documented seed; no order dependence, no leftovers.
 - **Exact assertions** on status, body and resulting state; responses conform to the contract.
 - Concurrency scenarios: real parallel requests with timeouts.
+- **UI scenarios leave evidence per step** (UI profiles). Each WHEN and THEN of the scenario
+  is a step (Playwright `test.step`, or the driver's own step) followed by a screenshot; the
+  test writes `<evidence dir>/<scenario-id>/` with the numbered screenshots
+  (`01-when-<what>.png`, `02-then-<what>.png`) and `evidence.json` (steps, console and network
+  errors, the axe result, the verdict; format in `.claude/gh/scripts/evidence_index.py`). Do it
+  once in a shared fixture or helper, not in every test. The evidence dir comes from
+  `EVIDENCE_DIR`, default a folder the product already ignores (e.g. `test-results/evidence`);
+  traces are kept on failure (`trace: 'retain-on-failure'`). Mobile and desktop: the same
+  folder and file through the project's driver (its screenshot command or test attachments).
+- **Runtime health** (UI profiles, `.claude/gh/rules/web/runtime-health.md` and its mobile and
+  desktop packs): the shared fixture fails a scenario on a console error, an uncaught
+  exception, a failed request or an unexpected 4xx/5xx (mobile and desktop: a crash or
+  exception in the app log); a scenario that expects an error lists it with its reason.
 - Only approved libraries; the autotests have their own dependency manifest in `autotests/`.
 
-Keep `autotests/README.md` (how to run, environment variables) current. Smoke-run the new tests
+Keep `autotests/README.md` (how to run, environment variables, `EVIDENCE_DIR` for UI) current. Smoke-run the new tests
 (`make -f .claude/gh/gh.mk gate-autotests`, which tears the environment down afterwards; or only the new ones) and save the output to
 `docs/build/<change>/autotests-smoke.log`. Report: tests per scenario ID, the command, the log
 path.

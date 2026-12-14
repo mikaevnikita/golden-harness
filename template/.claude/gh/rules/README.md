@@ -11,10 +11,11 @@ enables the packs that apply to its components. Rules in an enabled pack are as 
 ├── common/          every component: observability, feature-flags, security-baseline,
 │                    external-integrations
 ├── backend/         http-api, db-concurrency, queues-workers
-├── web/             a11y (WCAG 2.2 AA), web-security, performance, ui-states, forms
+├── web/             a11y (WCAG 2.2 AA), web-security, performance, ui-states, forms,
+│                    runtime-health
 ├── mobile/          platform-guidelines, offline-sync, secure-storage, store-policies,
-│                    security (OWASP MASVS)
-├── desktop/         os-conventions, packaging-signing, ipc-security
+│                    security (OWASP MASVS), runtime-health
+├── desktop/         os-conventions, packaging-signing, ipc-security, runtime-health
 ├── game/            game-loop, saves, performance-budget
 ├── smart-contract/  contract-security, upgrades-deploy
 └── domain/
