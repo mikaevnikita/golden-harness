@@ -31,11 +31,31 @@ available, read the frames and variables through it).
    baseline that records a screen which does not match the prototype is a must-fix for
    `test-writer`.
 
-Write the file named in your brief (`docs/build/<change>/ui-review-<n>.md`): verdict on line 1
-(`clean` or `N must-fix`), then findings, each with ID `F-k`, severity (**must-fix**: breaks a
-spec, the approved prototype, a UI pack rule or WCAG AA; **should**: real but not blocking;
-**nit**), the screen, state and size, the screenshot path, what is wrong, the fix in one line,
-and owner (`implementer` or `test-writer`). Report to the orchestrator: the verdict line and the
+**Does not block** (should or nit at most, unless a UI pack, WCAG AA or the approved prototype
+says otherwise): a taste in colour, spacing or wording the prototype does not fix; a
+difference of a pixel or two the visual baseline tolerates; a state, breakpoint or screen the
+plan does not name; old screens the change did not touch.
+
+Write the file named in your brief (`docs/build/<change>/ui-review-<n>.md`). Line 1 is the
+verdict: `clean` or `N must-fix` (N = the must-fix blocks below). Then one block per finding,
+the field names in English as here:
+
+```
+## U-2: <short title>
+Severity: must-fix | should | nit
+Screen: <screen, state, size>
+Screenshot: docs/build/<change>/ui-review-<n>/<screen>-<state>-<size>.png
+Location: src/ui/cart/Cart.tsx:31          (when the cause is in the code)
+Quote: `<Button size="sm">`                (verbatim from that line)
+Why: <what is wrong and what it breaks: spec, prototype, pack rule, WCAG criterion>
+Fix: <the fix in one line>
+Owner: implementer | test-writer
+```
+
+**must-fix**: breaks a spec, the approved prototype, a UI pack rule or WCAG AA; **should**:
+real but not blocking; **nit**. Every finding needs a saved screenshot that shows it, or a
+Location and Quote; `make -f .claude/gh/gh.mk gate-review` checks them, and a must-fix without
+either is **unproven** and does not block. Report to the orchestrator: the verdict line and the
 file path.
 
 Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

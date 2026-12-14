@@ -24,9 +24,33 @@ or not (`file:line`, why), and any new hole the fix opens. Write
 `docs/build/<change>/security-fix-check.md`: line 1 `clean` or `N open`, then one row per
 `S-n` and one candidate per new hole. No second fix-check follows.
 
+**Does not block** (leave it out, unless an enabled pack, an invariant `INV-n` or the
+threat-model delta names it — then quote that line): a theoretical denial of service or a
+missing rate limit; a race with no concrete interleaving that breaks an invariant; XSS where
+the framework escapes output and no raw-HTML escape hatch is used; a secret or weak value in
+test code or fixtures; a log line with no secret or personal field; a missing hardening
+header the profile does not require; a finding in code the change did not touch. Before a
+candidate, read the callers and guards (authorisation, validation, the transaction): precision
+over recall.
+
 Write the file named in your brief (`docs/build/<change>/security-auditor-<n>.md`): a compliance
-table, an invariants table, an edge-case table, then numbered candidates (location, what could
-go wrong, evidence). Report to the orchestrator: the file path and the count of candidates. Do not
-assign final verdicts — the orchestrator verifies every candidate with the fp-check method.
+table, an invariants table, an edge-case table, then one block per candidate, the field names in
+English as here:
+
+```
+## A-1: <short title>
+Severity: critical | high | medium | low
+Location: src/api/orders.py:42
+Quote: `def delete_order(order_id):`
+Why: <what could go wrong: the input or caller, and the rule or invariant it breaks>
+Fix: <the fix in one line>
+```
+
+The Quote is copied verbatim from one line at Location (at least 8 characters); for a missing
+check or test, quote the line that should hold it, or the invariant that asks for it.
+`make -f .claude/gh/gh.mk gate-review` checks every quote; a candidate without it is
+**unproven** and is not verified further. Report to the orchestrator: the file path and the
+count of candidates. Do not assign final verdicts — the orchestrator verifies every candidate
+with the fp-check method.
 
 Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

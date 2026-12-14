@@ -62,7 +62,7 @@ gh-log-%:
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-traces gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -135,6 +135,13 @@ gate-verify: gh-change gate-quality gate-contract
 ## every candidate (standard, or deep while a fintech or crypto pack is enabled)
 gate-security: gh-change
 	$(PYTHON) .claude/gh/scripts/security_check.py report --change $(CHANGE)
+
+## gate-review: the reports of build:review (review-<n>.md, ui-review-<n>.md,
+## security-auditor-<n>.md) follow the finding format; a must-fix whose quote is not found at
+## its file:line (+-3) or in the diff from BASE (default: the merge-base with project.base) is
+## listed as unproven and does not block; every finding goes to review-ledger.jsonl
+gate-review: gh-change
+	$(PYTHON) .claude/gh/scripts/review_check.py report --change $(CHANGE) $(if $(BASE),--base $(BASE))
 
 ## gate-release: on the change's branch, against its base (BASE, default project.base, else
 ## main or master): gate-traces, then release_clean.py verify — nothing of the workflow tracked

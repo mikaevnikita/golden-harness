@@ -146,7 +146,7 @@ The first `/gh-shape` asks which it is.
 │   │                         mutate-incr autotests loadtests (may call your own build)
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
-│   │                         gate-release gate-security gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
+│   │                         gate-release gate-security gate-review gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
 │   │                         your own lanes ([lane.<name>])
 │   ├── lanes.ini             the built-in lanes S, Q, M, L: steps, starting values, depth
@@ -160,7 +160,8 @@ The first `/gh-shape` asks which it is.
 │   ├── owner-gate.md         gate protocol; security-kits.md (opt-in security methods)
 │   ├── ci/                   ci.yml (project checks, copied with the skeleton)
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
-│   │                         security_check.py, release_clean.py, product_traces.py,
+│   │                         security_check.py, review_check.py (finding evidence and
+│   │                         outcomes), release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
 │   │                         gh_timing.py (time per stage and subagent),
 │   │                         vendor_check.py (vendor manifest and prompt scan), with their tests

@@ -93,14 +93,22 @@ written in (`.claude/gh/defaults.ini`).
      `python3 -I .claude/gh/scripts/release_clean.py check --base <base>` is PASS again;
      `git status --porcelain` is empty.
 
-**G4** — card: the diff stat of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (with
+**G4** — card, opening with the **facts** that decide: gate-release, the verify round
+(`docs/verify/<name>/round-N/summary.md`: each check PASS, or skipped by whom), gate-security
+when security ran, the tests (count, all passing); a check that did not run or could not be
+checked is named as "not checked", never as clean. The review can only **veto**: the card says
+"ready" only when every fact is green and no proven must-fix is open; an unproven finding, a
+should or a nit never blocks. One line from `python3 -I .claude/gh/scripts/review_check.py
+summary --change <name>` (`review: N findings, M fixed, K rejected, …`). Then the diff stat
+of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (with
 the screenshots or video for UI components, linked or shown inline in `plannotator`), the
 external audit line for smart contracts,
 the feature flag (name, default, how to turn it on, the removal task — or "no flag"),
 the tests in two lists — those that prove the owner's mandatory checks (count per criterion)
 and the **technical** ones added for coverage (`docs/build/<change>/technical-tests.md` and the
 `tech` rows of `test-plan.md`, one line each: test, what it covers),
-review should items left from build, the rulings of the change (`notes/rulings.md`, one line
+review should items left from build (an owner who rejects one or leaves it: `review_check.py
+outcome … rejected|wontfix`), the rulings of the change (`notes/rulings.md`, one line
 each; `plan-checker` with the brief `rulings` runs before the card and each `ask` line is a
 decision on it), risks, what was left out, and the capabilities whose living specs the
 archive will update after approval (`openspec/specs/<capability>/`; none in lane S). Open the

@@ -189,8 +189,18 @@ All tasks `[x]` and gate-task green → `printf 'build:review\n' > .claude/phase
 Save the reports as `docs/build/<name>/review-<n>.md`, `docs/build/<name>/ui-review-<n>.md`
 and `docs/build/<name>/security-<n>.md`.
 
-**One fix round for review and security, once per change.** Wait for both. Must-fix review
-findings — including code no test or design line requires (*minimal implementation*) —
+**Check the evidence.** When the reviewers and `security-auditor` have handed back, run
+`make -f .claude/gh/gh.mk gate-review > docs/build/<name>/gate-review.log 2>&1`
+(`review_check.py`): every finding must quote the line it is about, and the quote must be at
+its `file:line` (±3) or in the diff. It lists each must-fix as proven or **unproven** (with the
+reason) and writes every finding to `docs/build/<name>/review-ledger.jsonl`. An unproven
+must-fix does not block: no `R-n`, no security candidate; it stays in the ledger and is counted
+on the G4 card. The gate fails only on a report it cannot read (a bad verdict line, a count
+that differs from the blocks, a missing severity, a repeated ID): continue that agent with
+SendMessage to rewrite the report in the format (no new review), then run the gate again.
+
+**One fix round for review and security, once per change.** Wait for both. Proven must-fix
+review findings — including code no test or design line requires (*minimal implementation*) —
 become tasks `R-n`, confirmed security findings tasks `S-n`, all appended to `tasks.md` at
 once (T7) and built in **one** pass of step 1 (code → implementer, tests → test-writer; in
 waves, `trace_check.py waves` groups them like any task); brief each finding with the spec
@@ -204,7 +214,13 @@ finding or opens a new hole becomes one more `S-n` task, checked by the gates, w
 review. The agent checks each finding before acting and may refuse one with evidence; you
 decide: accept the refusal (a ruling, the finding is closed in the report) or insist (the fix
 goes ahead); a dispute you cannot settle from the documents → the owner. Should and nit stay
-in the report for G4. When the `R-n` and `S-n` tasks are `[x]` with a green gate (and the
+in the report for G4. **Record each outcome** in the ledger:
+`python3 -I .claude/gh/scripts/review_check.py outcome --change <name> <F-k|U-k|A-k>
+fixed|rejected|wontfix [--note "<R-n, ruling or reason>"]` — `fixed` when its `R-n` (or the
+`S-n` of its candidate) is `[x]` with a green gate, `rejected` for a refusal you accept (with
+its ruling) or a candidate fp-check proved false, `wontfix` for what is left on purpose.
+**Facts decide, review only vetoes:** a green gate is never turned red by an unproven finding,
+a should or a nit, and no finding turns a red gate green. When the `R-n` and `S-n` tasks are `[x]` with a green gate (and the
 fix-check is clean), or neither found a must-fix (T8) → e2e if approved, else Done. A fix
 round after verify (`FIX-n` tasks, T13) skips this section: review and security already ran
 on the change, the gates check the fixes.
@@ -220,7 +236,8 @@ the older stage `build:security` goes on here). Collect candidates `C-n` in
    "out": "<abs path>/docs/build/<name>/semgrep-<n>"}` (if Semgrep cannot run, record a coverage
    gap);
 3. the `sharp-edges` skill on the same scope;
-4. the `security-auditor` agent (rules, invariants of `openspec/security-model.md`, edge cases);
+4. the `security-auditor` agent (rules, invariants of `openspec/security-model.md`, edge cases):
+   only its candidates `gate-review` lists as proven; the unproven ones stay in the ledger;
 5. every kit in `.claude/gh/PROJECT.md` → *Security kits*: follow its *Run in the security step* steps from
    `.claude/gh/security-kits.md` on the change's scope, reading the vendored skill files as the
    method (never enabling them as plugins); their findings are candidates like any other.
@@ -257,7 +274,7 @@ invariant check. No full run here — that is verify.
 ## Done (T11)
 
 `printf 'verify\n' > .claude/phase`. One line in chat (tasks done, review and security
-verdicts with report paths, what e2e wrote, the rulings so far: count, file), then **go
+verdicts with report paths, the ledger line of `review_check.py summary --change <name>`, what e2e wrote, the rulings so far: count, file), then **go
 straight on with verify**: read `.claude/skills/gh-verify/SKILL.md` and do its steps in this
 session. T11 and T12 are automatic: do not stop to ask the owner anything between the last
 approved build stage and the verify card, and never ask whether to commit first. Intermediate

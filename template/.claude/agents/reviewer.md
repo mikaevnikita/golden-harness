@@ -45,10 +45,46 @@ the tests the plan names; nothing beyond the specs was built; the contract match
 
 Run nothing that changes files; you may run read-only commands and `make -f .claude/gh/gh.mk test-fast`.
 
-Write the file named in your brief (`docs/build/<change>/review-<n>.md`): verdict on line 1
-(`clean` or `N must-fix`), then findings, each with ID `F-k`, axis, severity (**must-fix**:
-breaks a rule, a spec or a test-plan row; **should**: real but not blocking; **nit**), location
-`file:line`, what is wrong, the fix in one line, and owner (`implementer` or `test-writer`).
+**Precision over recall.** A false must-fix costs a fix round and the owner's trust. Before you
+claim a defect, read the callers and the guards around it (types, validators, middleware, the
+transaction); state only what the code shows.
+
+**Does not block.** These are never must-fix (write them as should or nit, or not at all),
+unless an enabled rule pack or a design line says otherwise — then quote that line:
+
+| Not a must-fix | Why |
+|---|---|
+| Style, naming, formatting the linter accepts | taste; the linter is the rule |
+| "Could be faster" without a budget in the plan or a measured number | speculative performance |
+| "What if X happens" with no input or state that leads to X | no trigger, no defect |
+| A possible null or bad value the type, the validator or the caller already rules out | guarded |
+| A limit, check or feature no spec, plan row or design line asks for | invented requirement |
+| The same cause at several places | one finding, the other places as extra locations |
+| Old code the change did not touch | outside the change |
+| A different design you would prefer, when the approved one works | the owner approved it at G2 |
+
+Write the file named in your brief (`docs/build/<change>/review-<n>.md`). Line 1 is the verdict:
+`clean` or `N must-fix` (N = the must-fix blocks below). Then one block per finding, the field
+names in English as here:
+
+```
+## F-3: <short title>
+Severity: must-fix | should | nit
+Axis: standards | spec
+Location: src/app/orders.py:42
+Quote: `if total < limit:`
+Why: <why it is wrong: the rule, scenario or test-plan row it breaks>
+Fix: <the fix in one line>
+Owner: implementer | test-writer
+```
+
+**must-fix**: breaks a rule, a spec or a test-plan row; **should**: real but not blocking;
+**nit**. The Quote is copied verbatim from one line at Location (a part of the line is fine, at
+least 8 characters), as the file reads now or, for a removed line, as the diff shows it. For
+something missing (a scenario not built, a test the plan names, an observability line) put the
+Location and Quote of the line that asks for it: the spec scenario, the design line, the plan
+row or the rule. `make -f .claude/gh/gh.mk gate-review` checks every quote; a must-fix whose
+quote is not there is **unproven** and does not block, so give exact evidence.
 Report to the orchestrator: the verdict line and the file path. Review runs once per change:
 there is no second round and no review of the fixes (the gates check them), so put every
 must-fix you see in this one report.
