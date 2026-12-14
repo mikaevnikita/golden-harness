@@ -79,7 +79,9 @@ flowchart LR
 - **You decide, the agents do the work.** Three approvals per change: the acceptance criteria
   and their checks, then the design and the work plan on one card, then the whole diff, once. Everything in between runs on its own.
 - **Agents with narrow jobs.** 14 subagents: `test-writer` writes the tests, `implementer` makes
-  them pass and never touches tests, `reviewer` and `security-auditor` only write reports,
+  them pass and never touches tests, `reviewer` and `security-auditor` only write reports;
+  every finding quotes the line it is about, a script checks the quote, and a must-fix without
+  that evidence does not block,
   `skeleton-builder` and `planner` write the skeleton and the plans so the main session keeps
   its context for you.
 - **Nothing waits that does not have to.** Tasks that share no file are built in parallel

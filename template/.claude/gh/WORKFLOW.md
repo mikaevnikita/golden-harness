@@ -250,6 +250,7 @@ looser than the project default is the owner's call and is named as such on the 
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; trace, autotests and load are run by the check agents |
 | `gate-security` | build:review, when security is approved | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
+| `gate-review` | build:review, when the reviewers and `security-auditor` have handed back | every finding of `review-<n>.md`, `ui-review-<n>.md`, `security-auditor-<n>.md` has a severity, `file:line`, a verbatim quote, why and the fix (`review_check.py`); a must-fix whose quote is not at its line (±3) or in the diff, or a ui finding without its screenshot, is listed as **unproven** and does not block; every finding goes to `docs/build/<change>/review-ledger.jsonl` with its outcome (open, unproven, fixed, rejected, wontfix); fails only on a report it cannot read |
 | `gate-release` | release, before the squash | gate-traces, then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict` (one by one). Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
 
 ## 4. Workflow
@@ -353,10 +354,13 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    fintech or crypto pack), and `make -f .claude/gh/gh.mk gate-security` checks the report is
    complete. In build mode **waves** the review of a finished wave may start while the next
    wave builds (it sees only the finished waves' tasks and files; the last part after the last
-   wave); security starts when the last wave is green. **One fix round for both, one pass:**
-   must-fix review findings become tasks `R-n`, confirmed security findings `S-n`; together
-   they go back to build:code (code to implementer, tests to test-writer), each with the spec
-   requirements and test-plan rows it touches, and the gates check the fixes. No second
+   wave); security starts when the last wave is green. `make -f .claude/gh/gh.mk gate-review`
+   then checks the evidence of every finding: a must-fix that does not quote its line is
+   **unproven** and does not block. The reviewers' prompts list what never blocks (style,
+   speculative performance, "what if" with no trigger, invented requirements). **One fix round
+   for both, one pass:** proven must-fix review findings become tasks `R-n`, confirmed
+   security findings `S-n`; together they go back to build:code (code to implementer, tests
+   to test-writer), each with the spec requirements and test-plan rows it touches, and the gates check the fixes. No second
    review round and no review of the fix diff — **except** with a `domain/fintech` or
    `domain/crypto` pack: `security-auditor` then checks the diff of the security fixes once
    (`fix-check`). A fix round after verify does not run review again either. Autotests and
@@ -386,7 +390,7 @@ the condition.
 | T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub; GREEN: gate-task green; waves: one gate-task per wave; lane L: checkpoint C1 after the first task or wave |
 | T6 | build:code → build:review | auto | all tasks `[x]`, gate-task green; `reviewer` (+ `ui-reviewer`) and security (if approved) start together (waves: the review of finished waves may already run) |
 | T7 | build:review → build:code | auto | review findings → tasks `R-n` and confirmed security findings → tasks `S-n`, in one fix round (one pass: the gates check the fixes, no second review; fintech/crypto pack: one `fix-check` of the `S-n` diff by `security-auditor`) |
-| T8 | build:review → build:e2e / verify | auto | review and security closed: no must-fix left, or the `R-n` / `S-n` tasks `[x]` with a green gate, and `gate-security` passed; next = first approved of e2e, verify |
+| T8 | build:review → build:e2e / verify | auto | review and security closed (`gate-review` passed; each finding's outcome in the ledger): no proven must-fix left, or the `R-n` / `S-n` tasks `[x]` with a green gate, and `gate-security` passed; next = first approved of e2e, verify |
 | T11 | build:e2e → verify | auto | approved writers done; autotests and load scenarios build and run |
 | T12 | verify → release | auto | every check that ran is PASS; the release drafts in `docs/release/<change>/drafts/` (if written) go on to `/gh-release` |
 | T13 | verify → build:code | G3: fix plan approved | findings → `FIX-n`; fix round + 1; the fixes are checked by the gates (no second review); **at most 2 rounds**, then the owner decides |
@@ -401,7 +405,11 @@ T9 and T10 (the separate security stage of earlier versions) are folded into T6�
 built and in what order: design and plan, one card), **G4** (the code). G3 comes only with
 verify findings; lane S has G2s and G4. **The owner reviews code once, at G4**, over the full
 diff of the change. Inside build, quality is held by the machine gates and the review and
-security agents.
+security agents. **Facts decide, review only vetoes:** the G4 card calls a change ready only
+when the gates and tests that ran are green (a check that did not run is "not checked", not
+clean) and no proven must-fix is open; the reviewer cannot clear a red gate, and an unproven
+finding, a should or a nit never blocks. The card carries one line from the ledger:
+`review: N findings, M fixed, K rejected, …` (`review_check.py summary`).
 
 ### State and invariants
 - Stage: the single word in `.claude/phase` (`init | idle | shape | design | design:skeleton |
