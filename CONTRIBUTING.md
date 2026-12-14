@@ -8,7 +8,19 @@ Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welc
   profiles, rule packs, skills, agents, hooks and scripts.
 - `skills/gh-setup/` and `bin/golden-harness` are installed once per machine by `install.sh`.
 - `template/.claude/gh/vendor/` holds third-party skills. Never edit them in place: re-vendor
-  from upstream and update the commit in their `NOTICE.md`.
+  from upstream and update the commit in their `NOTICE.md`. After re-vendoring, read the new
+  files, then refresh the manifest of their sha256 sums and check it from the repository root:
+
+  ```bash
+  python3 template/.claude/gh/scripts/vendor_check.py write
+  python3 template/.claude/gh/scripts/vendor_check.py check
+  ```
+
+  CI runs `check`: it fails when a vendored file was added, removed or changed without
+  `MANIFEST.sha256`, and when vendored files or our own agents and skills hold invisible or bidi
+  Unicode, a download piped into a shell, a long base64 run, a `.mcp.json` or `hooks.json`
+  file, or a symbolic link. A match that is fine goes into `ALLOW` in the script, with its
+  reason.
 
 ## Trying a change
 

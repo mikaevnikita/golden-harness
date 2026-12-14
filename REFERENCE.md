@@ -162,9 +162,10 @@ The first `/gh-shape` asks which it is.
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
-│   │                         gh_timing.py (time per stage and subagent), with their tests
+│   │                         gh_timing.py (time per stage and subagent),
+│   │                         vendor_check.py (vendor manifest and prompt scan), with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
-│   │                         mattpocock, owasp, karpathy
+│   │                         mattpocock, owasp, karpathy; MANIFEST.sha256 (sums of every file)
 │   └── install.ini, installed.txt   what was installed (written by the installer)
 ├── agents/                   domain-scaffolder, test-writer, implementer, reviewer, ui-reviewer,
 │                             security-auditor, autotest-writer, loadtest-writer,
@@ -447,7 +448,11 @@ engine file are kept as local changes and saved to the backup on update.
 - Artifacts and their templates: `openspec/schemas/tdd-clean/`. Run
   `openspec schema validate tdd-clean` afterwards.
 - Vendored skills: re-vendor from upstream, update the commit in the `NOTICE.md`, and never
-  edit them in place.
+  edit them in place. Then `python3 template/.claude/gh/scripts/vendor_check.py write` in the
+  golden-harness repository refreshes `vendor/MANIFEST.sha256`; CI's `check` fails on any
+  vendored file the manifest does not match, and on hidden content (invisible or bidi
+  Unicode, `curl | sh`, long base64, `.mcp.json` or `hooks.json`) in vendored files and in
+  our own agents and skills.
 
 ## Licences
 

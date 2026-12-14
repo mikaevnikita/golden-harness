@@ -72,6 +72,8 @@ jobs:
         run: |
           v=$(cat template/.claude/gh/VERSION)
           grep -q -- "--ref v$v" install.sh || { echo "install.sh does not mention v$v"; exit 1; }
+      - name: Vendored files match their manifest; no hidden content in prompts
+        run: python3 template/.claude/gh/scripts/vendor_check.py check
       - name: Local links in the docs resolve
         run: |
           python3 - <<'PY'

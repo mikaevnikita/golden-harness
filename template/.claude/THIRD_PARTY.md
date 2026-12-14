@@ -2,13 +2,32 @@
 
 Parts of the workflow's agent and skill prompts are adapted (rewritten, shortened, merged with
 our rules) from the projects below. Each adapted place carries a comment naming its source.
-All three are under the MIT License; their notices follow.
+These three are under the MIT License; their notices follow. The vendored copies are listed
+after them.
 
 | Source | What we adapted | Where |
 |---|---|---|
 | obra/superpowers v7.0.2 — https://github.com/obra/superpowers | TDD rationalization table and red flags; claim → evidence before completion; receiving code review; builder check; rulings journal; report statuses | `agents/test-writer.md`, `agents/implementer.md`, `agents/plan-checker.md`, `skills/gh-shape`, `skills/gh-build`, `output-styles/owner-brief.md` |
 | Probity (TDD Guard) — https://github.com/nizos/probity | "Green: minimum to pass" | `agents/implementer.md`, `agents/reviewer.md` |
 | mattpocock/skills | `grilling`, `grill-with-docs`, `tdd`, `domain-modeling`, `codebase-design`, `diagnosing-bugs`, and `code-review` as a reference (vendored unchanged in `.claude/gh/vendor/mattpocock/`, licence there); the interview style of `/gh-shape` | `skills/gh-shape`, `skills/gh-design`, `skills/gh-fix`, `agents/test-writer.md`, `agents/reviewer.md` |
+
+## Vendored copies
+
+`.claude/gh/vendor/` holds unmodified copies of the projects below. Each folder keeps the
+upstream licence and a `NOTICE.md` with the pinned commit and what was left out; keep both
+when you redistribute. `MANIFEST.sha256` there lists the sha256 of every vendored file.
+
+| Source | Licence | What is vendored | How the workflow uses it |
+|---|---|---|---|
+| Trail of Bits skills — https://github.com/trailofbits/skills, commits `149d7b21f4067765b82e67029730b42d228ef4b4` (insecure-defaults, sharp-edges, static-analysis, fp-check) and `c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5` (building-secure-contracts, entry-point-analyzer). Copyright Trail of Bits and the authors named in each plugin's `plugin.json` | CC-BY-SA-4.0, full text in `gh/vendor/trailofbits/LICENSE` | six plugins, unchanged; only `trailofbits/.claude-plugin/marketplace.json` is ours | `insecure-defaults`, `sharp-edges`, `static-analysis` are enabled plugins; the fp-check method and the smart-contract plugins are read as files (`gh/security-kits.md`, `skills/gh-build` section 3, `gh/scripts/security_check.py`) |
+| OWASP Secure Agent Playbook — https://github.com/OWASP/secure-agent-playbook, version 0.2.11, commit `65d4efd2cd0b081d52101e9708792b944e4ddebb`. Author Chris Maenner and contributors | project text CC-BY-4.0 (`gh/vendor/owasp/LICENSE.md`); bundled data under its own licences, listed in `gh/vendor/owasp/THIRD_PARTY_NOTICES.md` (OWASP standards CC BY-SA 4.0, SecCodePrompts MIT, CWE under MITRE's terms of use, Arcanum Prompt Injection Taxonomy CC BY 4.0) | plugins `code-security-skills` and `ai-security-skills`, unchanged except three `references` symlinks left out | not enabled as plugins; read as files by the security kits (`gh/security-kits.md`) |
+| Karpathy guidelines — https://github.com/forrestchang/andrej-karpathy-skills (now shown as `multica-ai/andrej-karpathy-skills`), commit `2c606141936f1eeef17fa3043a72095b4765b9c2` | MIT, as declared in the upstream `README.md` and `plugin.json`; the upstream has no LICENSE file at this commit, so no copyright line is known | `SKILL.md` and `README.md`, unchanged | not enabled; its four principles are adapted as rules 1–4 of `gh/WORKFLOW.md` section 1 |
+| mattpocock/skills — see the table above | MIT, `gh/vendor/mattpocock/LICENSE` | listed in `gh/vendor/mattpocock/NOTICE.md` | see the table above |
+
+Some rule packs (`gh/rules/common/security-baseline.md`, `gh/rules/mobile/security.md`, `gh/rules/mobile/secure-storage.md`,
+`gh/rules/web/web-security.md`, `gh/rules/smart-contract/contract-security.md`) summarise
+OWASP standards (ASVS, MASVS, the Cheat Sheet Series, the Smart Contract Top 10) in our own
+words; each pack names and links its source.
 
 ## obra/superpowers
 

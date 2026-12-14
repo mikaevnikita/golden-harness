@@ -54,6 +54,7 @@ the PR).
 
 ## 1. Non-negotiable rules
 
+<!-- Rules 1-4 adapted from the Karpathy guidelines (MIT), .claude/gh/vendor/karpathy/ -->
 1. **Think before coding.** Never guess silently. State your assumptions; when a request has
    more than one reading, name the readings and ask; when a simpler approach exists, say so
    before doing the complex one. If something is unclear, stop and ask.
