@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Completeness check of a build:security report (`make -f .claude/gh/gh.mk gate-security`).
+"""Completeness check of a security report (`make -f .claude/gh/gh.mk gate-security`).
 
-build:security verifies every candidate with the fp-check method of Trail of Bits
+The security step (in build:review) verifies every candidate with the fp-check method of Trail of Bits
 (`.claude/gh/vendor/trailofbits/plugins/fp-check/skills/fp-check/`, read as files; the plugin and its
 global Stop hooks stay off). This script checks that the report has every part the method
 asks for, so the orchestrator cannot stop half-way and no hook has to loop on it.

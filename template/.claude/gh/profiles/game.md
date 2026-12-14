@@ -98,7 +98,7 @@ judged.
 - `tests.coverage_domain` / `tests.mutation`: on `simulation`.
 - `tests.integration`: saves, scene loading, platform SDKs in the engine's play mode or a
   headless build.
-- `stages.security`: build:security when there are online features, an economy, anti-cheat,
+- `stages.security`: the security step when there are online features, an economy, anti-cheat,
   purchases or user-generated content; usually `no` for an offline single-player game.
 - `stages.autotests`: **black-box scripted play-throughs** of the built game.
 - `stages.load`: **performance budgets** on target hardware: frame time percentiles, memory,

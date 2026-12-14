@@ -1,6 +1,6 @@
 ---
 name: gh-build
-description: Stage build - the orchestrated pipeline TDD code (scaffold once, then RED, GREEN, REFACTOR, gate-task per task) then review (plus ui-reviewer for UI components), security (if approved) and autotests with load tests in parallel (if approved). Machine gates only; lane L gets one checkpoint after the first task; the owner sees the code at G4.
+description: Stage build - the orchestrated pipeline TDD code (scaffold once, then RED, GREEN, REFACTOR, gate-task per task) then review (plus ui-reviewer for UI components) and security (if approved) side by side with one fix round for both, and autotests with load tests in parallel (if approved). Machine gates only; lane L gets one checkpoint after the first task; the owner sees the code at G4.
 argument-hint: "[task number]"
 disable-model-invocation: true
 ---
@@ -151,6 +151,13 @@ alone in its wave). Per wave, its unfinished tasks only:
   on one database run here when the project keeps them out of `gate-fast`, `PROJECT.md` →
   *Commands*). Red → back to the agents of the failing tasks only. Green → mark every task of
   the wave `[x]` with the log path; one line (wave, tasks, gate line), then the next wave.
+- **Review of finished waves, while the next one builds.** After a wave's gate is green and
+  another wave follows, start `reviewer` with `run_in_background` (or continue it with
+  SendMessage after a later wave), brief `waves`: the change, the diff base and **only the
+  tasks and `Files:` of the finished waves**; it reviews those and writes
+  `docs/build/<name>/review-<n>.md` (reports are writable in every build stage). Its findings
+  wait: nothing is fixed between waves. After the last wave it gets the last wave's part in
+  section 2, so every line of the change is reviewed once.
 - After the last wave: `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>
   --clear`. A task that needs a file outside its `Files:` is not worked around: fix its
   `Files:` line through T14 (`design:plan`) or build it alone after the wave.
@@ -167,32 +174,45 @@ owner answers "continue", or redirects: a design change is **T14** (`/gh-design`
 change **T15** (`/gh-shape`). Not a gate: nothing is recorded and no code is reviewed. Lanes S,
 Q and M, and at-once, have no checkpoint.
 
-## 2. build:review (T6)
+## 2. build:review (T6): review ∥ security
 
-All tasks `[x]` and gate-task green → `printf 'build:review\n' > .claude/phase`; run
-`reviewer` with the change name and the diff base (the merge base with the base branch). When
-the change touches a UI component (`web`, `mobile`, `desktop`), run `ui-reviewer` **in
-parallel** (two Agent calls in one message): it starts the app, takes screenshots of every
-screen and state at every breakpoint, compares them with the approved prototype (or Figma)
-and checks the UI packs. Save the reports as `docs/build/<name>/review-<n>.md` and
-`docs/build/<name>/ui-review-<n>.md`; findings of both are handled the same way.
+All tasks `[x]` and gate-task green → `printf 'build:review\n' > .claude/phase`, then start
+**in one message** (parallel Agent calls, the long ones with `run_in_background`):
+- `reviewer` with the change name and the diff base (the merge base with the base branch); in
+  waves, continue the background reviewer of the finished waves with the last wave's tasks
+  and files instead (SendMessage), so no line is reviewed twice;
+- `ui-reviewer` when the change touches a UI component (`web`, `mobile`, `desktop`): it
+  starts the app, takes screenshots of every screen and state at every breakpoint, compares
+  them with the approved prototype (or Figma) and checks the UI packs;
+- **security** (section 3) when `stages.security` is approved: its candidate sources start
+  now, beside the reviewers, not after them.
+Save the reports as `docs/build/<name>/review-<n>.md`, `docs/build/<name>/ui-review-<n>.md`
+and `docs/build/<name>/security-<n>.md`.
 
-**Review runs once per change.** Must-fix findings — including code no test or design line
-requires (*minimal implementation*) — become tasks `R-n` in `tasks.md` (T7) and go back to
-step 1 (code → implementer, tests → test-writer); brief each finding with the spec
+**One fix round for review and security, once per change.** Wait for both. Must-fix review
+findings — including code no test or design line requires (*minimal implementation*) —
+become tasks `R-n`, confirmed security findings tasks `S-n`, all appended to `tasks.md` at
+once (T7) and built in **one** pass of step 1 (code → implementer, tests → test-writer; in
+waves, `trace_check.py waves` groups them like any task); brief each finding with the spec
 requirements and test-plan rows it touches, so the fix does not break another scenario. The
 fixes are checked by the gates (`gate-task` green, the same as any task), **not by a second
-review**: no new review round, no review of the fix diff. The agent checks each finding before
-acting and may refuse one with evidence; you decide: accept the refusal (a ruling, the finding
-is closed in the report) or insist (the fix goes ahead); a dispute you cannot settle from the
-documents → the owner. Should and nit stay in the report for G4. When the `R-n` tasks are `[x]`
-with a green gate, or review had no must-fix (T8) → the first approved of security and e2e;
-neither approved → Done. A fix round after verify (`FIX-n` tasks, T13) skips this section:
-review already ran on the change, the gates check the fixes.
+review**: no new review round, no review of the fix diff. **Exception:** when
+`.claude/gh/PROJECT.md` → *Rule packs* enables a `domain/fintech` or `domain/crypto` pack,
+run `security-auditor` once more with the brief `fix-check` (the `S-n` findings and the diff
+of their fixes only, `docs/build/<name>/security-fix-check.md`): a fix that does not close its
+finding or opens a new hole becomes one more `S-n` task, checked by the gates, with no further
+review. The agent checks each finding before acting and may refuse one with evidence; you
+decide: accept the refusal (a ruling, the finding is closed in the report) or insist (the fix
+goes ahead); a dispute you cannot settle from the documents → the owner. Should and nit stay
+in the report for G4. When the `R-n` and `S-n` tasks are `[x]` with a green gate (and the
+fix-check is clean), or neither found a must-fix (T8) → e2e if approved, else Done. A fix
+round after verify (`FIX-n` tasks, T13) skips this section: review and security already ran
+on the change, the gates check the fixes.
 
-## 3. build:security (T8, only if approved)
+## 3. Security (in build:review, only if approved)
 
-`printf 'build:security\n' > .claude/phase`. Collect candidates `C-n` in
+Runs beside the reviewers (section 2); the stage stays `build:review` (a session resumed in
+the older stage `build:security` goes on here). Collect candidates `C-n` in
 `docs/build/<name>/security-candidates-<n>.md` from:
 1. `/insecure-defaults:audit` with the scope given as **paths**, never prose: the files of
    `git diff --name-only <base>...HEAD` under the code globs of `.claude/gh/paths.ini`;
@@ -201,7 +221,7 @@ review already ran on the change, the gates check the fixes.
    gap);
 3. the `sharp-edges` skill on the same scope;
 4. the `security-auditor` agent (rules, invariants of `openspec/security-model.md`, edge cases);
-5. every kit in `.claude/gh/PROJECT.md` → *Security kits*: follow its *Run in build:security* steps from
+5. every kit in `.claude/gh/PROJECT.md` → *Security kits*: follow its *Run in the security step* steps from
    `.claude/gh/security-kits.md` on the change's scope, reading the vendored skill files as the
    method (never enabling them as plugins); their findings are candidates like any other.
    Name each kit in the report's scope and coverage.
@@ -220,13 +240,8 @@ format at the top of `.claude/gh/scripts/security_check.py` (scope and coverage;
 verdict, the method's sections, 7 or 13 devil's-advocate answers, the six gates, the 13-item
 checklist; severity, location and fix for a true positive; exploit chains; counts), then
 `make -f .claude/gh/gh.mk gate-security > docs/build/<name>/gate-security-<n>.log 2>&1` until it passes —
-it is the only completeness check, no hook asks again. Confirmed findings → tasks `S-n` →
-steps 2–4; the gates check the fixes and there is no review of the fix diff (T9). **Exception:**
-when `.claude/gh/PROJECT.md` → *Rule packs* enables a `domain/fintech` or `domain/crypto` pack,
-run `security-auditor` once more with the brief `fix-check` (the `S-n` findings and the diff of
-their fixes only, `docs/build/<name>/security-fix-check.md`): a fix that does not close its
-finding or opens a new hole becomes one more `S-n` task, checked by the gates, with no further
-review. Then the next stage (T10).
+it is the only completeness check, no hook asks again. Confirmed findings → tasks `S-n` in the
+fix round of section 2, together with the review's `R-n`.
 
 ## 4. build:e2e (only the approved writers)
 

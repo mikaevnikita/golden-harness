@@ -6,8 +6,8 @@ disable-model-invocation: true
 
 Preconditions, by the current stage:
 - `design` with an active change whose `acceptance.md` is accepted (G1): part 1.
-- `design:skeleton`: the skeleton is being built — start `skeleton-builder` again with the
-  brief "resume" (*Skeleton* below; it reads what is already built).
+- `design:skeleton`: the skeleton is being built or checked — start `skeleton-builder` again
+  with the brief "resume" (*Skeleton* below; it reads what is already built).
 - `design:plan`: part 2.
 - `build:*` (**T14**, the owner agreed to a change of the design):
   - an interface, the database schema or the contract must change → `python3 -I
@@ -17,6 +17,13 @@ Preconditions, by the current stage:
     .claude/gh/scripts/gh_phase.py set design:plan --reason "<the owner's words>"`, G2 for the changed part, then back to `build:red`.
   Uncheck the tasks the change reopens.
 - anything else: stop and say which stage we are in.
+
+**Drafts from shape.** `/gh-shape` started a draft of part 1 and of the test plan while the
+owner read G1 (`notes/drafts/design.md`, `notes/drafts/test-plan.md`; session start names
+them). Start part 1 from the design draft: check every line against the approved
+`acceptance.md` and specs, keep what holds, and write `design.md` yourself; the test-plan
+draft goes to the `planner` in part 2. A draft whose basis G1 changed was already discarded;
+if one still disagrees with the approved checks, delete it rather than patch it.
 
 **First, in part 1:** if shape left `notes/packs.md`, move its lines into `.claude/gh/PROJECT.md`
 (*Rule packs* import lines, *Security kits*, kit sources in *Approved stack*) and run
@@ -70,6 +77,10 @@ recommendation (a new technology always counts). Everything else goes to the G2 
      are the owner's approval, and the skeleton is built from them before G2. Tools only some
      stages need (mutation, autotests, load) are proposed in part 2, when the stages are
      decided.
+   - **Then start the skeleton at once, in the background** (only while it is not built): the
+     `skeleton-builder` subagent with `run_in_background`, brief `ahead` (*Skeleton* below);
+     the stage stays `design`, and the guard lets only that subagent write the skeleton's
+     paths meanwhile. Go on with topics 2–7 while it builds; do not read its logs.
 2. **Domain model** — entities, value objects, invariants (they become `INV-n` in
    `openspec/security-model.md` where they guard money, access or data).
 3. **Domain interfaces** — ports and use cases with their **signatures** (names, parameter
@@ -131,10 +142,16 @@ delta, ADR links); the living docs `openspec/architecture.md` and
 Check: `openspec validate <name> --strict`; the contract lints.
 
 Then, without a gate (T4a):
-- the skeleton is not built → *Skeleton* below;
+- the skeleton is not built, or was built ahead and not yet checked → *Skeleton* below;
 - else `printf 'design:plan\n' > .claude/phase`.
 
-**Skeleton** (once per repository). `printf 'design:skeleton\n' > .claude/phase`, then start
+**Skeleton** (once per repository). Normally it was started ahead, right after the stack
+(brief `ahead`: the change name, the guide, "the stage is design, do not write design.md").
+When part 1 is done: wait for it if it still runs, apply the rulings it reports to
+`design.md` (a name the linter rejects), then `printf 'design:skeleton\n' > .claude/phase`
+and continue it (`SendMessage`) with the brief "check": the full `design.md` is written, run
+the guide's checks again (the design's names against the linter included). Started only now
+(adoption, or no background run): `printf 'design:skeleton\n' > .claude/phase`, then start
 the `skeleton-builder` subagent. Brief it with paths, not content: the change name, the guide
 (`.claude/gh/skeleton.md`, or `.claude/gh/adopt.md` when `project.kind` is `adopted`), and the
 owner's answers it needs, if any. It hands back about 15 lines (status, "skeleton: green" with
@@ -152,7 +169,8 @@ changes the layout or the commands reopens `design:skeleton` for that part.
 ## Part 2 — how it is checked, and the plan (ends at G2)
 
 **Written by the `planner` subagent**, so the main session keeps its context for the gate.
-Start it with the change name (paths, not content); it follows this section from *Quality
+Start it with the change name (paths, not content; name `notes/drafts/test-plan.md` when
+shape left one, its starting point); it follows this section from *Quality
 decisions* to *Check, then G2*, writes `test-plan.md`, `plan.md` and `tasks.md`, runs
 `gate-plan` and hands back about 15 lines (gate line, counts, the quality values with the
 looser ones named, the decisions for the owner). Build the G2 card from that summary and

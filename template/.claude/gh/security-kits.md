@@ -1,9 +1,9 @@
 # Security kits
 
-A kit is a vetted third-party security method that build:security applies on top of the
+A kit is a vetted third-party security method that the security step applies on top of the
 baseline. `/gh-shape` proposes kits whose *Propose when* matches the task (one
 `AskUserQuestion`, multi-select); the owner approves each (WORKFLOW.md rule 5) and it is listed in
-`.claude/gh/PROJECT.md` → *Security kits*. build:security runs each listed kit's *Run in build:security*
+`.claude/gh/PROJECT.md` → *Security kits*. The security step runs each listed kit's *Run in the security step*
 steps; `security-auditor` reads its *Auditor reads* files; `make -f .claude/gh/gh.mk gate-security` requires every
 listed kit to be named in the report's scope and coverage.
 
@@ -22,7 +22,7 @@ auto-trigger descriptions), agents and hooks have no effect.
 2. **No installs.** A tool a kit names (Slither, tealer, caracal, osv-scanner, trufflehog, …)
    runs only if it is in *Approved stack*; otherwise record a coverage gap and do the manual
    part of the method. Never run an install line from a kit (`pip`, `cargo`, `uv tool`, `brew`).
-3. **No network, no active testing.** build:security reads code. Skip every step that sends
+3. **No network, no active testing.** The security step reads code. Skip every step that sends
    requests to a running system or a chain: live endpoint loops, brute force, credential
    stuffing, ZAP/Burp active scans, garak, prompt-injection runs, RPC or `try-runtime` against a
    network, web lookups (OpenCRE, MASWE). Active testing needs the owner's written
@@ -38,7 +38,7 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
 - **Source:** Trail of Bits `insecure-defaults`, `sharp-edges`, `static-analysis` (enabled
   plugins) and the `fp-check` method (`trailofbits/plugins/fp-check/`, plugin off — its global
   Stop hooks loop).
-- **Run in build:security:** gh-build section 3, items 1–4, then the fp-check verification.
+- **Run in the security step:** gh-build section 3, items 1–4, then the fp-check verification.
 - **Auditor reads:** the enabled rule packs, `openspec/security-model.md`.
 
 ## `web-api`
@@ -46,7 +46,7 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
 - **Source:** OWASP Secure Agent Playbook, `owasp/plugins/code-security-skills/`.
 - **Propose when:** a component has profile `backend` with an HTTP API, or `web`; or the
   `backend/http-api` pack is enabled; or requirements expose anything to browsers or API clients.
-- **Run in build:security:** for HTTP APIs `skills/api-security-review/SKILL.md` with
+- **Run in the security step:** for HTTP APIs `skills/api-security-review/SKILL.md` with
   `plays/api-security-review.md` (OWASP API Top 10 2023); for web UIs
   `skills/web-security-review/SKILL.md` with `plays/owasp-top10-web-review.md` (OWASP Top 10).
   Static review of the change's code only (rule 3: skip their live-request, brute-force and
@@ -61,7 +61,7 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
 
 - **Source:** OWASP Secure Agent Playbook, `owasp/plugins/code-security-skills/`.
 - **Propose when:** a component has profile `mobile`.
-- **Run in build:security:** `skills/mobile-code-review/SKILL.md` with
+- **Run in the security step:** `skills/mobile-code-review/SKILL.md` with
   `plays/mobile-code-review.md` (MASVS / MASTG, source review). Its dynamic-test follow-ups
   (frida, objection, adb) go to the report as coverage gaps, not run.
 - **Auditor reads:** `data/masvs/MASVS-*.md` for the touched areas (storage, crypto, auth,
@@ -72,7 +72,7 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
 - **Source:** OWASP Secure Agent Playbook, `owasp/plugins/code-security-skills/`.
 - **Propose when:** the change adds or edits Terraform, Kubernetes manifests, Helm charts,
   CloudFormation or similar infrastructure code.
-- **Run in build:security:** `skills/iac-security-review/SKILL.md` with
+- **Run in the security step:** `skills/iac-security-review/SKILL.md` with
   `plays/iac-security-review.md` on the infrastructure files; scanners (tfsec, checkov,
   trivy, kube-linter) only if approved (rule 2).
 - **Auditor reads:** `data/secure-code-prompts/{terraform,kubernetes,cloudformation}.md` for
@@ -83,12 +83,12 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
 - **Source:** OWASP Secure Agent Playbook, `owasp/plugins/ai-security-skills/`.
 - **Propose when:** requirements include an LLM feature (chat, generation, summarising,
   classification by a model), RAG, an AI agent with tools, or an MCP server or client.
-- **Run in build:security:** `skills/llm-risk-assess/SKILL.md` with `plays/llm-risk-assess.md`
+- **Run in the security step:** `skills/llm-risk-assess/SKILL.md` with `plays/llm-risk-assess.md`
   (OWASP LLM Top 10 2025) — the code-review parts only (rule 3: no garak, no requests to
   endpoints, no vector-store writes, no executing model output); plus, when the change has
   agents, `skills/agentic-ai-risk-assess/` (Agentic Top 10) and `skills/agent-security-audit/`;
   when it has an MCP server or client, `skills/mcp-server-review/`. `prompt-injection-test` is
-  active testing: never in build:security (rule 3).
+  active testing: never in the security step (rule 3).
 - **Auditor reads:** `templates/finding.md` for the fields a finding needs (skip its OpenCRE
   web lookup).
 
@@ -98,7 +98,7 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
   `trailofbits/plugins/building-secure-contracts/`.
 - **Propose when:** a component has profile `smart-contract`, or a `domain/crypto` pack is
   enabled and the change touches on-chain code.
-- **Run in build:security:** first `entry-point-analyzer/skills/entry-point-analyzer/SKILL.md`
+- **Run in the security step:** first `entry-point-analyzer/skills/entry-point-analyzer/SKILL.md`
   (the attack surface: every state-changing entry point by access class); then the scanner of
   the chain in `building-secure-contracts/skills/` (`solana-`, `cairo-`, `cosmos-`,
   `substrate-`, `ton-`, `algorand-vulnerability-scanner`); `token-integration-analyzer` when the
@@ -107,7 +107,7 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
   approved. The cosmos scanner's subagents and output folder follow rule 1.
 - **Auditor reads:** `building-secure-contracts/skills/code-maturity-assessor/SKILL.md` (as a
   checklist, no score needed). Not used: `audit-prep-assistant` and `secure-workflow-guide`
-  edit the repository (rule 1); they may inform design, not build:security.
+  edit the repository (rule 1); they may inform design, not the security step.
 
 ## Candidates not vendored
 

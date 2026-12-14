@@ -63,7 +63,7 @@ Other packs are added the same way, one `@rules/<path>.md` line each (for exampl
 
 ## Security kits
 
-Third-party security methods build:security applies on top of the baseline (catalogue, sources
+Third-party security methods the security step applies on top of the baseline (catalogue, sources
 and when each fits: `.claude/gh/security-kits.md`). `/gh-shape` proposes kits from the
 requirements and components; the owner approves each (rule 5). One line per approved kit,
 `` - `<id>` — <owner, date> ``; `make -f .claude/gh/gh.mk gate-security` requires every one to be named in the

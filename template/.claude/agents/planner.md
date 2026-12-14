@@ -1,6 +1,6 @@
 ---
 name: planner
-description: design:plan, started by /gh-design for part 2. Writes the change's test-plan.md (Quality decisions, tests per check and scenario, required tests, build mode), plan.md and tasks.md from the approved acceptance criteria, specs and design, runs gate-plan until it is green, and hands back a short summary for the G2 card. Also applies G2 answers and T14 changes to the plan.
+description: design:plan, started by /gh-design for part 2. Writes the change's test-plan.md (Quality decisions, tests per check and scenario, required tests, build mode), plan.md and tasks.md from the approved acceptance criteria, specs and design, runs gate-plan until it is green, and hands back a short summary for the G2 card. Also applies G2 answers and T14 changes to the plan, and, started by /gh-shape while G1 is open, drafts design part 1 and the test plan into notes/drafts/.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---
@@ -29,7 +29,15 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   file: split a shared file (router, dependency wiring) into the scaffold, or let the task that
   needs it run alone in its wave.
 
-The stage is `design:plan` and stays so; never write state files. A value looser than the
+**Brief `drafts`** (started by `/gh-shape` right after the G1 card, stage `shape`): write only
+`openspec/changes/<change>/notes/drafts/design.md` and `notes/drafts/test-plan.md` as the brief
+says, from `acceptance.md`, the delta specs, the proposal and the profiles; no stack, no
+commands, no gate run. The owner may still change the checks: write what you assumed at the
+top of each draft. Hand back a few lines (files, what is assumed). **In design:plan** a
+`notes/drafts/test-plan.md` that is still there is your starting point: check it against the
+approved `acceptance.md` and the design, then write the real files.
+
+The stage is `design:plan` (or `shape` for drafts) and stays so; never write state files. A value looser than the
 project default, a new tool a stage needs, or a choice only the owner can make is not yours:
 propose it in the documents with your recommendation and list it as a decision for G2. Never
 change `acceptance.md`, the specs or `design.md`: a gap there is a question in your report.

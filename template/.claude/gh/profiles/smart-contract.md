@@ -84,7 +84,7 @@ Design part 1, topic 4:
   norm.
 - `tests.mutation`: mutation score of core contracts; recommend 80 or more.
 - `tests.integration`: fork tests against real deployed protocols at a pinned block.
-- `stages.security`: **always `yes`**: Slither plus `security-auditor` in build:security. The
+- `stages.security`: **always `yes`**: Slither plus `security-auditor` in the security step. The
   external audit is a separate release requirement (below), not this stage.
 - `stages.autotests`: black-box scenario scripts through the ABI against a local node after
   running the real deploy script.

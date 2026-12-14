@@ -26,7 +26,7 @@ Aligned with OWASP MASVS v2 MASVS-STORAGE and MASVS-CRYPTO (https://mas.owasp.or
   hold no token or personal field.
 
 ## Tooling
-- MobSF static scan in build:security; Android Lint security checks; SwiftLint custom rules
+- MobSF static scan in the security step; Android Lint security checks; SwiftLint custom rules
   banning `UserDefaults` for keys named like tokens.
 - Otherwise review only.
 

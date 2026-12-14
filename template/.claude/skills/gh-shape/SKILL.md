@@ -178,7 +178,7 @@ every question through `AskUserQuestion`:
   "yes": one line per kit, and the kit's sources, in `notes/packs.md`; `/gh-design` moves them into
   *Security kits* and *Approved stack* (rule 5).
   A kit whose tools are not installed (e.g. Slither) names them; they are approved in design
-  with the stack. Kits only add methods to build:security; they never enable a plugin or a hook.
+  with the stack. Kits only add methods to the security step; they never enable a plugin or a hook.
 
 ## 3. Lane
 
@@ -303,6 +303,22 @@ gate session of `acceptance.md` in `plannotator` (open it once the check is back
 separate round of questions; `nothing important left` → the approval alone. Rerun `criteria`
 after any edit.
 
+**Drafts while the owner reads** (WORKFLOW.md rule 9). In the same message as `plan-checker`,
+start the `planner` agent with `run_in_background`, brief `drafts`: the change name, and that
+it writes **only** `openspec/changes/<name>/notes/drafts/` (the stage is still `shape`, so
+`design.md` and `test-plan.md` stay closed): `design.md` — part 1 of `/gh-design` as far as it
+does not need the stack (domain model, interfaces in plain terms, the profile topics that do
+not depend on a technology, observability, rollout, threats), with the decisions marked as
+recommendations; `test-plan.md` — one row per check of `acceptance.md` (mandatory and the
+technical ones the criteria count), its scenario and the level, without commands. Lane Q
+(`plan_checker = off`) still gets the drafts. Say it on the card in one plain line ("Meanwhile
+an agent drafts the design and the test plan from these checks; a change you make here
+updates or discards them"). It hands back a few lines; do not read the drafts now.
+
 After approval: write the answers in (and remove `## Questions`), the final check marks,
 `Status: accepted by owner, <date>, G1` in `## Status` of `acceptance.md`,
-`printf 'design\n' > .claude/phase`, next command `/gh-design`.
+`printf 'design\n' > .claude/phase`, next command `/gh-design`. If the owner's answers
+changed what the drafts rest on (a criterion or a mandatory check added, removed or changed;
+the scope or the lane), delete `notes/drafts/` or the affected draft and say so on the
+closing card ("the design draft was discarded: the scope changed"); otherwise the card says
+they are kept for `/gh-design`.

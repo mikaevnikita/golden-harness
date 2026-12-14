@@ -375,6 +375,55 @@ class AgentTests(unittest.TestCase):
         self.assertIsNotNone(guard_paths.decide("src/app.py", "build:green", CH, paths=PY,
                                                 agent="skeleton-builder"))
 
+    def test_skeleton_builder_builds_ahead_in_design(self):
+        for rel in ("src/app.py", ".claude/gh/paths.ini", ".github/workflows/ci.yml",
+                    "Makefile", "tests/test_smoke.py", "ruff.toml"):
+            with self.subTest(rel=rel):
+                self.assertIsNone(guard_paths.decide(rel, "design", CH, paths=PY,
+                                                     agent="skeleton-builder"))
+                self.assertIsNone(guard_paths.decide(rel, "design", CH, paths=PY,
+                                                     agent="gh:skeleton-builder"))
+        # only skeleton-builder: not the main session, not another subagent
+        for agent in ("", "planner", "general-purpose", None):
+            with self.subTest(agent=agent):
+                self.assertIsNotNone(guard_paths.decide("src/app.py", "design", CH, paths=PY,
+                                                        agent=agent))
+        # it follows design:skeleton's rules: the contract stays the main session's
+        self.assertIsNotNone(guard_paths.decide("api/openapi.yaml", "design", CH, paths=PY,
+                                                agent="skeleton-builder"))
+        self.assertIsNone(guard_paths.decide("api/openapi.yaml", "design", CH, paths=PY,
+                                             agent=""))
+        self.assertEqual(guard_paths.acting_stage("design", "skeleton-builder"), "design:skeleton")
+        self.assertEqual(guard_paths.acting_stage("design", ""), "design")
+        self.assertEqual(guard_paths.acting_stage("design:plan", "skeleton-builder"), "design:plan")
+
+    def test_drafts_are_written_in_the_stage_before_their_documents(self):
+        # shape: drafts of design and of the test plan go to notes/drafts/, by any subagent
+        for agent in ("", "planner", "general-purpose"):
+            self.assertIsNone(guard_paths.decide(f"{C}/notes/drafts/design.md", "shape", CH,
+                                                 paths=PY, agent=agent))
+        self.assertIsNotNone(guard_paths.decide(f"{C}/design.md", "shape", CH, paths=PY,
+                                                agent="planner"))
+        # verify: the release drafts, nothing else of release
+        for rel in ("README.md", "CHANGELOG.md", "pr.md", "living-docs.md"):
+            self.assertIsNone(guard_paths.decide(f"docs/release/{CH}/drafts/{rel}", "verify",
+                                                 CH, paths=PY, agent="general-purpose"))
+        for rel in ("README.md", "CHANGELOG.md", f"docs/release/{CH}/pr.md",
+                    "openspec/architecture.md", f"docs/release/other/drafts/pr.md"):
+            with self.subTest(rel=rel):
+                self.assertIsNotNone(guard_paths.decide(rel, "verify", CH, paths=PY,
+                                                        agent="general-purpose"))
+
+    def test_review_and_security_share_build_review(self):
+        for agent in ("reviewer", "ui-reviewer", "security-auditor", ""):
+            self.assertIsNone(guard_paths.decide(f"docs/build/{CH}/security-1.md",
+                                                 "build:review", CH, paths=PY, agent=agent))
+        # review of a finished wave while the next one builds: reports only
+        self.assertIsNone(guard_paths.decide(f"docs/build/{CH}/review-1.md", "build:green",
+                                             CH, paths=PY, agent="reviewer"))
+        self.assertIsNotNone(guard_paths.decide("src/app.py", "build:green", CH, paths=PY,
+                                                agent="reviewer"))
+
     def test_timing_state_is_never_edited(self):
         self.assertIn("never edited", guard_paths.decide(".claude/timing.json", "idle", None))
 
@@ -486,6 +535,16 @@ class MainTests(unittest.TestCase):
     def test_main_session_still_builds_the_skeleton(self):
         self.build_stage("design:skeleton")
         self.assertEqual(self.run_hook(os.path.join(self.root, "src/x.py")).returncode, 0)
+
+    def test_skeleton_builder_builds_ahead_while_design_is_written(self):
+        self.build_stage("design")
+        ci = os.path.join(self.root, ".github/workflows/ci.yml")
+        self.assertEqual(self.run_hook(ci, agent="skeleton-builder").returncode, 0)
+        # linter config without a suppression check: a set-up stage's write
+        self.assertEqual(self.run_hook(os.path.join(self.root, "src/x.py"), "x = 1  # noqa\n",
+                                       agent="skeleton-builder").returncode, 0)
+        self.assertEqual(self.run_hook(ci).returncode, 2)
+        self.assertEqual(self.run_hook(ci, agent="planner").returncode, 2)
 
     def test_test_writer_fixes_only_the_named_test_in_green(self):
         self.build_stage("build:green")

@@ -109,6 +109,29 @@ def settings(change):
     return lines
 
 
+def listing(rel):
+    try:
+        return sorted(os.listdir(os.path.join(ROOT, rel)))
+    except OSError:
+        return []
+
+
+def draft_lines(phase, change, base):
+    """Work done in the background while the owner answers (rule 9), so a resumed session
+    knows it is there."""
+    lines = []
+    drafts = listing(f"{base}/notes/drafts")
+    if drafts and phase in ("shape", "design", "design:skeleton", "design:plan"):
+        lines.append(f"Drafts written while G1 was open: {base}/notes/drafts/ ({', '.join(drafts)}); "
+                     "moved into design and the test plan after G1, discarded if the answer "
+                     "changed their basis.")
+    release = f"docs/release/{change}/drafts"
+    if listing(release) and (phase in ("verify", "release") or phase.startswith("build:")):
+        lines.append(f"Release drafts: {release}/ ({', '.join(listing(release))}); "
+                     "/gh-release uses them on PASS, a fix round updates or discards them.")
+    return lines
+
+
 def summary():
     phase = (read(".claude/phase") or "missing").strip()
     change = (read(".claude/change") or "").strip()
@@ -120,6 +143,9 @@ def summary():
         lines.append("Amend window open (gh_phase.py amend): finish the named files, then "
                      "`python3 -I .claude/gh/scripts/gh_phase.py amend done`; "
                      "files in .claude/amend.")
+    if phase == "build:security":
+        lines.append("Stage build:security is the older word for the security step: it now runs "
+                     "in build:review beside the reviewer (/gh-build section 2); continue there.")
     if phase == "init":
         lines.append("Workflow not set up yet: run /gh-shape to describe the first change "
                      "(it sets OpenSpec up first).")
@@ -143,6 +169,7 @@ def summary():
                      f"{lane_settings.get('plan_checker', 'on')}; verify "
                      f"{lane_settings.get('verify', 'full')} "
                      f"(`gh_quality.py lane get <key>`, `lane list`).")
+    lines += draft_lines(phase, change, base)
     tasks = read(f"{base}/tasks.md")
     if tasks is None:
         lines.append("Tasks: tasks.md not written yet.")

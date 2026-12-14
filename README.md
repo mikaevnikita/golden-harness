@@ -80,6 +80,8 @@ flowchart LR
   and their checks, then the design and the work plan on one card, then the whole diff, once. Everything in between runs on its own.
 - **Agents with narrow jobs.** 12 subagents: `test-writer` writes the tests, `implementer` makes
   them pass and never touches tests, `reviewer` and `security-auditor` only write reports.
+- **Nothing waits that does not have to.** While you read a gate, agents draft the next stage
+  (design and test plan, the skeleton, the release texts); review and security run side by side.
 - **Hooks and gates enforce the order.** A path guard lets each stage write only its own files.
   Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation, spec
   validation. "Done" means the gate is green.

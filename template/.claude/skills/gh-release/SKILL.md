@@ -19,6 +19,12 @@ test), for an owner in a hurry. Then `printf 'verify\n' > .claude/phase`, do the
 `/gh-verify` steps in the chosen form and, on PASS, continue here. Any other stage: stop and
 say which stage we are in.
 
+**Drafts from verify.** When `docs/release/<name>/drafts/` holds the drafts verify wrote
+(`README.md` or `README.diff.md`, `CHANGELOG.md`, `pr.md`, `living-docs.md`), steps 1 and 4
+start from them instead of from scratch: check each against the code on the branch and the
+latest verify round (a draft older than a fix round is rewritten, not trusted), then move it
+into place. Delete the drafts folder after step 4 (`docs/release/` never goes to the PR anyway).
+
 Documents (living docs) are in the documents language (`owner.documents`); the commit, the PR
 title and description and CHANGELOG in the commits language (`owner.commits`, English when
 unset; type and scope of the Conventional Commit stay English); README in the language it is

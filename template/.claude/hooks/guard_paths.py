@@ -16,7 +16,10 @@ matches `code`.
 
 Stages that set the project up — `init` (the first /gh-shape: languages, channel, OpenSpec)
 and `design:skeleton` (after the first design, before G2: layout, paths, commands, CI, a green skeleton) —
-are the only ones that write linter, type checker and CI configuration.
+are the only ones that write linter, type checker and CI configuration. Once the stack is
+chosen, `skeleton-builder` may build the skeleton while the rest of design is written: in
+`design` its writes follow the rules of `design:skeleton` (AHEAD). In `verify` the release
+drafts go to `docs/release/<change>/drafts/` beside the checks.
 
 Content rules (deterministic, on the text a write adds; .claude/ and the set-up
 stages are exempt):
@@ -177,12 +180,16 @@ ALLOWED = {
     "build:scaffold": REPORTS,
     "build:red": REPORTS,
     "build:green": REPORTS,
+    # Review and security run side by side in build:review (both write reports only).
     "build:review": REPORTS,
+    # The older word for the security step, kept so a change started before 2.2 resumes.
     "build:security": REPORTS,
     "build:e2e": REPORTS,
     # The amend window: only the files gh_phase.py opened (.claude/amend).
     gh_phase.AMEND_STAGE: [],
-    "verify": ["docs/verify/{change}/*"],
+    # The verify report; beside the checks, the release drafts (README, CHANGELOG, pr.md, the
+    # living-doc merges) that /gh-release uses on PASS.
+    "verify": ["docs/verify/{change}/*", "docs/release/{change}/drafts/*"],
     # README/CHANGELOG, merging the design delta into the living docs, release notes.
     "release": ["README.md", "CHANGELOG.md", "openspec/architecture.md",
                 "openspec/security-model.md", ".gitignore", "docs/release/{change}/*"],
@@ -203,6 +210,10 @@ AGENT_GROUPS = {"domain-scaffolder": ("code", "build"), "implementer": ("code", 
 # them with paths and reads back a short summary, so its own context stays small). The main
 # session may still write them itself (the fallback); any other subagent is refused.
 STAGE_WRITERS = {"design:skeleton": ("skeleton-builder",), "design:plan": ("planner",)}
+# A subagent that does a later stage's work ahead of it (rule 9): once the stack is chosen,
+# skeleton-builder builds the skeleton while the rest of design is written, so in `design` it
+# writes what `design:skeleton` allows (and only it, not the main session).
+AHEAD = {("design", "skeleton-builder"): "design:skeleton"}
 # A test the implementer proved defective, one path per line, written through the shell by the
 # orchestrator: test-writer may fix it in build:green without going back to build:red.
 TEST_FIX_FILE = ".claude/test-fix"
@@ -252,6 +263,14 @@ DRAFT_WRITERS = {"autotests": "autotest-writer", "loadtests": "loadtest-writer"}
 DRAFT_STAGES = {"autotests": "stages.autotests", "loadtests": "stages.load"}
 
 
+def acting_stage(phase, agent):
+    """The stage whose rules a write follows: `phase`, or the later stage a subagent works
+    ahead in (AHEAD)."""
+    if agent:
+        return AHEAD.get((phase, agent.rsplit(":", 1)[-1]), phase)
+    return phase
+
+
 def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None, test_fix=(),
            drafts=(), window=()):
     """Return None if `rel` may be written in `phase`, else the reason it may not.
@@ -265,6 +284,7 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
     paths = paths or {}
     if phase not in ALLOWED:
         return f"unknown stage '{phase}' in .claude/phase."
+    phase = acting_stage(phase, agent)
     if change and not CHANGE_NAME.match(change):
         return f"invalid change name '{change}' in .claude/change (kebab-case only)."
     if matches(rel, ALWAYS_BLOCKED + list(readonly)):
@@ -655,6 +675,7 @@ def main():
     if phase == gh_phase.AMEND_STAGE:
         window = tuple((gh_phase.read_window(root) or {}).get("files") or ())
     test_fix = read_patterns(root, TEST_FIX_FILE)
+    phase = acting_stage(phase, subagent(event))
     reason = decide(rel, phase, change,
                     read_patterns(root, ".claude/protected-interfaces.txt"),
                     read_patterns(root, ".claude/readonly-files.txt"),

@@ -20,7 +20,7 @@ For services exposing an HTTP API (profile `backend`, and a `worker` that serves
 ## Tooling
 - Rule 1–2: the contract linter (`make -f .claude/gh/gh.mk contract`) and contract tests (e.g. Schemathesis, or
   response validation against `api/openapi.yaml` in the interface tests).
-- Rule 3: the `insecure-defaults` audit in build:security.
+- Rule 3: the `insecure-defaults` audit in the security step.
 - Rule 4: Semgrep SQL-injection rules (`static-analysis` plugin), the linter's security rules
   (ruff `S608`, gosec `G201/G202`); otherwise review only.
 

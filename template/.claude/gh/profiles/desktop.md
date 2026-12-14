@@ -80,7 +80,7 @@ Design part 1, topic 4:
 ## Quality keys meaning
 - `tests.scope`, `tests.coverage_*`, `tests.mutation`, `process.tdd_cycle`: as in WORKFLOW.md.
 - `tests.integration`: the `platform` adapters on the real OS, run on all three CI runners.
-- `stages.security`: build:security with `.claude/gh/rules/desktop/ipc-security.md` and
+- `stages.security`: the security step with `.claude/gh/rules/desktop/ipc-security.md` and
   `.claude/gh/rules/desktop/packaging-signing.md`.
 - `stages.autotests`: **black-box E2E through the UI** of the built app on each target OS.
 - `stages.load`: **performance budgets**: startup time to the first usable window, memory at

@@ -133,7 +133,7 @@ new tests.
 - `tests.coverage_domain` / `tests.mutation`: on `domain` (and `state` if design says so);
   Stryker for mutation.
 - `tests.coverage_other`: the rest, components included.
-- `stages.security`: build:security with `.claude/gh/rules/web/web-security.md` as the checklist.
+- `stages.security`: the security step with `.claude/gh/rules/web/web-security.md` as the checklist.
 - `stages.autotests`: **black-box E2E through the UI** (Playwright) against the running app,
   written by `autotest-writer` from the specs, with axe checks on the screens it visits.
 - `stages.load`: **performance budgets**: bundle size per route, Core Web Vitals in Lighthouse

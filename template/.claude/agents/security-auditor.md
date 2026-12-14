@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: build:security, if approved. Read-only check of the change against the project's own rules (WORKFLOW.md, enabled rule packs), the invariants in openspec/security-model.md and the design's threat-model delta, plus edge cases and their tests. Writes only its candidate list; the orchestrator verifies.
+description: build:review, beside the reviewer, if security is approved. Read-only check of the change against the project's own rules (WORKFLOW.md, enabled rule packs), the invariants in openspec/security-model.md and the design's threat-model delta, plus edge cases and their tests. Writes only its candidate list; the orchestrator verifies.
 tools: Read, Grep, Glob, Bash, Write
 model: inherit
 ---

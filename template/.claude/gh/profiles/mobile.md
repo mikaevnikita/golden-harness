@@ -100,7 +100,7 @@ does not count them as new tests.
   with the mobile tools above.
 - `tests.integration`: the local database and the generated client against a real backend in
   Docker (or a contract mock server), on the JVM or a simulator.
-- `stages.security`: build:security with `.claude/gh/rules/mobile/security.md` and
+- `stages.security`: the security step with `.claude/gh/rules/mobile/security.md` and
   `.claude/gh/rules/mobile/secure-storage.md`; MobSF static scan.
 - `stages.autotests`: **black-box E2E through the UI** on a simulator/emulator (Maestro,
   Detox, XCUITest, Espresso), written by `autotest-writer` from the specs.

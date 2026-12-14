@@ -1,6 +1,6 @@
 ---
 name: gh-verify
-description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones) plus the full quality gate, report in docs/verify/<change>/round-N/. PASS goes to release; findings go to /gh-fix (G3).
+description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones) plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to /gh-fix (G3).
 disable-model-invocation: true
 ---
 
@@ -33,16 +33,33 @@ owner whether to commit before verifying: release squashes the change's branch i
    (`trace_check.py done`).
    Autotests and load use separate Docker Compose project names so they do not collide. A
    perf target missed while autotests were running is rerun alone before it counts as FAIL.
-4. Meanwhile run the quality gate yourself: `make -f .claude/gh/gh.mk gate-verify` (gate-task + the full domain
+4. **Release drafts, in the same message** (one more Agent call, `general-purpose` with
+   `run_in_background`; skip it in lane S and for a fast verify). Brief it with paths: the
+   change, `.claude/skills/gh-release/SKILL.md` steps 1 and 4 as the method, the languages
+   (`owner.commits`, `owner.documents`), and the rule that it writes **only**
+   `docs/release/<name>/drafts/` (the guard refuses anything else in verify) and runs nothing
+   that changes code:
+   - `README.md` — the whole README as it should read after the change (or `README.diff.md`
+     with the sections to change, when the README is long);
+   - `CHANGELOG.md` — the entry for this change;
+   - `pr.md` — the commit and the PR description by `.claude/gh/pr-template.md` (no "Try it":
+     `/gh-release` runs the commands itself);
+   - `living-docs.md` — what from `design.md` merges into `openspec/architecture.md` and
+     `openspec/security-model.md`, as the text to insert and where.
+   It hands back a few lines (files, open points). On PASS `/gh-release` starts from these
+   files; on findings they wait for the fix round (`/gh-fix` B) and are updated by the next
+   verify's drafting run. A re-run of verify on the same commit keeps them.
+5. Meanwhile run the quality gate yourself: `make -f .claude/gh/gh.mk gate-verify` (gate-task + the full domain
    mutation) into `quality.log`; it is the `quality` row of the summary.
    It also checks that every task is `[x]` (`trace_check.py done`); mutation runs only when the
    change's `tests.mutation` is above 0.
-5. Write `summary.md`: one row per check (PASS / FAIL / skipped, report link), then the findings
+6. Write `summary.md`: one row per check (PASS / FAIL / skipped, report link), then the findings
    with IDs `V-N-k` (check, scenario ID, evidence, first guess of the cause), conclusion on top
    and a final summary line at the bottom.
 
-PASS (every check that ran) → **T12**: `printf 'release\n' > .claude/phase`, card, next command
-`/gh-release`.
+PASS (every check that ran) → **T12**: wait for the release drafts if they are still running,
+`printf 'release\n' > .claude/phase`, card (one line: the release drafts are ready), next
+command `/gh-release`.
 
 Every card of this stage lists the rulings made since the last gate (`notes/rulings.md`). Before the card run `plan-checker` with the brief `rulings`, the change and the
 commit of the last gate; every `ask` line becomes a decision on the card (keep the ruling /

@@ -54,7 +54,7 @@ The only description of lane S: WORKFLOW.md, the README and `/gh-build` point he
    `test-plan.md`. A G2s rejection that widens the scope → lane M (T15).
 6. `printf 'build:red\n' > .claude/phase` and continue as `/gh-build`, with these differences:
    no scaffold (unless the fix adds an interface); RED is the reproducing test; review as
-   usual; security only if `stages.security` is yes; e2e only the affected autotests, no load. Then
+   usual, with security beside it (one fix round for both) only if `stages.security` is yes; e2e only the affected autotests, no load. Then
    `/gh-verify` and G4 in `/gh-release` (archive with `--skip-specs`). For `perf` the G4 card
    shows **before and after** from the same measurement as step 2 (plan, time, query count),
    saved in `docs/release/<name>/perf.md`.
@@ -84,5 +84,8 @@ rounds).
    finding and the scenario); `printf 'build:red\n' > .claude/phase` and continue as
    `/gh-build` (T13): fixes checked by the gates, with no new review and no review of the
    fix diff (with a `domain/fintech` or `domain/crypto` pack the fixes of security findings get
-   the `security-auditor` fix-check of `/gh-build` section 3), autotests and load rewritten only
-   for test defects, then `/gh-verify`.
+   the `security-auditor` fix-check of `/gh-build` section 2), autotests and load rewritten only
+   for test defects, then `/gh-verify`. The release drafts the failed verify left in
+   `docs/release/<name>/drafts/` are not used as they are: the next verify's drafting
+   subagent updates them to the fixed code, and deletes a draft a fix made wrong (one that
+   names behaviour that changed).

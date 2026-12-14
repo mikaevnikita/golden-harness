@@ -46,7 +46,7 @@ https://owasp.org/www-project-smart-contract-top-10/) and the Solana/Anchor secu
 - Slither (`slither .` in `make -f .claude/gh/gh.mk lint`, findings triaged; accepted ones in
   `.claude/gh/suppressions.txt` with an ADR), solhint, `forge fmt --check`.
 - Aderyn or Mythril optionally; `cargo clippy` and Anchor's account checks for Solana.
-- Rules 5, 7: review only, plus `security-auditor` in build:security (always on for this
+- Rules 5, 7: review only, plus `security-auditor` in the security step (always on for this
   profile).
 
 ## Review checklist

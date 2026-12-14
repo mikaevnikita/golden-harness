@@ -123,7 +123,7 @@ gate-verify: gh-change gate-quality gate-contract
 	$(call gh-checks,lint types arch test $(gh-mutate))
 	$(OPENSPEC) validate $(CHANGE) --strict
 
-## gate-security: the latest build:security report has every part of the fp-check method for
+## gate-security: the latest security report (build:review) has every part of the fp-check method for
 ## every candidate (standard, or deep while a fintech or crypto pack is enabled)
 gate-security: gh-change
 	$(PYTHON) .claude/gh/scripts/security_check.py report --change $(CHANGE)

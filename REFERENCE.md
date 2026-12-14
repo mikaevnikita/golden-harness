@@ -170,7 +170,9 @@ The first `/gh-shape` asks which it is.
 │                             security-auditor, autotest-writer, loadtest-writer,
 │                             check-acceptance, check-autotests, check-perf, plan-checker,
 │                             skeleton-builder, planner (they write design:skeleton and
-│                             design:plan so the main session keeps its context)
+│                             design:plan so the main session keeps its context; the planner
+│                             drafts in notes/drafts/ while G1 is open, the skeleton is built
+│                             ahead in design once the stack is chosen)
 ├── skills/gh-*/              the /gh-* commands
 ├── hooks/                    guard_paths.py (writable paths per stage), session_start.py;
 │                             SubagentStart/Stop run gh_timing.py hook
@@ -234,12 +236,12 @@ Run `/gh-status` whenever you are unsure what comes next.
 
 | Command | Stage | You do | Result |
 |---|---|---|---|
-| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane, the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md` |
+| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane, the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md`; while you read, drafts of the design and the test plan in `notes/drafts/` (discarded if your answer changes their basis) |
 | `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
-| (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton; shown on the G2 card |
+| (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton (built in the background as soon as the stack is chosen); shown on the G2 card |
 | `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode: iteratively, at-once or waves), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:`, `blocked by:` and `Files:` per task (`trace_check.py waves` groups them into parallel waves) |
-| `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task → review → security → autotests ∥ load tests, each step checked by a machine gate |
-| `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` |
+| `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task (or per wave) → review ∥ security with one fix round for both (in waves the review of finished waves starts while the next builds) → autotests ∥ load tests, each step checked by a machine gate |
+| `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/`; meanwhile the release drafts (README, CHANGELOG, `pr.md`, living-doc merges) in `docs/release/<change>/drafts/`, used by `/gh-release` on PASS |
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
 | `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it"; after approval archive, push and PR |
 | `/gh-explain [question]` | any | — | a plain-language explanation of how something works, with `file:line` links; long ones in `docs/explain/` |
@@ -380,7 +382,9 @@ the requirement and scenario names, which give the scenario IDs
   come from `.claude/gh/paths.ini`, so any language works. Examples:
   - in `build:red`, only the `tests` globs (also `*_test.go` next to the code);
   - in `build:green`, code, but not tests, the contract or protected interfaces;
-  - review and security write only reports.
+  - review and security write only reports (both in `build:review`, side by side);
+  - in `design`, only `skeleton-builder` writes the skeleton's paths (built ahead once the
+    stack is chosen); in `verify`, the release drafts go to `docs/release/<change>/drafts/`.
 
   `openspec/specs/` and the archive change only through `openspec archive`. `.claude/gh/vendor/` and the
   state files are never edited by tools. The guard also reads what is written: it refuses
