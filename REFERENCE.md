@@ -162,7 +162,9 @@ The first `/gh-shape` asks which it is.
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
-│   │                         gh_timing.py (time per stage and subagent), with their tests
+│   │                         gh_timing.py (time per stage and subagent),
+│   │                         harness_lint.py (static checks of the workflow's own files),
+│   │                         with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy
 │   └── install.ini, installed.txt   what was installed (written by the installer)

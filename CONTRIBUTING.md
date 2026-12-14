@@ -22,6 +22,12 @@ Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welc
 
    They use only Python 3.9+ and the standard library. They must never touch your real
    `~/.claude`; CI runs them with a throwaway `HOME`.
+   They include `harness_lint.py`, a static check of the template itself: agent and skill
+   frontmatter, `gh-*` skills at most 500 lines, every `.claude/...`, `openspec/...` and
+   `vendor/...` path the documents name exists, every script that `settings.json` and
+   `gh.mk` run exists, every agent named has a file and every file is named, and the rule
+   packs keep their four sections. A file the workflow writes only while it runs goes to
+   `RUNTIME` in the script.
 3. After changing the schema in `template/openspec/schemas/tdd-clean/`, run
    `openspec schema validate tdd-clean`.
 
