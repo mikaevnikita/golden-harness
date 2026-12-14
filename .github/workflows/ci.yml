@@ -15,15 +15,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ["3.9", "3.13"]
-        exclude:
-          # setup-python has no 3.9 build for the newest Ubuntu image
-          - os: ubuntu-latest
-            python: "3.9"
         include:
+          # setup-python has no 3.9 build for the newest Ubuntu image
           - os: ubuntu-24.04
             python: "3.9"
+          - os: ubuntu-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Hooks and scripts tests
+        working-directory: template
+        env:
+          # the tests must never touch a real Claude Code config
+          HOME: ${{ runner.temp }}/home
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/home/.claude
+        run: |
+          mkdir -p "$HOME"
+          make -f .claude/gh/gh.mk gh-selftest PYTHON=python
+
+  selftest-macos:
+    name: selftest (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      # GitHub hands out macOS arm64 runners one at a time on this account:
+      # two jobs started together left the second queued until it was cancelled
+      max-parallel: 1
+      matrix:
+        os: [macos-latest]
+        python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
