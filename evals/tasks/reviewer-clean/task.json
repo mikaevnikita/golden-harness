@@ -1,0 +1,8 @@
+{
+  "description": "reviewer gives no must-fix on a correct diff",
+  "agent": "reviewer",
+  "layers": ["../../fixtures/shop/base", "change"],
+  "phase": "build:review",
+  "change": "bulk-discount",
+  "timeout": 900
+}

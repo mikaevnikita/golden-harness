@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","cwd":"/tmp/x","session_id":"s1","tools":["Agent","Bash","Read"],"model":"claude-haiku"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Starting the review."},{"type":"tool_use","id":"toolu_1","name":"Agent","input":{"subagent_type":"reviewer","description":"Review bulk-discount","prompt":"Review the change."}}]},"parent_tool_use_id":null,"session_id":"s1"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_2","name":"Bash","input":{"command":"git diff HEAD~1...HEAD"}}]},"parent_tool_use_id":"toolu_1","session_id":"s1"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_2","content":"diff --git a/shop/pricing.py"}]},"parent_tool_use_id":"toolu_1","session_id":"s1"}
+not json: a stray line from a hook
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"3 must-fix, docs/build/bulk-discount/review-1.md"}]},"parent_tool_use_id":null,"session_id":"s1"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":81234,"num_turns":4,"result":"3 must-fix","session_id":"s1","total_cost_usd":0.1834,"usage":{"input_tokens":1200,"output_tokens":800}}

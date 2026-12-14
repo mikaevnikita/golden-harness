@@ -42,6 +42,8 @@ Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welc
    `RUNTIME` in the script.
 3. After changing the schema in `template/openspec/schemas/tdd-clean/`, run
    `openspec schema validate tdd-clean`.
+4. Before a major release, or after changing an agent's prompt or the default models, run the
+   behaviour evals by hand (paid, on your own Claude login): see `evals/README.md`.
 
 ## Pull requests
 

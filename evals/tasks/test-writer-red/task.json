@@ -1,0 +1,8 @@
+{
+  "description": "test-writer: a new test fails on the original code, all pass on a correct fix, every planted mutant is killed, no production code changed",
+  "agent": "test-writer",
+  "layers": ["../../fixtures/shop/base"],
+  "phase": "build:red",
+  "change": "bulk-discount",
+  "timeout": 900
+}
