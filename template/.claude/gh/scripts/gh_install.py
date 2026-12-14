@@ -72,7 +72,8 @@ WRITES = (".claude", "openspec")  # every path apply/update may change (+ .gitig
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
 STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix",
                ".claude/amend", ".claude/phase-log", ".claude/timing.json",
-               ".claude/wave", ".claude/wave-agents.json", ".claude/wave-agents.lock"]
+               ".claude/wave", ".claude/wave-agents.json", ".claude/wave-agents.lock",
+               ".claude/done-gate.json", ".claude/done-gate.lock"]
 OPENSPEC_CONFIG = "openspec/config.yaml"
 # Everything of the workflow besides its engine and project files: listed in
 # .git/info/exclude, never committed. A test checks each one against the default *Release
@@ -89,7 +90,8 @@ MODEL_KEYS = ("model", "effortLevel", "autoCompactWindow")  # gh_models.py write
 BLOCK_START = "# >>> golden-harness (managed by gh_install.py; do not edit inside)"
 BLOCK_END = "# <<< golden-harness"
 REQUIRED_HOOKS = (".claude/hooks/guard_paths.py", ".claude/hooks/session_start.py")
-OUR_HOOKS = REQUIRED_HOOKS + (".claude/gh/scripts/gh_timing.py",)  # timing: optional for doctor
+OUR_HOOKS = REQUIRED_HOOKS + (".claude/gh/scripts/gh_timing.py",  # timing, done gate: optional for doctor
+                              ".claude/hooks/done_gate.py")
 OUR_MARKETPLACES = ("trailofbits-vendored", "mattpocock-vendored")
 MANIFESTS = {  # build files that tell the stack, for the setup card
     "package.json": "Node", "pyproject.toml": "Python", "requirements.txt": "Python",

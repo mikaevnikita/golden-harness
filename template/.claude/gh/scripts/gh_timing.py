@@ -9,7 +9,8 @@ Stage changes are seen after every shell command: the path guard's `post` hook
 (`.claude/hooks/guard_paths.py`) calls `observe_stage`, so a stage written by `gh_phase.py` and
 one written by `printf ... > .claude/phase` are both recorded. Subagents are timed by the
 SubagentStart and SubagentStop hooks of `.claude/settings.json` (`agent_id` pairs them; a
-resumed subagent is a new pair). What is open (the current stage, running subagents) is kept
+resumed subagent is a new pair); with the done gate installed (`.claude/hooks/done_gate.py`)
+the stop comes from it, once the subagent may really stop. What is open (the current stage, running subagents) is kept
 in `.claude/timing.json`; each finished one becomes a row of the change's `timing.md`:
 
     | what | name | start | end | duration |
@@ -44,6 +45,9 @@ HEADER = "| what | name | start | end | duration |\n|---|---|---|---|---|\n"
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ROW = re.compile(r"^\|\s*(stage|agent)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
 TOP_AGENTS = 5
+# The done gate may send a stopping subagent back to run its tests; it calls on_event itself
+# once the subagent really stops, so the SubagentStop hook here leaves the stop to it.
+DONE_GATE = ".claude/hooks/done_gate.py"
 
 
 def now():
@@ -268,7 +272,9 @@ def main(argv=None):
             event = json.load(sys.stdin)
             root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd")
                                     or root)
-            if os.path.isdir(os.path.join(root, ".claude")):
+            if os.path.isdir(os.path.join(root, ".claude")) and not (
+                    event.get("hook_event_name") == "SubagentStop"
+                    and os.path.isfile(os.path.join(root, DONE_GATE))):
                 on_event(root, event)
         except Exception:  # timing must never stop a subagent
             pass
