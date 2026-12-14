@@ -129,7 +129,7 @@ Targets come from the perf requirements in the specs.>
 
 ## Release exclusions
 
-`.claude/gh/scripts/release_clean.py` builds `pr/<change>` without these paths (globs, one per line, add
+`.claude/gh/scripts/release_clean.py` builds the PR branch (`pr/<change>`, or the team's pattern `project.branch`) without these paths (globs, one per line, add
 project-specific ones below the defaults). The PR carries code, tests, the living specs
 (`openspec/specs/`, merged by archiving the change inside the PR copy), ADRs,
 `openspec/architecture.md`, `openspec/security-model.md` and the glossary. The change's working

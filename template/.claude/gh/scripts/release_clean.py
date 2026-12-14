@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build and check the clean branch pr/<change> that colleagues review.
+"""Build and check the clean branch that colleagues review (pr/<change> by default).
 
-  build  --change C --base B [--from REF] [--worktree DIR]
-         Creates branch pr/C from B in a separate git worktree and brings over every path that
+  build  --change C --base B [--from REF] [--worktree DIR] [--branch NAME]
+         Creates the PR branch from B (`project.branch` of defaults.ini with <name> = C, e.g.
+         feature/C; pr/C when it is empty; --branch overrides) in a separate git worktree and brings over every path that
          changed between B and REF (default HEAD), except the release exclusions and files over
          the size limit (both from .claude/gh/PROJECT.md). Deleted paths are deleted. Nothing is committed:
          the changes are staged in the worktree, ready for the commit plan approved at G4. The
@@ -45,6 +46,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gh_quality  # noqa: E402  (stdlib-only sibling module)
+
 DEFAULT_LIMIT = 1024 * 1024
 UNITS = {"b": 1, "kb": 1000, "kib": 1024, "mb": 1000 ** 2, "mib": 1024 ** 2}
 SECRETS = [
@@ -62,6 +66,13 @@ GITIGNORE_MARK = "# golden-harness: workflow files and reports stay out of this 
 
 def run(cmd, cwd=None, check=True):
     return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+
+
+def pr_branch(root, change):
+    """The team's branch name for the change (`project.branch` in defaults.ini)."""
+    defaults = gh_quality.parse_ini(gh_quality.read(os.path.join(root, gh_quality.DEFAULTS_FILE)) or "")
+    value = defaults.get("project", "branch", fallback="").strip()
+    return gh_quality.pr_branch({"project.branch": value}, change)
 
 
 def load_policy(root):
@@ -131,7 +142,7 @@ def worktree_free(root, wt, branch):
 def cmd_build(args):
     root = git_root()
     patterns, limit = load_policy(root)
-    branch = f"pr/{args.change}"
+    branch = args.branch or pr_branch(root, args.change)
     wt = os.path.abspath(args.worktree or os.path.join(
         os.path.dirname(root), f"{os.path.basename(root)}.pr-{args.change}"))
     if run(["git", "rev-parse", "--verify", "--quiet", branch], cwd=root, check=False).returncode == 0:
@@ -331,6 +342,7 @@ def main(argv=None):
     b.add_argument("--base", required=True)
     b.add_argument("--from", dest="ref", default="HEAD")
     b.add_argument("--worktree")
+    b.add_argument("--branch", help="the PR branch (default: project.branch, else pr/<change>)")
     b.add_argument("--skip-specs", action="store_true",
                    help="archive without merging spec deltas (lane S)")
     for name in ("check", "verify"):

@@ -109,7 +109,7 @@ install: it is never overwritten.
 | Mode | Default for | What is committed |
 |---|---|---|
 | `local` | a repository with code, especially a team's | nothing of the workflow: its files and the change folders `openspec/changes/` are listed in `.git/info/exclude`, its hooks and plugins go to `.claude/settings.local.json`. Colleagues see only your code changes, the living specs and ADRs, and the clean PRs |
-| `shared` | a new or personal repository | the workflow is committed on `gh/*` branches, so every clone has it; the PR branches `pr/<change>` are still built without it |
+| `shared` | a new or personal repository | the workflow is committed (installed on a branch named the team's way and merged like any change), so every clone has it; the PR branches are still built without it |
 
 Switch later with `/gh-setup update --mode <other>`.
 
@@ -225,7 +225,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 | `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task → review → security → autotests ∥ load tests, each step checked by a machine gate |
 | `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` |
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
-| `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, clean `pr/<change>`, "Try it"; after approval archive, push and PR |
+| `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the clean PR branch, "Try it"; after approval archive, push and PR |
 | `/gh-explain [question]` | any | — | a plain-language explanation of how something works, with `file:line` links; long ones in `docs/explain/` |
 | `/gh-status [cancel]` | any | — | one screen: stage, change, lane, progress, next step |
 | `/gh-remove [--purge]` | any | confirm | takes the workflow out of the repository; code, `openspec/` and `CLAUDE.md` stay |
@@ -374,7 +374,7 @@ the requirement and scenario names, which give the scenario IDs
     branch), mutation score on the domain (built-in 60 %, 0 = off), coverage of the other
     layers (built-in off).
   - Lint, types and architecture contracts are clean.
-- **Clean PR.** You work on `gh/<change>`. `release_clean.py` builds `pr/<change>` without the
+- **Clean PR.** You work on `gh/<change>`. `release_clean.py` builds the PR branch — named by the team's pattern `project.branch` (asked by `/gh-setup`, e.g. `feature/<change>`; `pr/<change>` when unset) — without the
   workflow files, reports, secrets and large files. `make -f .claude/gh/gh.mk gate-release` then proves that the
   project builds and passes its tests without the workflow (mutation, autotests and load ran
   in verify on the same code and are not rerun).

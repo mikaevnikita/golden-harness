@@ -32,6 +32,8 @@ Commands (paths relative to --root, default the current directory):
   table                  the Quality decisions rows filled with the project defaults
   set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
+  branch  C              the branch colleagues see for change C (`project.branch`, a pattern
+                         with <name>, e.g. feature/<name>; default pr/<name>)
   stubs   [--change C] [--verify]
                          the targets of .claude/gh/commands.mk the effective values need that
                          are still stubs (`$(gh-todo)`, empty, a silent `true`, `:`, `exit 0`,
@@ -64,7 +66,14 @@ CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 OWNER = {"owner.chat": "text", "owner.documents": "text", "owner.commits": "text",
          "owner.channel": ["plannotator", "terminal"]}
-PROJECT = {"project.kind": ["new", "adopted"], "project.base": "ref"}
+PROJECT = {"project.kind": ["new", "adopted"], "project.base": "ref", "project.branch": "branch"}
+DEFAULT_BRANCH = "pr/<name>"
+
+
+def pr_branch(values, change):
+    """The branch colleagues see for `change`: the team's pattern (`project.branch`), with
+    `<name>` replaced by the change name; `pr/<name>` when none is set."""
+    return (values.get("project.branch") or DEFAULT_BRANCH).replace("<name>", change)
 # Allowed values from the loosest to the strictest; None = a whole percentage 0..100.
 QUALITY = {
     "process.tdd_cycle": ["task", "test"],
@@ -103,7 +112,7 @@ FLOOR_KEYS = ("tests.coverage_domain", "tests.mutation", "tests.integration")
 
 def install_mode(root):
     """`local` (workflow files untracked, settings in settings.local.json) or `shared`
-    (committed on gh/* branches); a repository without install.ini is `shared`."""
+    (committed to the repository); a repository without install.ini is `shared`."""
     m = re.search(r"^mode\s*=\s*(\w+)", read(os.path.join(root, INSTALL_FILE)) or "", re.M)
     return m.group(1) if m else "shared"
 
@@ -136,6 +145,11 @@ def validate(key, value):
         return f"unknown key {key}"
     if kind == "text":
         return None
+    if kind == "branch":
+        if "<name>" not in value:
+            return f"{key} = {value!r}: a branch pattern with <name> expected, e.g. feature/<name>"
+        value = value.replace("<name>", "x")
+        kind = "ref"
     if kind == "ref":
         if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$", value) or ".." in value:
             return f"{key} = {value!r}: a branch name expected"
@@ -351,7 +365,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command",
                         choices=["check", "get", "env", "show", "stages", "table", "set", "record",
-                                 "stubs"])
+                                 "stubs", "branch"])
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("args", nargs="*")
     parser.add_argument("--change")
@@ -386,6 +400,10 @@ def main(argv=None):
         print(f"GH_PROJECT_KIND={values.get('project.kind') or 'new'}")
         if values.get("project.base"):
             print(f"GH_BASE_BRANCH={values['project.base']}")
+    elif a.command == "branch":
+        if len(a.args) != 1:
+            parser.error("branch takes the change name")
+        print(pr_branch(values, a.args[0]))
     elif a.command == "show":
         for key in [*OWNER, *PROJECT, *QUALITY]:
             print(f"{key} = {values.get(key, '')}")

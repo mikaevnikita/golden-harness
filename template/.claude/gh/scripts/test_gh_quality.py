@@ -249,5 +249,13 @@ loadtests:
         self.assertNotIn("coverage_domain", out)
 
 
+    def test_branch_pattern(self):
+        self.assertIsNone(gh_quality.validate("project.branch", "feature/<name>"))
+        self.assertIn("<name>", gh_quality.validate("project.branch", "feature/x"))
+        self.assertIsNotNone(gh_quality.validate("project.branch", "feat/../<name>"))
+        self.assertEqual(gh_quality.pr_branch({}, "add-pay"), "pr/add-pay")
+        self.assertEqual(gh_quality.pr_branch({"project.branch": "feat/<name>"}, "add-pay"),
+                         "feat/add-pay")
+
 if __name__ == "__main__":
     unittest.main()

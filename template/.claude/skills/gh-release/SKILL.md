@@ -1,6 +1,6 @@
 ---
 name: gh-release
-description: Stage release - merge the design delta into the living docs, README and CHANGELOG, build the clean branch pr/<change> without workflow files and reports, run gate-release, prepare the Try-it commands, propose the one commit and a short PR description. Ends at G4; archive, push and PR only after approval.
+description: Stage release - merge the design delta into the living docs, README and CHANGELOG, build the clean PR branch (named the team's way) without workflow files and reports, run gate-release, prepare the Try-it commands, propose the one commit and a short PR description. Ends at G4; archive, push and PR only after approval.
 disable-model-invocation: true
 ---
 
@@ -21,7 +21,7 @@ written in (`.claude/gh/defaults.ini`).
 2. **Commit the working branch** `gh/<name>` (it is never shared): one commit "chore(gh):
    working state of <name>".
 3. **Clean branch** — `python3 -I .claude/gh/scripts/release_clean.py build --change <name> --base <base>`
-   (lane S, `skip_specs: true`: add `--skip-specs`). It creates `pr/<name>` in a separate
+   (lane S, `skip_specs: true`: add `--skip-specs`). It creates the PR branch (`<pr>` below: `python3 -I .claude/gh/scripts/gh_quality.py branch <name>`, the team's pattern, `pr/<name>` by default) in a separate
    worktree with the changed code, tests and lasting docs staged, archives the change **inside
    that worktree** so `openspec/specs/` arrives merged, and prints what it left out (the
    change's working documents, the schema, workflow files, reports, large files). Read the
@@ -68,14 +68,14 @@ each; `plan-checker` with the brief `rulings` runs before the card and each `ask
 decision on it), risks, what was left out. Open the code review of the
 worktree and `pr.md` per `.claude/gh/owner-gate.md`.
 
-- Code changes requested → remove the worktree and `pr/<name>` (nothing was archived, so
+- Code changes requested → remove the worktree and `<pr>` (nothing was archived, so
   nothing to undo) and go back with the owner's choice: **T14** (`/gh-design`) or build
   (`printf 'build:red\n' > .claude/phase` with new tasks `G4-n`).
 - Approved → add `Status: accepted by owner, <date>` to `pr.md`. Then **T16**:
   1. **Archive** on `gh/<name>`: `openspec archive <name> --yes` (lane S, `skip_specs: true`:
      `--skip-specs`), `openspec validate --all --strict`, commit "chore(gh): archive <name>".
      The clean branch needs no rebuild: it already carries the merged specs.
-  2. In the worktree make the one approved commit, `git push -u origin pr/<name>`,
-     `gh pr create --base <base> --head pr/<name>` with the description.
+  2. In the worktree make the one approved commit, `git push -u origin <pr>`,
+     `gh pr create --base <base> --head <pr>` with the description.
   3. `printf 'idle\n' > .claude/phase`, `: > .claude/change`, `rm -f .claude/fix-round`, and
      remove the worktree when the owner agrees. Card: the PR link and the next step.

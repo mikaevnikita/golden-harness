@@ -263,6 +263,13 @@ class BuildAndCheckTests(unittest.TestCase):
         self.assertEqual(self.quiet(["build", "--change", "add-pay", "--base", "main",
                                      "--worktree", self.wt])[0], 0)
 
+    def test_build_names_the_branch_by_the_team_pattern(self):
+        self.write(".claude/gh/defaults.ini", "[project]\nbranch = feature/<name>  ; team\n")
+        code, out = self.quiet(["build", "--change", "add-pay", "--base", "main",
+                                "--worktree", self.wt])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.wt, "branch", "--show-current").strip(), "feature/add-pay")
+
     def test_build_refuses_existing_branch(self):
         git(self.repo, "branch", "pr/add-pay")
         with self.assertRaises(SystemExit):

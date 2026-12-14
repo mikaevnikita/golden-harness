@@ -146,7 +146,7 @@ approved stages, checked again in verify by independent agents.
 <td valign="top">
 
 ### 📦 A clean PR
-A separate `pr/<change>` branch, one Conventional Commit and a short description from a
+A separate PR branch named the team's way (`feature/<change>`, `pr/<change>` by default), one Conventional Commit and a short description from a
 template (or your team's). No workflow files, no reports, no secrets, no "Generated with" lines.
 
 </td>

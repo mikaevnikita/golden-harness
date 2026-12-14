@@ -401,9 +401,7 @@ def make_plan(target, source, mode=None, action="apply", allow_dirty=False, lega
         problems.append(f"{len(dirty)} uncommitted change(s) in the paths the workflow writes "
                         f"({', '.join(WRITES)}): commit or stash them first (or --allow-dirty)")
     branch = git(target, "branch", "--show-current", check=False).strip()
-    if mode == "shared" and not branch.startswith("gh/"):
-        notes.append(f"shared mode on branch `{branch or 'detached'}`: commit the workflow on a "
-                     "gh/* branch (for example gh/setup)")
+    has_commits = git(target, "rev-parse", "--verify", "--quiet", "HEAD", check=False).strip() != ""
     installed = load_installed(target)
     engine = {"new": [], "same": [], "update": [], "modified": [], "conflict": [], "remove": [],
               "keep_modified": []}
@@ -460,6 +458,7 @@ def make_plan(target, source, mode=None, action="apply", allow_dirty=False, lega
         "action": action, "target": target, "source": source, "mode": mode,
         "old_mode": old_mode, "version": version_of(source),
         "installed_version": (record or {}).get("version"), "branch": branch,
+        "has_commits": has_commits, "branches": team_branches(target),
         "engine": engine, "project": project,
         "settings": {"file": settings_rel, "add": added},
         "ignore": {"file": os.path.relpath(ignore_path, target), "lines": lines},
@@ -600,6 +599,19 @@ def run_apply(plan):
               for rel in plan["shipped_engine"] if os.path.exists(os.path.join(target, rel))]
     write_text(os.path.join(target, INSTALLED_FILE), "\n".join(lines) + "\n")
     return out
+
+
+def team_branches(target, limit=40):
+    """Names of the repository's branches (local and remote), newest first: /gh-setup reads
+    the team's naming from them (feature/..., PAY-123-..., ...)."""
+    out = git(target, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)",
+              "refs/heads", "refs/remotes", check=False)
+    names = []
+    for name in out.splitlines():
+        name = name.split("/", 1)[1] if name.startswith("origin/") else name
+        if name not in names and name not in ("HEAD", "origin") and not name.startswith(("gh/", "pr/")):
+            names.append(name)
+    return names[:limit]
 
 
 # ------------------------------------------------------------------------- doctor, remove

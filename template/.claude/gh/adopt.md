@@ -62,7 +62,7 @@ work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made 
    (set `OPENSPEC_VERSION`) after the owner's "yes"; in `local` mode nothing of the workflow is
    committed, so there is no workflow CI.
 6. **Release exclusions** — check `.claude/gh/PROJECT.md` → *Release exclusions*: the team's own
-   files under `.claude/` stay in `pr/*` branches (`release_clean.py` keeps any excluded path
+   files under `.claude/` stay in the PR branches (`release_clean.py` keeps any excluded path
    unchanged since the base); add project-specific paths and the file size limit.
 
 Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2b

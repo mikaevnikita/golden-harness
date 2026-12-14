@@ -212,7 +212,7 @@ looser than the project default is the owner's call and is named as such on the 
 | `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task + every task `[x]` + full domain mutation (unless 0); trace, autotests and load are run by the check agents |
 | `gate-security` | build:security | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
-| `gate-release` | release | from a clean copy of `pr/<change>`: excluded paths, secrets, file sizes, then build, lint, types, arch, test, `openspec validate --all --strict`. Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
+| `gate-release` | release | from a clean copy of the PR branch: excluded paths, secrets, file sizes, then build, lint, types, arch, test, `openspec validate --all --strict`. Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
 
 ## 4. Workflow
 
@@ -228,7 +228,7 @@ stage.
 | `/gh-design` part 2 | `design:plan` | `test-plan.md` (Quality decisions: test scope, integration, thresholds, mutation, security / autotests / load, TDD cycle; tests per scenario; build mode), `tasks.md` with a `Demo:` per task | G2b |
 | `/gh-build [task]` | `build:*` | TDD code → review (+ `ui-reviewer` when a UI component changed) → security (if approved) → autotests ∥ load tests (if approved) | machine gates |
 | `/gh-verify` | `verify` | check-acceptance ∥ check-autotests ∥ check-perf, report in `docs/verify/<change>/round-N/` | PASS, or G3 on findings |
-| `/gh-release` | `release` | README/CHANGELOG, living docs, clean branch `pr/<change>`, "Try it", one commit and a short PR text; `openspec archive` after G4 | G4 |
+| `/gh-release` | `release` | README/CHANGELOG, living docs, the clean PR branch, "Try it", one commit and a short PR text; `openspec archive` after G4 | G4 |
 | `/gh-explain [question]` | any | a plain-language explanation of how something in the repository works, read-only; long ones in `docs/explain/` | — |
 | `/gh-status` | any | one screen: stage, change, lane, progress, next step | — |
 | `/gh-remove [--purge]` | any | takes the workflow out of the repository after a card and the owner's yes; code, `openspec/` and the root `CLAUDE.md` stay | — |
@@ -349,13 +349,15 @@ quality is held by the machine gates and the review and security agents.
 
 ## 5. Git and AI logs
 
-- Working branch `gh/<change>` holds everything, including the workflow files. Colleagues get
-  `pr/<change>` built by `.claude/gh/scripts/release_clean.py`: code, tests and the lasting
+- Working branch `gh/<change>` holds everything, including the workflow files; it is the
+  owner's own and never reviewed. Colleagues get the PR branch, named the team's way
+  (`project.branch` in `defaults.ini`, e.g. `feature/<name>`; `gh_quality.py branch <change>`
+  prints it; `pr/<change>` when unset), built by `.claude/gh/scripts/release_clean.py`: code, tests and the lasting
   documents only (living specs, ADRs, architecture, security model, glossary; the change's
   working documents never) (exclusions in `.claude/gh/PROJECT.md` → *Release exclusions*).
 - Commits in the commits language (`owner.commits`; Conventional Commits, type and scope in
   English); commit only when the owner asks or approves a
-  gate. A PR branch `pr/<change>` is **one commit** with a short description
+  gate. The PR branch is **one commit** with a short description
   (`gh-release` step 6). No `Co-Authored-By` or "Generated with" lines (the installer turns
   Claude Code's attribution off). Push and open a PR only after G4.
 - Raw AI transcripts may be a deliverable. Never edit, trim or delete anything under

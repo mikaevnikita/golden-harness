@@ -13,7 +13,7 @@ tests, Makefile and CI? Existing code and docs are kept; the workflow is added a
 `python3 -I .claude/gh/scripts/gh_install.py plan --target . --json` → `detect` lists the stack,
 build files, commands and CI it found (installed by `/gh-setup`; `.claude/gh/install.ini` says
 the mode: `local` — nothing of the workflow is committed, Claude Code settings go to
-`.claude/settings.local.json`; `shared` — committed on `gh/*` branches, `.claude/settings.json`).
+`.claude/settings.local.json`; `shared` — committed (installed on its own branch and merged the team's way), `.claude/settings.json`).
 
 0. **New or existing** — quietly, no question: tracked code outside `docs/` and dot-folders →
    `python3 -I .claude/gh/scripts/gh_quality.py set project.kind adopted` and
