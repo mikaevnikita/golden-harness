@@ -41,13 +41,15 @@ the check's output.
 
 How claude is started: `claude -p <prompt> --output-format stream-json --verbose
 --include-hook-events --setting-sources project,local --strict-mcp-config
---no-session-persistence --permission-mode bypassPermissions [--model M]`. Your user
-settings, hooks and MCP servers are left out; the harness's own hooks (path guard, timing) run
-as in a real project. `bypassPermissions` is the default because the agents run compound
-shell commands (`mkdir -p x && make ...`) that an allow-list does not match: with
-`--permission-mode acceptEdits` those are denied and the agent stops as BLOCKED. The runs
-happen in a temp folder with a tiny repository; use `acceptEdits` if you prefer to restrict
-the shell.
+--no-session-persistence --permission-mode acceptEdits --allowedTools ... [--model M]`. Your
+user settings, hooks and MCP servers are left out; the harness's own hooks (path guard, timing)
+run as in a real project.
+
+The default `acceptEdits` limits the shell to a short allow-list, so a compound command
+(`mkdir -p x && make ...`) is denied and an agent may stop as BLOCKED; the one real run so far
+passed this way. `--permission-mode bypassPermissions` lets the agents run any shell command on
+your machine (not only in the temp folder): use it only on purpose, ideally in a VM or
+container.
 
 ## Cost
 

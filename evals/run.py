@@ -32,7 +32,7 @@ import evallib  # noqa: E402
 RESULTS = os.path.join(evallib.EVALS, "results")
 # With --permission-mode acceptEdits, the tools a run may use without a prompt; anything else is
 # denied (--permission-prompts none). A compound command (`mkdir x && make ...`) matches no
-# rule and is denied, which is why the default mode is bypassPermissions.
+# rule and is denied: pass --permission-mode bypassPermissions to allow it (your choice, not a default).
 ALLOWED_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "Agent", "Task", "TodoWrite",
                  "Bash(python3 *)", "Bash(python *)", "Bash(git *)", "Bash(make *)",
                  "Bash(ls *)", "Bash(cat *)", "Bash(mkdir *)", "Bash(cd *)", "Bash(head *)",
@@ -171,9 +171,10 @@ def main(argv=None):
     p.add_argument("--keep", action="store_true", help="keep the work dirs (temp folders)")
     p.add_argument("--max-budget-usd", type=float, default=None,
                    help="passed to claude: the most one run may spend")
-    p.add_argument("--permission-mode", default="bypassPermissions",
-                   help="passed to claude (default bypassPermissions in the temp dir; the "
-                   "harness hooks still run. acceptEdits limits Bash to ALLOWED_TOOLS)")
+    p.add_argument("--permission-mode", default="acceptEdits",
+                   help="passed to claude (default acceptEdits: Bash limited to ALLOWED_TOOLS, "
+                   "compound commands denied). bypassPermissions lets the agents run any shell "
+                   "command on this machine; use it only on purpose")
     p.add_argument("--use-api-key", action="store_true",
                    help="keep ANTHROPIC_API_KEY in claude's environment (default: removed)")
     p.add_argument("--claude-bin", default="claude", help="the claude executable")
