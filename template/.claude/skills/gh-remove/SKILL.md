@@ -14,7 +14,8 @@ in `.claude/gh/installed.txt`). Never delete anything by hand, never push, never
 ## 1. Look first (read only)
 
 - `git rev-parse --show-toplevel` is this folder and `.claude/gh/install.ini` exists; else say
-  the workflow is not installed here and stop. Read `mode` from `install.ini`.
+  the workflow is not installed here and stop. `mode = shared` in `install.ini` (an install
+  from before 2.0) → say to run `/gh-setup update` first and stop.
 - The working tree is clean (`git status --porcelain` empty); else ask the owner to commit or
   stash first. Never stash or commit for them without asking.
 - Work in progress: the stage (`.claude/phase`) and the change (`.claude/change`). A stage
@@ -25,14 +26,14 @@ in `.claude/gh/installed.txt`). Never delete anything by hand, never push, never
   (`git branch --merged <base>`).
 - What stays and is the owner's: `openspec/` (specs, changes, ADRs, glossary, architecture),
   reports in `docs/build/`, `docs/verify/`, `docs/release/`, `docs/explain/`, the root
-  `CLAUDE.md`, the build files and CI, `.github/workflows/gh.yml` if it was copied.
+  `CLAUDE.md`, `.gitignore`, the build files and CI.
 
 ## 2. One card, one `AskUserQuestion`
 
-The card (about 10 lines): the mode; what goes — `.claude/gh/` (engine), `.claude/agents/` of
+The card (about 10 lines): what goes — `.claude/gh/` (engine), `.claude/agents/` of
 the workflow, `.claude/hooks/`, `.claude/rules/golden-harness.md`, `.claude/skills/gh-*`,
 `openspec/schemas/tdd-clean/`, our hooks, plugins and `attribution` in the settings file, our
-block in `.git/info/exclude` (local) or `.gitignore` (shared); files changed locally are kept
+block in `.git/info/exclude`; files changed locally are kept
 and named; what stays (section 1). Then one `AskUserQuestion` call:
 
 1. **Remove?** — "Remove the workflow (keep project files)" / "Remove everything (`--purge`:
@@ -54,16 +55,14 @@ Order matters: the hooks of this session stay loaded until Claude Code restarts 
 files that are about to go, so the removal comes last.
 
 1. Branches and reports, if chosen: `git worktree remove <path>` for each merged PR-branch
-   worktree, `git branch -d <branch>` (never `-D`); `git rm -r -q` (shared) or `rm -r` (local,
-   untracked) for the chosen report folders.
+   worktree, `git branch -d <branch>` (never `-D`); `rm -r` for the chosen report folders (untracked).
 2. `python3 -I .claude/gh/scripts/gh_install.py uninstall --target . [--purge] [--force]` in
    the same shell call as `git status --short` after it, so no further call is needed.
 
 ## 4. Finish (no more tool calls)
 
-Three to five lines from that output: what was removed and what was kept (and why); in shared
-mode the removal is uncommitted — propose one commit `chore(gh): remove golden-harness` for the
-owner to make or approve (on its own branch merged the team's way, never straight to the base branch); and
+Three to five lines from that output: what was removed and what was kept (and why); nothing
+of it was committed, so there is nothing to commit; and
 **restart Claude Code in this folder** — until then the old hooks, agents and `/gh-*` skills of
 this session are still loaded (a hook error before the restart is expected and harmless). The
 machine-wide install stays: `golden-harness uninstall` in a terminal removes it and the global

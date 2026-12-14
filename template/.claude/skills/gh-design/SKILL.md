@@ -111,7 +111,12 @@ recommendation (a new technology always counts). Everything else goes to G2a.
    significant decision (format:
    `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md`), including the
    drafts from shape that still stand, and any conflict between two enabled rule packs
-   (precedence domain > profile > common; the ADR names both rules and the winner). **With a
+   (precedence domain > profile > common; the ADR states both rules in its own words and the
+   one we follow). **ADRs go to colleagues in the PR, so write them for the team:** "we"
+   decided, and why, in the product's terms. Never the words of the workflow: no owner,
+   agent, gate (G2a, G2b, ...), rule pack, `RT:` ID, ruling, `suppressions.txt`, `.claude/`
+   path or change folder (`make -f .claude/gh/gh.mk gate-traces` catches them). A lint exception
+   says which rule, where, and why the code is right as it is. **With a
    `domain/fintech` or `domain/crypto` pack enabled, the first change writes the full threat
    model** in `openspec/security-model.md` (assets, trust boundaries, attackers, `INV-n`
    invariants, the mitigations), not only a delta.
@@ -198,10 +203,15 @@ and *Approved stack* row after G2b.
   flag on, and one test proves the flag off keeps the old behaviour (or the answer
   `design.md` names); when the flag is removed, the off tests go with it.
 - **Required tests of the enabled rule packs.** Every pack lists its tests with stable IDs
-  under `## Required tests` (`RT:<pack-path>/<slug>`). Each enabled ID gets a row (the ID, the
-  test, its level) or one line `RT:<id> — n/a: <reason>` when this change does not touch what
-  it guards (e.g. no flag in this change). `make -f .claude/gh/gh.mk gate-plan` runs
-  `.claude/gh/scripts/trace_check.py required` and fails on a missing ID or an `n/a` without a reason.
+  under `## Required tests` (`RT:<pack-path>/<slug>`). Each enabled ID gets a line in
+  `test-plan.md` → `## Required tests` that names the test proving it, as the test will be
+  called (`` `RT:common/observability/request-id` → `tests/api/test_logging.py::test_log_lines_carry_the_request_id` ``,
+  with its level), or a scenario ID when that scenario's tests prove it, or one line
+  `RT:<id> — n/a: <reason>` when this change does not touch what it guards (e.g. no flag in
+  this change). The ID stays in the plan: the test carries only its scenario ID (if any) and a
+  name that says what it checks. `make -f .claude/gh/gh.mk gate-plan` runs
+  `.claude/gh/scripts/trace_check.py required` and fails on a missing ID, a line that names no
+  test, or an `n/a` without a reason; `gate-trace` later checks the named tests exist.
 - **Per profile levels.** Each test is at a level the component's profile lists (*Test
   levels*): e.g. UI — component tests (with visual baselines once the screen is approved),
   visual regression at the breakpoints, accessibility checks (axe) per screen and state, E2E

@@ -74,8 +74,8 @@ will `git init`), start Claude Code and run:
 
 | Command | What it does |
 |---|---|
-| `/gh-setup` | copies the workflow from the machine's version: one card with what will happen and one question (install, which mode), then installs, checks and, in shared mode, commits only the workflow's files |
-| `/gh-setup update` | brings the repository to the machine's version (run `golden-harness update` first to get a newer one); your project files stay, files of the engine you changed are saved to `.claude/gh/backup/<old version>/` first |
+| `/gh-setup` | copies the workflow from the machine's version: one card with what will happen and one question (install, the team's branch names), then installs and checks; nothing is committed |
+| `/gh-setup update` | brings the repository to the machine's version (run `golden-harness update` first to get a newer one); your project files stay, files of the engine you changed are saved to `.claude/gh/backup/<old version>/` first. An install from before 2.0 that was committed for the team moves to the local one; workflow files still in git are listed with the `git rm -r --cached` command, which runs only as a separate commit on your yes |
 | `/gh-setup doctor` | checks the installation (files, hooks, settings, versions) |
 | `/gh-remove` (in the repository) | removes the workflow and its `/gh-*` skills after showing what goes; your code, specs in `openspec/` and `CLAUDE.md` stay. Restart Claude Code afterwards |
 
@@ -87,8 +87,8 @@ library only) and can be run without the skill.
 
 ### What it changes in your repository
 
-Nothing of yours. The root `CLAUDE.md`, your `Makefile` or other build files, your CI and your
-`.claude/settings.json` (in local mode) stay as they are. The workflow adds:
+Nothing of yours. The root `CLAUDE.md`, your `.gitignore`, your `Makefile` or other build
+files, your CI and your `.claude/settings.json` stay as they are. The workflow adds:
 
 - `.claude/gh/` — the engine: rules (`WORKFLOW.md`), profiles, rule packs, gates (`gh.mk`),
   scripts, vendored skills, and the project files (`PROJECT.md`, `defaults.ini`, `paths.ini`,
@@ -104,14 +104,17 @@ Later, as work goes, OpenSpec documents appear in `openspec/` (see *What goes to
 A file of yours with the same path (say, your own `.claude/agents/reviewer.md`) stops the
 install: it is never overwritten.
 
-### Two modes
+### Everything stays on your machine
 
-| Mode | Default for | What is committed |
-|---|---|---|
-| `local` | a repository with code, especially a team's | nothing of the workflow: its files and the change folders `openspec/changes/` are listed in `.git/info/exclude`, its hooks and plugins go to `.claude/settings.local.json`. Colleagues see only your code changes, the living specs and ADRs, and the clean PRs |
-| `shared` | a new or personal repository | the workflow is committed (installed on a branch named the team's way and merged like any change), so every clone has it; the PR branches are still built without it |
-
-Switch later with `/gh-setup update --mode <other>`.
+There is one way to install. Nothing of the workflow is committed: in one marked block of
+`.git/info/exclude` (a personal ignore list git never shares) it lists its files in `.claude/`
+(all of `.claude/` when the project has nothing of its own there), the stage files
+(`.claude/phase`, `.claude/change`, `.claude/fix-round`, `.claude/test-fix`),
+`openspec/changes/`, `openspec/schemas/tdd-clean/`, `openspec/config.yaml` (unless your team
+already tracks it), the reports in `docs/build/`, `docs/verify/`, `docs/release/`,
+`docs/explain/` and `.scratch/`. Hooks and plugins go to `.claude/settings.local.json`. Only
+code, tests and the lasting documents (living specs, ADRs, architecture, glossary) go to git.
+On another computer you install it again.
 
 ### New project or existing code
 
@@ -151,7 +154,7 @@ The first `/gh-shape` asks which it is.
 │   │                         smart-contract/, domain/fintech/, domain/crypto/
 │   ├── bootstrap.md          first /gh-shape; skeleton.md (new) and adopt.md (existing)
 │   ├── owner-gate.md         gate protocol; security-kits.md (opt-in security methods)
-│   ├── ci/                   ci.yml (project checks) and gh.yml (workflow checks, shared mode)
+│   ├── ci/                   ci.yml (project checks, copied with the skeleton)
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, release_clean.py, with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,

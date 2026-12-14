@@ -4,11 +4,11 @@
 Run it from the template (a checkout of golden-harness, `template/` inside it) against the
 target repository; `/gh-setup` (the global skill) does exactly that:
 
-  plan      --target DIR [--mode local|shared]   what apply / update would do (the setup card)
-  apply     --target DIR [--mode local|shared]   first install
-  update    --target DIR [--mode local|shared]   newer engine over an installed one
-  doctor    --target DIR                         is the installation complete and wired up
-  uninstall --target DIR [--purge] [--force]     take the workflow out again
+  plan      --target DIR [--for apply|update]   what apply / update would do (the setup card)
+  apply     --target DIR                        first install
+  update    --target DIR                        newer engine over an installed one
+  doctor    --target DIR                        is the installation complete and wired up
+  uninstall --target DIR [--purge] [--force]    take the workflow out again
 
 Common options: --source DIR (the template; default: the one this script lives in), --json,
 --allow-dirty (apply / update on a working tree with uncommitted changes).
@@ -23,18 +23,22 @@ Every file of the template is in one of three classes:
 - project — written once, then owned by the project: PROJECT.md, defaults.ini, paths.ini,
             commands.mk, suppressions.txt, the stage file, the protected / read-only lists,
             the glossary and the ADR index. Never replaced, never removed without --purge.
-- merge   — combined with what the target has: the Claude Code settings (hooks, the vendored
-            marketplaces and plugins) and the ignore file (one marked block).
+- merge   — combined with what the target has: the Claude Code settings in
+            .claude/settings.local.json (hooks, the vendored marketplaces and plugins) and
+            .git/info/exclude (one marked block).
 
-Modes:
-- local   (default for a repository that has code) — nothing of the workflow is committed:
-          its files are listed in .git/info/exclude, hooks and models go into
-          .claude/settings.local.json. The team sees only the code changes.
-- shared  — the workflow is committed on gh/* branches (hooks in .claude/settings.json, a
-          block in .gitignore); release_clean.py strips it from pr/* branches.
+Everything stays on this machine: nothing of the workflow is committed. The engine and project
+files and WORK_FILES (the stage files, the change documents, the reports) are listed in
+.git/info/exclude; only code, tests and the lasting documents (living specs, ADRs,
+architecture, glossary) go to git. The project's .gitignore is never touched.
+
+An install of the old `shared` mode (before 2.0: committed, hooks in .claude/settings.json, a
+block in .gitignore) is moved to this one by `update`: the .gitignore block goes, the exclude
+block is written, the hooks move to settings.local.json. Workflow files already tracked by git
+are listed with the `git rm -r --cached` command that untracks them; the installer never runs it.
 
 The root CLAUDE.md, the project's build files and CI are never touched: Claude Code loads the
-workflow from .claude/rules/golden-harness.md. Records: .claude/gh/install.ini (mode,
+workflow from .claude/rules/golden-harness.md. Records: .claude/gh/install.ini (mode = local,
 version, source, dates) and .claude/gh/installed.txt (sha256 of every engine file written;
 agents hashed without their model, effort and window lines, which gh_models.py rewrites).
 Standard library only.
@@ -62,13 +66,23 @@ PROJECT_FILES = {
 }
 SETTINGS_SOURCE = ".claude/settings.json"
 OUR_ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
-SETTINGS = {"local": ".claude/settings.local.json", "shared": ".claude/settings.json"}
-WRITES = (".claude", "openspec", ".gitignore")  # every path apply/update may change
+SETTINGS_FILE = ".claude/settings.local.json"
+WRITES = (".claude", "openspec")  # every path apply/update may change (+ .gitignore, migration)
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
-STATE_FILES = [".claude/change", ".claude/fix-round", ".claude/test-fix"]
-REPORT_DIRS = ["docs/build/", "docs/verify/", "docs/release/", "docs/explain/", ".scratch/"]
-SHARED_IGNORE = [".claude/settings.local.json", ".claude/gh/backup/", ".scratch/",
-                 "__pycache__/"]
+STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix"]
+OPENSPEC_CONFIG = "openspec/config.yaml"
+# Everything of the workflow besides its engine and project files: listed in
+# .git/info/exclude, never committed. A test checks each one against the default *Release
+# exclusions* of PROJECT.md. openspec/config.yaml is left out when the team already tracks it.
+WORK_FILES = STATE_FILES + [SETTINGS_FILE, "openspec/changes/", "openspec/schemas/tdd-clean/",
+                            OPENSPEC_CONFIG, "docs/build/", "docs/verify/", "docs/release/",
+                            "docs/explain/", ".scratch/"]
+# The old shared mode (before 2.0): hooks in the team's settings, a block in .gitignore, and the
+# workflow CI copied to .github/workflows/.
+SHARED_SETTINGS = ".claude/settings.json"
+SHARED_IGNORE_FILE = ".gitignore"
+SHARED_CI = ".github/workflows/gh.yml"
+MODEL_KEYS = ("model", "effortLevel", "autoCompactWindow")  # gh_models.py writes these
 BLOCK_START = "# >>> golden-harness (managed by gh_install.py; do not edit inside)"
 BLOCK_END = "# <<< golden-harness"
 OUR_HOOKS = (".claude/hooks/guard_paths.py", ".claude/hooks/session_start.py")
@@ -221,8 +235,7 @@ def migrate_legacy(target):
         text = read_text(path)
         if text is not None and legacy_text(text) != text:
             write_text(path, legacy_text(text))
-    for mode in SETTINGS:
-        path = ignore_file(target, mode)
+    for path in (exclude_file(target), os.path.join(target, SHARED_IGNORE_FILE)):
         text = read_text(path)
         if text and BLOCK_START in text:
             head, _, rest = text.partition(BLOCK_START)
@@ -238,9 +251,7 @@ def migrate_legacy(target):
     return notes
 
 
-def ignore_file(target, mode):
-    if mode == "shared":
-        return os.path.join(target, ".gitignore")
+def exclude_file(target):
     path = git(target, "rev-parse", "--git-path", "info/exclude").strip()
     return path if os.path.isabs(path) else os.path.join(target, path)
 
@@ -311,30 +322,66 @@ def with_block(text, lines):
     return text + "\n" if text else ""
 
 
-def ignore_lines(target, mode, engine, project):
-    """What the ignore block lists: in shared mode the workflow's caches; in local mode every
-    workflow file (folders that are wholly ours as one line)."""
-    if mode == "shared":
-        return list(SHARED_IGNORE)
+def team_claude_files(target, ours):
+    """Files of .claude/ that git tracks and that are not the workflow's (the team's own)."""
+    ours = set(ours) | set(STATE_FILES) | {SETTINGS_FILE, INSTALL_FILE, INSTALLED_FILE}
+    return [p for p in tracked(target, ".claude")
+            if p not in ours and not p.startswith((".claude/gh/", ".claude/wf/"))]
+
+
+def ignore_lines(ours, team_claude, config_ours, extra=()):
+    """What the exclude block lists: `.claude/` as one line when the team has nothing of its
+    own there, else each of our files (folders that are wholly ours as one line); then the rest
+    of WORK_FILES. Living specs, ADRs, architecture.md and the glossary stay visible."""
     lines = []
-    for rel in sorted(engine + project + STATE_FILES + [SETTINGS["local"]]):
-        parts = rel.split("/")
-        if rel.startswith(".claude/gh/"):
-            line = "/.claude/gh/"
-        elif rel.startswith(".claude/skills/"):
-            line = "/" + "/".join(parts[:3]) + "/"
-        elif rel.startswith("openspec/schemas/tdd-clean/"):
-            line = "/openspec/schemas/tdd-clean/"
-        else:
-            line = "/" + rel
-        if line not in lines:
-            lines.append(line)
-    # The change folders are working documents (never in a PR); OpenSpec's own config is ours
-    # unless the team already tracks one. Living specs, ADRs and architecture.md are committed.
-    lines.append("/openspec/changes/")
-    if not tracked(target, "openspec/config.yaml"):
-        lines.append("/openspec/config.yaml")
-    return lines + ["/" + d for d in REPORT_DIRS]
+    if team_claude:
+        for rel in sorted(ours + [w for w in WORK_FILES if w.startswith(".claude/")]):
+            if not rel.startswith(".claude/"):
+                continue
+            parts = rel.split("/")
+            if rel.startswith(".claude/gh/"):
+                line = "/.claude/gh/"
+            elif rel.startswith(".claude/skills/"):
+                line = "/" + "/".join(parts[:3]) + "/"
+            else:
+                line = "/" + rel
+            if line not in lines:
+                lines.append(line)
+        lines.append("/.claude/**/__pycache__/")
+    else:
+        lines.append("/.claude/")
+    for rel in WORK_FILES:
+        if rel.startswith(".claude/") or (rel == OPENSPEC_CONFIG and not config_ours):
+            continue
+        lines.append("/" + rel)
+    for rel in sorted(ours):  # other files of the template, outside .claude/ and our schema
+        if not rel.startswith((".claude/", "openspec/schemas/tdd-clean/")):
+            lines.append("/" + rel)
+    return lines + ["/" + rel for rel in extra]
+
+
+def tracked_work(target, ours, config_ours):
+    """Workflow files git tracks (left by the old shared mode): what `git rm -r --cached`
+    takes out of the index."""
+    paths = list(ours)
+    paths += [w for w in WORK_FILES if w != OPENSPEC_CONFIG or config_ours]
+    paths += [".claude/gh/", SHARED_CI]
+    out = set()
+    for p in paths:
+        out.update(tracked(target, p.rstrip("/")))
+    return sorted(out)
+
+
+def untrack_command(target, files):
+    """The commands that take `files` out of git, with the settings and .gitignore the
+    migration changed, as one commit's worth of staging."""
+    if not files:
+        return ""
+    cmd = "git rm -r -q --cached -- " + " ".join(files)
+    also = [p for p in (SHARED_SETTINGS, SHARED_IGNORE_FILE) if tracked(target, p)]
+    if also:
+        cmd += " && git add -A -- " + " ".join(also)
+    return cmd
 
 
 # --------------------------------------------------------------------------------- detect
@@ -375,7 +422,7 @@ def detect(target):
 
 # ----------------------------------------------------------------------------------- plan
 
-def make_plan(target, source, mode=None, action="apply", allow_dirty=False, legacy=False):
+def make_plan(target, source, action="apply", allow_dirty=False, legacy=False):
     target, source = os.path.abspath(target), os.path.abspath(source)
     problems, notes = [], []
     if not os.path.isdir(os.path.join(source, ".claude", "gh")):
@@ -392,14 +439,13 @@ def make_plan(target, source, mode=None, action="apply", allow_dirty=False, lega
         problems.append("the workflow is not installed: use apply")
     found = detect(target)
     old_mode = (record or {}).get("mode")
-    mode = mode or old_mode or ("local" if found["has_code"] else "shared")
-    if mode not in SETTINGS:
-        raise Refused("mode must be local or shared")
+    migrate = old_mode == "shared"
+    writes = WRITES + ((SHARED_IGNORE_FILE,) if migrate else ())
     # only what the installer writes must be clean: other uncommitted work is never touched
-    dirty = git(target, "status", "--porcelain", "--", *WRITES).splitlines()
+    dirty = git(target, "status", "--porcelain", "--", *writes).splitlines()
     if dirty and not allow_dirty:
         problems.append(f"{len(dirty)} uncommitted change(s) in the paths the workflow writes "
-                        f"({', '.join(WRITES)}): commit or stash them first (or --allow-dirty)")
+                        f"({', '.join(writes)}): commit or stash them first (or --allow-dirty)")
     branch = git(target, "branch", "--show-current", check=False).strip()
     has_commits = git(target, "rev-parse", "--verify", "--quiet", "HEAD", check=False).strip() != ""
     installed = load_installed(target)
@@ -439,7 +485,7 @@ def make_plan(target, source, mode=None, action="apply", allow_dirty=False, lega
         problems.append(f"{len(engine['conflict'])} file(s) of the workflow already exist with "
                         "other content (the team's own?): " + ", ".join(engine["conflict"][:8]))
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
-    settings_rel = SETTINGS[mode]
+    settings_rel = SETTINGS_FILE
     current_text = read_text(os.path.join(target, settings_rel))
     try:
         current = json.loads(current_text) if current_text else {}
@@ -447,21 +493,32 @@ def make_plan(target, source, mode=None, action="apply", allow_dirty=False, lega
         current = {}
         problems.append(f"{settings_rel} is not valid JSON: fix it first")
     added = merge_settings(current, ours)[1]
-    ignore_path = ignore_file(target, mode)
-    lines = ignore_lines(target, mode, shipped_engine, shipped_project)
-    if old_mode and old_mode != mode:
-        notes.append(f"mode changes from {old_mode} to {mode}: the {old_mode} settings and "
-                     "ignore block are taken out")
-    if found["claude_dir_tracked"] and mode == "local":
+    ours = shipped_engine + shipped_project
+    team_claude = team_claude_files(target, ours)
+    # OpenSpec's config is ours unless the team tracks it; the old shared mode committed it too
+    config_ours = migrate or not tracked(target, OPENSPEC_CONFIG)
+    tracked_files = tracked_work(target, ours, config_ours)
+    extra = [SHARED_CI] if SHARED_CI in tracked_files else []
+    lines = ignore_lines(ours, bool(team_claude), config_ours, extra)
+    if migrate:
+        notes.append("installed in the old shared mode: it moves to local (the .gitignore "
+                     "block is taken out, hooks move to .claude/settings.local.json, everything "
+                     "of the workflow goes to .git/info/exclude)")
+    if tracked_files:
+        notes.append(f"{len(tracked_files)} workflow file(s) are tracked by git; untrack them "
+                     f"in one commit of their own: {untrack_command(target, tracked_files)}")
+    if team_claude:
         notes.append(".claude/ already has committed files of the team: they stay as they are")
     return {
-        "action": action, "target": target, "source": source, "mode": mode,
+        "action": action, "target": target, "source": source, "mode": "local",
         "old_mode": old_mode, "version": version_of(source),
         "installed_version": (record or {}).get("version"), "branch": branch,
         "has_commits": has_commits, "branches": team_branches(target),
         "engine": engine, "project": project,
         "settings": {"file": settings_rel, "add": added},
-        "ignore": {"file": os.path.relpath(ignore_path, target), "lines": lines},
+        "ignore": {"file": os.path.relpath(exclude_file(target), target), "lines": lines},
+        "tracked_workflow_files": tracked_files,
+        "untrack_command": untrack_command(target, tracked_files),
         "detect": found, "problems": problems, "notes": notes,
         "shipped_engine": shipped_engine,
     }
@@ -473,7 +530,8 @@ def card(plan):
     head = {"apply": "Install", "update": "Update"}.get(plan["action"], plan["action"])
     ver = plan["version"] if plan["action"] != "update" else \
         f"{plan['installed_version']} -> {plan['version']}"
-    out = [f"{head} golden-harness {ver} into {plan['target']} (mode: {plan['mode']})"]
+    out = [f"{head} golden-harness {ver} into {plan['target']} (everything stays on this "
+           "machine; only code, tests and lasting docs go to git)"]
     stack = ", ".join(d["stacks"]) or "no build files found"
     out.append(f"Repository: {d['files']} tracked files; stack: {stack}; "
                f"CI: {', '.join(d['ci']) or 'none'}; CLAUDE.md: "
@@ -495,7 +553,7 @@ def card(plan):
     out.append(f"Settings: {s['file']}: " + (", ".join(s["add"]) if s["add"] else "nothing to add"))
     out.append(f"Ignore: {plan['ignore']['file']}: one marked block of "
                f"{len(plan['ignore']['lines'])} line(s)")
-    out.append("Not touched: CLAUDE.md, the project's build files, CI, existing code")
+    out.append("Not touched: CLAUDE.md, .gitignore, the project's build files, CI, existing code")
     out += [f"Note: {n}" for n in plan["notes"]]
     out += [f"STOP: {x}" for x in plan["problems"]]
     return "\n".join(out)
@@ -532,25 +590,29 @@ def write_settings(target, rel, data):
         os.remove(path)
 
 
-def take_out_mode(target, mode):
-    """Remove our settings and ignore block of `mode` (used on a mode change and uninstall)."""
-    rel = SETTINGS[mode]
-    text = read_text(os.path.join(target, rel))
+def take_out(target, settings_rel, ignore_path, models=False):
+    """Remove our settings (and, with `models`, the model keys) and our ignore block."""
+    text = read_text(os.path.join(target, settings_rel))
     if text:
         data = json.loads(text)
         new = unmerge_settings(data)
+        if models:
+            for key in MODEL_KEYS:
+                new.pop(key, None)
         if new != data:
-            write_settings(target, rel, new)
-    path = ignore_file(target, mode)
-    text = read_text(path)
-    if text is not None:
+            write_settings(target, settings_rel, new)
+    text = read_text(ignore_path)
+    if text is not None and BLOCK_START in text:
         new = with_block(text, [])
-        if new:
-            write_text(path, new)
-        elif mode == "shared":
-            os.remove(path)
+        if new or ignore_path.endswith("exclude"):
+            write_text(ignore_path, new)
         else:
-            write_text(path, "")
+            os.remove(ignore_path)
+
+
+def take_out_shared(target):
+    """The old shared mode's hooks in .claude/settings.json and block in .gitignore."""
+    take_out(target, SHARED_SETTINGS, os.path.join(target, SHARED_IGNORE_FILE), models=True)
 
 
 def run_apply(plan):
@@ -570,10 +632,10 @@ def run_apply(plan):
     remove_empty_dirs(target, e["remove"])
     for rel in plan["project"]["create"]:
         copy(source, target, rel)
-    if plan["old_mode"] and plan["old_mode"] != plan["mode"]:
-        take_out_mode(target, plan["old_mode"])
+    if plan["old_mode"] == "shared":
+        take_out_shared(target)
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
-    rel = SETTINGS[plan["mode"]]
+    rel = SETTINGS_FILE
     current = json.loads(read_text(os.path.join(target, rel)) or "{}")
     write_settings(target, rel, merge_settings(current, ours)[0])
     path = os.path.join(target, plan["ignore"]["file"])
@@ -581,12 +643,12 @@ def run_apply(plan):
     now = datetime.date.today().isoformat()
     record = load_install(target) or {}
     cfg = configparser.ConfigParser()
-    cfg["install"] = {"mode": plan["mode"], "version": plan["version"],
+    cfg["install"] = {"mode": "local", "version": plan["version"],
                       "source": plan["source"], "installed": record.get("installed", now),
                       "updated": now}
     os.makedirs(os.path.join(target, ".claude", "gh"), exist_ok=True)
     with open(os.path.join(target, INSTALL_FILE), "w", encoding="utf-8") as f:
-        f.write("# Written by gh_install.py. mode: local | shared.\n")
+        f.write("# Written by gh_install.py. mode is always local (shared was removed in 2.0).\n")
         cfg.write(f)
     models = os.path.join(target, ".claude", "gh", "scripts", "gh_models.py")
     out = ""
@@ -623,7 +685,9 @@ def doctor(target):
     record = load_install(target)
     if record is None:
         return [f"{INSTALL_FILE} is missing: the workflow is not installed here"], []
-    mode = record.get("mode", "shared")
+    if record.get("mode", "shared") != "local":
+        fails.append("installed in the old shared mode: run /gh-setup update to move it to "
+                     "local (everything of the workflow untracked, hooks in settings.local.json)")
     installed = load_installed(target)
     for rel, digest in installed.items():
         path = os.path.join(target, rel)
@@ -634,7 +698,7 @@ def doctor(target):
     entry = read_text(os.path.join(target, ".claude", "rules", "golden-harness.md")) or ""
     if "@../gh/WORKFLOW.md" not in entry:
         fails.append(".claude/rules/golden-harness.md does not import ../gh/WORKFLOW.md")
-    settings_rel = SETTINGS[mode]
+    settings_rel = SETTINGS_FILE
     try:
         settings = json.loads(read_text(os.path.join(target, settings_rel)) or "{}")
     except ValueError:
@@ -645,13 +709,15 @@ def doctor(target):
     for hook in OUR_HOOKS:
         if not any(hook in c for c in commands):
             fails.append(f"{settings_rel} has no hook running {hook}")
-    if mode == "local":
-        if BLOCK_START not in (read_text(ignore_file(target, mode)) or ""):
-            fails.append("local mode, but .git/info/exclude has no golden-harness block")
-        leaked = tracked(target, ".claude/gh")
-        if leaked:
-            warns.append(f"local mode, but {len(leaked)} workflow file(s) are committed "
-                         f"(e.g. {leaked[0]})")
+    if BLOCK_START not in (read_text(exclude_file(target)) or ""):
+        fails.append(".git/info/exclude has no golden-harness block (run /gh-setup update)")
+    if BLOCK_START in (read_text(os.path.join(target, SHARED_IGNORE_FILE)) or ""):
+        warns.append(".gitignore still has the golden-harness block of the old shared mode "
+                     "(run /gh-setup update)")
+    leaked = tracked_work(target, list(installed) + sorted(PROJECT_FILES), False)
+    if leaked:
+        warns.append(f"{len(leaked)} workflow file(s) are tracked by git (e.g. {leaked[0]}): "
+                     f"untrack them in a commit of their own: {untrack_command(target, leaked)}")
     for tool in ("make", "python3"):
         if shutil.which(tool) is None:
             fails.append(f"`{tool}` is not on PATH")
@@ -725,8 +791,9 @@ def uninstall(target, purge=False, force=False):
             removed.append(rel)
     if purge and os.path.isdir(os.path.join(target, BACKUP_DIR)):
         shutil.rmtree(os.path.join(target, BACKUP_DIR))
-    for mode in SETTINGS:
-        take_out_mode(target, mode)
+    take_out(target, SETTINGS_FILE, exclude_file(target))
+    if record.get("mode") == "shared":
+        take_out_shared(target)
     remove_empty_dirs(target, removed)
     if not purge:
         kept.append("project files (PROJECT.md, defaults.ini, ...) and the stage: --purge removes them")
@@ -740,7 +807,6 @@ def main(argv=None):
     parser.add_argument("command", choices=["plan", "apply", "update", "doctor", "uninstall"])
     parser.add_argument("--target", default=".")
     parser.add_argument("--source", default=TEMPLATE)
-    parser.add_argument("--mode", choices=sorted(SETTINGS))
     parser.add_argument("--for", dest="for_action", choices=["apply", "update"],
                         help="plan: plan an update instead of a first install")
     parser.add_argument("--allow-dirty", action="store_true")
@@ -757,7 +823,7 @@ def main(argv=None):
                       "as usual; old /wf-* skills are removed by the update.")
                 return 0 if a.command == "plan" else 1
             if a.command == "update":
-                plan = make_plan(a.target, a.source, a.mode, "update", a.allow_dirty, legacy=True)
+                plan = make_plan(a.target, a.source, "update", a.allow_dirty, legacy=True)
                 if plan["problems"]:
                     raise Refused("; ".join(plan["problems"]))
             for note in migrate_legacy(a.target):
@@ -766,7 +832,7 @@ def main(argv=None):
         if a.command in ("plan", "apply", "update"):
             action = a.command if a.command != "plan" else (
                 a.for_action or ("update" if load_install(a.target) else "apply"))
-            plan = make_plan(a.target, a.source, a.mode, action, a.allow_dirty)
+            plan = make_plan(a.target, a.source, action, a.allow_dirty)
             if a.command == "plan":
                 if a.json:
                     print(json.dumps({k: v for k, v in plan.items() if k != "shipped_engine"},
@@ -778,7 +844,10 @@ def main(argv=None):
             print(card(plan))
             if out:
                 print(out)
-            print(f"gh-install: {action} done ({plan['mode']} mode). Restart Claude Code in "
+            if plan["untrack_command"]:
+                print("Workflow files are still tracked by git. To untrack them (one commit of "
+                      f"its own; the files stay on disk):\n  {plan['untrack_command']}")
+            print(f"gh-install: {action} done. Restart Claude Code in "
                   f"{plan['target']}, then run /gh-shape.")
             return 0
         if a.command == "doctor":

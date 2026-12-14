@@ -1,9 +1,27 @@
 # .claude/gh/commands.mk — the project's commands, as the workflow gates call them (included by
 # .claude/gh/gh.mk). New project: the skeleton step (after the first G2a) fills each target with
-# the approved tools (and may write a team Makefile the targets call). Existing project
-# (adopted): each target calls the repository's own command (`$(MAKE) -f Makefile test`,
-# `npm run lint`, `./gradlew check`, ...); a target the project has no command for stays a stub
-# until the owner approves one. The thresholds come from the GH_* variables gh.mk exports.
+# the approved tools. Existing project (adopted): each target calls the repository's own
+# command (`$(MAKE) -f Makefile test`, `npm run lint`, `./gradlew check`, ...); a target the
+# project has no command for stays a stub until the owner approves one.
+#
+# Everything only the workflow needs lives here and nowhere else: the thresholds and switches
+# (the GH_* variables gh.mk exports), the paths the workflow adds to the tree (.claude,
+# openspec), and targets a developer would not run (mutate-incr, a target that only says
+# "not used"). They reach the tools as command-line options, so the product's own files
+# (Makefile, pyproject.toml / ruff.toml, package.json, .dockerignore, tests) never name them
+# and go to the PR as they are (`make -f .claude/gh/gh.mk gate-traces`). For example (Python):
+#
+#   lint:
+#   	ruff check --extend-exclude .claude,openspec .
+#   	ruff format --check --extend-exclude .claude,openspec .
+#   test:
+#   	pytest $(if $(filter no,$(GH_INTEGRATION)),-m "not integration") \
+#   	  --cov=src/app/domain --cov-branch --cov-fail-under=$(GH_COVERAGE_DOMAIN)
+#
+# Point a tool at the product's folders (`ruff check src tests`, `eslint src`) or pass the
+# exclusion as a flag (`--extend-exclude`, `--ignore-pattern '.claude/**'`); never add the
+# workflow's paths to the product's config. A Dockerfile copies named folders (`COPY src/ ...`),
+# not `COPY . .`, so .dockerignore needs no line for .claude.
 
 .PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
 

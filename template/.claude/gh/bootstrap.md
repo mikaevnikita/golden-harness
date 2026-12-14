@@ -11,9 +11,9 @@ result in the first lines of the interview.
 Read `WORKFLOW.md`, `.claude/gh/PROJECT.md` and look at the repository: empty, or existing code with its own
 tests, Makefile and CI? Existing code and docs are kept; the workflow is added around them.
 `python3 -I .claude/gh/scripts/gh_install.py plan --target . --json` → `detect` lists the stack,
-build files, commands and CI it found (installed by `/gh-setup`; `.claude/gh/install.ini` says
-the mode: `local` — nothing of the workflow is committed, Claude Code settings go to
-`.claude/settings.local.json`; `shared` — committed (installed on its own branch and merged the team's way), `.claude/settings.json`).
+build files, commands and CI it found (installed by `/gh-setup`: nothing of the workflow is
+committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
+`.claude/settings.local.json`).
 
 0. **New or existing** — quietly, no question: tracked code outside `docs/` and dot-folders →
    `python3 -I .claude/gh/scripts/gh_quality.py set project.kind adopted` and
@@ -95,14 +95,13 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
    nothing for "As the preset"; `gh_models.py window main <v>` and `… window agents <v>` for
    the two fixed pairs; one `… window <step> <v>` per step for Custom windows. The preset is
    written into `.claude/agents/*.md` (`model:`, `effort:`, `autoCompactWindow:`; Claude Code
-   reloads agent files, so the next subagent already uses them) and the mode's settings file
+   reloads agent files, so the next subagent already uses them) and `.claude/settings.local.json`
    (`model`, `effortLevel`, `autoCompactWindow` of the main session; the model is read only
    at session start). **Never ask for a restart for this:** when
    the preset's main-session model differs from the current one, say in one line that it is
    used from the next session and that `/model <name>` switches now. From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
-2. **Output style** — set `"outputStyle": "owner-brief"` in the settings file of the mode
-   (`.claude/settings.local.json` in `local`, `.claude/settings.json` in `shared`). It applies
+2. **Output style** — set `"outputStyle": "owner-brief"` in `.claude/settings.local.json`. It applies
    from the owner's next message (Claude Code reloads this key); say nothing about it.
 3. **OpenSpec** — run `openspec --version` and look for `openspec/`.
    - Found, version >= 2.3: keep its specs, changes, default schema and installed skills.

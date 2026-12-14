@@ -30,18 +30,26 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    conventions) and `openspec/security-model.md` (trust boundaries, invariants `INV-n`) from
    the approved design. Check that `.claude/gh/PROJECT.md` → *Rule packs* has the `@rules/<path>.md` line
    of every pack that applies (each profile's *Default rule packs*; `.claude/gh/rules/README.md`).
-3. **Commands** — write the project's own `Makefile` (build, lint, contract, types, arch,
-   test, test-fast, mutate, mutate-incr, autotests, loadtests: what a developer runs without the
-   workflow; it stays in PRs), then point every target of `.claude/gh/commands.mk` at it
-   (`$(MAKE) -f Makefile test`), and fill the table in `.claude/gh/PROJECT.md` →
-   *Commands*: build, lint, contract, types, arch, test, test-fast, mutate / mutate-incr,
-   autotests, loadtests. `test` and `mutate*` take their thresholds from the `GH_*` variables
-   that `.claude/gh/gh.mk` exports (`GH_COVERAGE_DOMAIN`, `GH_COVERAGE_OTHER`, `GH_MUTATION`,
-   `GH_TEST_SCOPE`, `GH_INTEGRATION`), never from numbers written into the Makefile: the
-   values are decided at G2b of each change (the project `Makefile` reads them with a default,
-   `GH_COVERAGE_DOMAIN ?= 100`, so it runs without the workflow too). Also fill: the scenario ID marker for tests (any
+3. **Commands** — two files with different readers. The product's own build (a `Makefile`,
+   `package.json` scripts, gradle tasks: what the stack uses) is for developers and goes to
+   the PR: plain targets that do something real (build, lint, types, test, run), with the
+   team's standing settings in the tools' own config files. It names nothing of the workflow:
+   no `GH_*` variable, no threshold switch, no `.claude` or `openspec` exclusion, no comment
+   about gates or the test plan, no target that does nothing (`mutate`, `loadtests` stubs).
+   `.claude/gh/commands.mk` is the workflow's: fill every target (build, lint, contract, types,
+   arch, test, test-fast, mutate, mutate-incr, autotests, loadtests) by calling the tools, or
+   the product's target, with the workflow's options on the command line — the thresholds
+   from the `GH_*` variables `.claude/gh/gh.mk` exports (`GH_COVERAGE_DOMAIN`,
+   `GH_COVERAGE_OTHER`, `GH_MUTATION`, `GH_TEST_SCOPE`, `GH_INTEGRATION`; decided at G2b of
+   each change, never written as numbers), the integration switch as a selection
+   (`pytest -m "not integration"`), the workflow's folders as an exclusion flag
+   (`ruff check --extend-exclude .claude,openspec .`) or by naming the product's folders
+   (`ruff check src tests`). A product config may exclude `docs/` only when the product
+   itself needs it. A Dockerfile copies named folders, not `COPY . .`, so `.dockerignore`
+   needs no line for `.claude` (examples in the header of `commands.mk`). Fill the table in
+   `.claude/gh/PROJECT.md` → *Commands* as well. Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
-   suffix), the local start and how to try each component (G4 "Try it" is built from it; the
+   suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (G4 "Try it" is built from it; the
    profile's *Try it / Demo*; keep the switches that make a run deterministic — seed, simulated
    failure rate, fixed clock — so "Try it" can reproduce a spec example), for UI components the visual-regression, axe and performance
    budget checks inside `test` (or `loadtests` when `stages.load` holds the budgets),
@@ -49,10 +57,8 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    topology) and *Release exclusions* (project-specific paths, the file size limit). A tool
    for a stage nobody has turned on yet (mutation, load) may wait until a G2b turns it on.
 4. **CI** — copy `.claude/gh/ci/ci.yml` to `.github/workflows/ci.yml` and complete it (project
-   checks; it stays in PRs). In `shared` mode (`.claude/gh/install.ini`) also copy
-   `.claude/gh/ci/gh.yml` to `.github/workflows/gh.yml` (set `OPENSPEC_VERSION` to the pinned
-   version and the runtime setup); in `local` mode nothing of the workflow is committed, so it
-   gets no CI of its own. If the repository already has CI, extend it instead of adding a
+   checks; it stays in PRs). Nothing of the workflow is committed, so it gets no CI of its
+   own: `ci.yml` runs the product's own commands only. If the repository already has CI, extend it instead of adding a
    second one.
 5. **Green skeleton** — the minimal code of every component (with the approved logging set up
    as its profile's *Observability* says: for a backend structured lines, a request id per
@@ -60,8 +66,11 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    a client app error and crash reporting; one empty screen that builds) and one domain test so that the gates have something
    real to check. Run and save logs to `docs/build/skeleton/`: `make -f .claude/gh/gh.mk gh-selftest`,
    `make -f .claude/gh/gh.mk lint types arch test`, `make -f .claude/gh/gh.mk gate-quality`, `make -f .claude/gh/gh.mk gate-contract`,
+   `make -f .claude/gh/gh.mk gate-traces` (no workflow word in the product's files),
    `openspec validate --all --strict`. All must be green; a red check is fixed in the code or
    in this setup, never by loosening the check.
+   Test files and tests are named for the behaviour they check (`test_request_id.py`,
+   `test_health.py`), never for the workflow (`test_required_tests.py`, `test_skeleton.py`).
 
 Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2b
 card: one line "skeleton: green" with the log paths and what CI runs. Propose a commit of the

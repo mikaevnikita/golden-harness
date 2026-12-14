@@ -114,7 +114,7 @@ integer edge cases, griefing and denial of service with gas.
 1. Deploy to a testnet with the same scripts, verify the source, run the smoke scenarios.
 2. **External audit before any mainnet deploy.** An independent auditor reviews the exact
    commit to be deployed. Every finding is fixed (through `/gh-fix`, reviewed again) or
-   accepted by the owner in an ADR. At G4 the owner **confirms the audit report path**
+   accepted by the owner and recorded in an ADR (the finding and why we accept it). At G4 the owner **confirms the audit report path**
    (`docs/release/<change>/audit/<auditor>-<date>.pdf` or a link) and that the audited commit
    equals the deployed one. Without that confirmation the release may go to testnets only.
    This is a release requirement the owner confirms (`/gh-release` step 6); no gate code

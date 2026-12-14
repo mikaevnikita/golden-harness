@@ -96,7 +96,9 @@ repository's own build (its Makefile, npm scripts, gradle, ...); the repository'
 files are not changed by the workflow. `.claude/gh/gh.mk` builds the gates (`make -f .claude/gh/gh.mk gate-fast | gate-task | gate-plan | gate-trace |
 gate-verify | gate-release`) from these targets and exports the change's quality decisions
 (or the project defaults) to them as `GH_*`
-variables: `commands.mk` never hardcodes a threshold.
+variables: `commands.mk` never hardcodes a threshold, and only `commands.mk` reads them (as
+command-line options to the tools). The product's own build files and configs name no `GH_*`
+variable and no workflow path (`make -f .claude/gh/gh.mk gate-traces`).
 
 | `make` target | Command |
 |---|---|

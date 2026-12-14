@@ -40,7 +40,8 @@ question** (never ask the owner about rule codes). Settle it, then record it:
   (update `design.md` notes only if a later reader would look for the old name);
 - *a rule exception for one folder* when the rule does not fit that code — e.g. S311 for a
   seeded `random` in a simulator, S603 for `subprocess` in autotests: write an ADR
-  (`openspec/adr/`, why the rule does not apply there) and a line in
+  (`openspec/adr/`, for the team: which rule, where, and why the code is right as it is; no
+  ruling, guard or `suppressions.txt` in it) and a line in
   `.claude/gh/suppressions.txt` citing it (`sim/*   # ADR-0007: seeded random, not crypto`),
   then the subagent adds the inline suppression in that folder. Suppressions still need an
   ADR; there is no other way past the guard. If the guard refuses the ADR or the

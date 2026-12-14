@@ -12,16 +12,18 @@ rule packs) lives in `.claude/gh/PROJECT.md`; the owner's settings (languages, c
 (tests, thresholds, stages, TDD cycle — decided at G2b of the first change) in
 `.claude/gh/defaults.ini`, written only through `.claude/gh/scripts/gh_quality.py` (models:
 `.claude/gh/scripts/gh_models.py`, which also writes them into `.claude/agents/*.md` and
-`.claude/settings.json`) and printed at session start; the writable paths of the stack in `.claude/gh/paths.ini`:
+`.claude/settings.local.json`; everything of the workflow stays on this machine, listed in
+`.git/info/exclude`) and printed at session start; the writable paths of the stack in `.claude/gh/paths.ini`:
 
 @PROJECT.md
 
 Rules in enabled rule packs are as binding as the rules below. Packs live in `.claude/gh/rules/`
 (`.claude/gh/rules/README.md`: layout, format, how to enable them): `common/`, one folder per profile, and
 `domain/` (fintech, crypto). **Precedence: domain pack > profile pack > common pack**; a
-conflict between two packs the project actually meets is recorded in an ADR naming both rules
-and the winner. Every pack lists required tests with stable IDs (`RT:<pack-path>/<slug>`);
-`make -f .claude/gh/gh.mk gate-plan` requires each enabled one in the change's test plan (or `n/a` with a reason).
+conflict between two packs the project actually meets is recorded in an ADR stating both rules
+and the one we follow. Every pack lists required tests with stable IDs (`RT:<pack-path>/<slug>`);
+`make -f .claude/gh/gh.mk gate-plan` requires each enabled one in the change's test plan, naming
+the test that proves it (or `n/a` with a reason). The ID lives only in the plan, never in test code.
 
 The person who owns the repository is the **owner**. Languages are asked by
 `/gh-setup` right after the install (`[owner]` in `defaults.ini`): **Chat** for every message and gate card to the owner; **Documents** for what the
@@ -40,7 +42,11 @@ notes — they stay on the working branch and never go to a PR), domain terms
 `openspec/architecture.md`, the threat model `openspec/security-model.md`, decisions
 `openspec/adr/NNNN-title.md` (format `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md`).
 Colleagues get only the lasting documents: living specs, ADRs, architecture, security model,
-glossary. Release merges what lasts from a change's `design.md` into them. Outside it: the API contract `api/openapi.yaml` (read by tools) and reports
+glossary. **No trace of the workflow in the product's files** (code, tests, build files,
+configs, CI, lasting documents): no `.claude` path, `GH_*` variable, `RT:` ID, gate name,
+"owner", "rule pack" or `suppressions.txt`; ADRs say "we" and the reason, for the team; the
+workflow's thresholds, switches and exclusions live only in `.claude/gh/commands.mk`
+(`make -f .claude/gh/gh.mk gate-traces` lists any trace). Release merges what lasts from a change's `design.md` into them. Outside it: the API contract `api/openapi.yaml` (read by tools) and reports
 in `docs/build/<change>/`, `docs/verify/<change>/round-N/`, `docs/release/<change>/` (never in
 the PR).
 
@@ -141,7 +147,8 @@ for UI, game and smart-contract profiles). A change touching several components 
 keys once; the plan names per component what they mean.
 
 These values are decided at **G2b** of each change, before any code, and written in its
-`test-plan.md` → `## Quality decisions` (all nine keys; `make` gets them as `GH_*` variables).
+`test-plan.md` → `## Quality decisions` (all nine keys; `.claude/gh/commands.mk` gets them as
+`GH_*` variables and passes them to the tools as options; the product's files never name them).
 The first change's values become the project defaults; later changes start from them. A value
 looser than the project default is the owner's call and is named as such on the G2b card
 (`make -f .claude/gh/gh.mk gate-quality` prints it as a note).
@@ -172,9 +179,12 @@ looser than the project default is the owner's call and is named as such on the 
   E2E tests of UI components, so `make -f .claude/gh/gh.mk gate-trace` can map scenarios to tests.
 - Mandatory test groups: input parsing/validation edge cases; examples from the specs with
   exact expected results; contract conformance; plus the required tests (`RT:`) of the enabled
-  rule packs.
+  rule packs, mapped to their tests in `test-plan.md` (`RT:<id> → <path>::<test name>`); a test
+  never carries an `RT:` ID.
 - Test names read as sentences (`test_rejects_order_when_quantity_is_zero`,
-  `TestRejectsOrderWhenQuantityIsZero`, `"rejects an order when the quantity is zero"`).
+  `TestRejectsOrderWhenQuantityIsZero`, `"rejects an order when the quantity is zero"`); test
+  files are named for the behaviour too (`test_request_id.py`), never for workflow terms
+  (`test_required_tests.py`).
 
 ### Testing rules
 - **Test immutability.** Never edit, delete, skip or weaken a test to get a pass. A wrong test
@@ -208,8 +218,9 @@ looser than the project default is the owner's call and is named as such on the 
 | `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
 | `gate-task` | end of a task (iteratively) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict` |
 | `gate-contract` | design (before G2a), inside gate-plan and gate-task | `api/openapi.yaml` is valid and passes the contract linter (`make -f .claude/gh/gh.mk contract`) |
-| `gate-plan` | end of design part 2 (G2b) | every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario; every task has a `Demo:` line; the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs is in the plan or `n/a` with a reason (`trace_check.py required`); the contract lints |
-| `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists |
+| `gate-plan` | end of design part 2 (G2b) | every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario; every task has a `Demo:` line; the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
+| `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists; no test carries an `RT:` ID; every test the plan names for a required test exists |
+| `gate-traces` | skeleton, adoption; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task + every task `[x]` + full domain mutation (unless 0); trace, autotests and load are run by the check agents |
 | `gate-security` | build:security | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
 | `gate-release` | release | from a clean copy of the PR branch: excluded paths, secrets, file sizes, then build, lint, types, arch, test, `openspec validate --all --strict`. Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
@@ -294,7 +305,7 @@ the condition.
 | T2 | idle → shape | `/gh-shape` (no arguments needed) | the agent proposes the scope and the name, owner confirms; change created by the OpenSpec CLI; lane proposed, owner confirms |
 | T3 | shape → design | G1: proposal and specs accepted | builder check done (its owner questions answered); `openspec validate <change> --strict`; no open questions; every requirement has a scenario; no technology in specs |
 | T4a | design → design:skeleton / design:plan | G2a: domain model, interface signatures, DB schema, transactions, contract, threats, ADRs (first change: the stack) — one batch of decisions | `openspec validate <change> --strict`; the contract lints; `Status` in `design.md`. To `design:skeleton` while `paths.ini` has no `code` paths |
-| T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
+| T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, gate-traces, `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
 | T4b | design:plan → build:scaffold | G2b: quality decisions (tests, thresholds, stages, TDD cycle), test plan, the task list on the card (slicing and order), build mode — one batch, looser-than-default values named | `make -f .claude/gh/gh.mk gate-plan`; `Status` in `test-plan.md`; first change: `gh_quality.py record` writes the project defaults |
 | T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub; GREEN: gate-task green; lane L iteratively: checkpoint C1 after the first task |
 | T6 | build:code → build:review | auto | all tasks `[x]`, gate-task green |

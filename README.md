@@ -169,8 +169,8 @@ required tests, including fintech and crypto.
 <td valign="top">
 
 ### 🏚️ Existing code welcome
-Adopt mode calls your own build commands and measures quality on the code you change. Local
-mode keeps the workflow invisible to your team.
+Adopt mode calls your own build commands and measures quality on the code you change. The
+workflow stays on your machine, invisible to your team.
 
 </td>
 <td valign="top">
@@ -228,10 +228,9 @@ pinned commits; several techniques come from superpowers (see [Credits](#credits
 <details>
 <summary><b>Will my team see it?</b></summary>
 
-Not in `local` mode (the default for a team repository): the workflow files are listed in
+No. Everything of the workflow stays on your machine: its files are listed in
 `.git/info/exclude`, its hooks go to `settings.local.json`, and colleagues get only code, tests,
-living specs, ADRs and clean PRs. In `shared` mode the workflow is committed, so every clone has
-it.
+living specs, ADRs and clean PRs. On another computer you install it again.
 </details>
 
 <details>

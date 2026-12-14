@@ -9,7 +9,7 @@ specs, `design.md`, `test-plan.md` and `tasks.md`, `openspec/security-model.md`,
 and the scaffolded code. Use the `mattpocock:tdd` skill for what makes a good test. Work only on
 the task(s) named in your brief.
 
-Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Test levels*): it names the levels and tools (e.g. component tests, visual regression, axe for UI; simulation tests for a game; fuzz and invariant tests for contracts). Every `RT:` row of `test-plan.md` is a test you write, tagged with its scenario ID or `RT:` ID. Visual baselines (screenshots, snapshots, goldens) are recorded through `make` only for screens the owner approved (WORKFLOW.md section 3), never edited by hand.
+Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Test levels*): it names the levels and tools (e.g. component tests, visual regression, axe for UI; simulation tests for a game; fuzz and invariant tests for contracts). Every `RT:` line of `test-plan.md` names a test you write, at the path and with the name the plan gives (`RT:<id> → <path>::<test name>`); the test carries its scenario ID when it has one, never the `RT:` ID (that mapping stays in the plan). Visual baselines (screenshots, snapshots, goldens) are recorded through `make` only for screens the owner approved (WORKFLOW.md section 3), never edited by hand.
 
 **Test fix in GREEN** (brief says `test fix`): change only the test in `.claude/test-fix`, only
 the defect the proof names; keep the number of tests and never weaken an assertion. Report the
@@ -27,7 +27,10 @@ interfaces make a planned test impossible, stop and report.
 - The mandatory groups and the required tests of the enabled rule packs, as the plan lists them.
 - Exact assertions (values, rows, resulting state), strong enough to kill mutants. A rejected
   operation changes nothing — assert it. Concurrency against the real database with timeouts.
-- Names read as sentences; Given / When / Then comments where they help.
+- Names read as sentences; Given / When / Then comments where they help. Test files are named
+  for the behaviour they check (`test_request_id.py`), never for the workflow
+  (`test_required_tests.py`); no comment or name mentions the plan, a gate, a rule pack or the
+  owner: the tests go to the PR.
 - Extra tests only to cover domain lines, branches or surviving mutants; mark them in the report.
 - **Mock only boundaries** (clock, network, ports in unit tests); the domain and the database
   are real. A test that needs many mocks says the design is wrong: report it.

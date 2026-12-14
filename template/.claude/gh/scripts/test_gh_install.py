@@ -135,14 +135,85 @@ class InstallTest(unittest.TestCase):
         self.assertIn("/openspec/config.yaml", ignore)
         self.assertNotIn("/openspec/", ignore)  # living specs, ADRs, glossary are committed
 
-    def test_shared_install_merges_into_the_team_settings(self):
-        code, out = self.cli("apply", "--mode", "shared")
-        self.assertEqual(code, 0, out)
+    def touch_work_files(self):
+        """One file in every work path and every state file, plus a cache of our hooks."""
+        for rel in gh_install.WORK_FILES + [".claude/hooks/__pycache__/g.cpython-313.pyc",
+                                            ".claude/gh/task.md"]:
+            put(self.repo, rel + "x.md" if rel.endswith("/") else rel, "x\n")
+
+    def test_work_files_are_ignored_when_the_team_has_its_own_claude_folder(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        self.touch_work_files()
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertNotIn("/.claude/", read(self.repo, ".git/info/exclude").splitlines())
+        put(self.repo, ".claude/commands/team.md", "ours\n")  # the team's new file shows
+        self.assertIn(".claude/commands/", git(self.repo, "status", "--porcelain"))
+
+    def test_work_files_are_ignored_and_claude_is_one_line_without_team_files(self):
+        git(self.repo, "rm", "-q", ".claude/settings.json")
+        git(self.repo, "commit", "-qm", "no team settings")
+        self.assertEqual(self.cli("apply")[0], 0)
+        self.touch_work_files()
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertIn("/.claude/", read(self.repo, ".git/info/exclude").splitlines())
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".gitignore")))
+
+    def test_every_work_file_is_in_the_default_release_exclusions(self):
+        text = read(gh_install.TEMPLATE, ".claude/gh/PROJECT.md")
+        block = text.split("## Release exclusions", 1)[1].split("```")[1]
+        globs = [g.strip() for g in block.splitlines() if g.strip()]
+        for rel in gh_install.WORK_FILES:
+            self.assertTrue(any(rel.startswith(g) if g.endswith("/") else rel == g
+                                for g in globs), f"{rel} is not in *Release exclusions*")
+
+    def make_shared(self):
+        """Turn a fresh install into one of the old shared mode, committed."""
+        self.assertEqual(self.cli("apply")[0], 0)
+        local = json.loads(read(self.repo, ".claude/settings.local.json"))
+        os.remove(os.path.join(self.repo, ".claude/settings.local.json"))
         team = json.loads(read(self.repo, ".claude/settings.json"))
-        self.assertEqual(team["permissions"], {"allow": ["Bash(ls)"]})
-        self.assertIn("PreToolUse", team["hooks"])
-        self.assertIn(gh_install.BLOCK_START, read(self.repo, ".gitignore"))
-        self.assertEqual(self.cli("doctor")[0], 0)
+        team.update(local)
+        team["model"] = "opus"
+        put(self.repo, ".claude/settings.json", json.dumps(team))
+        put(self.repo, ".git/info/exclude", "")
+        put(self.repo, ".gitignore", "node_modules/\n\n" + "\n".join(
+            [gh_install.BLOCK_START, ".scratch/", "__pycache__/", gh_install.BLOCK_END]) + "\n")
+        put(self.repo, gh_install.INSTALL_FILE,
+            read(self.repo, gh_install.INSTALL_FILE).replace("mode = local", "mode = shared"))
+        put(self.repo, "openspec/config.yaml", "schema: tdd-clean\n")
+        put(self.repo, "openspec/changes/a/proposal.md", "p\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "chore: add golden-harness workflow")
+
+    def test_update_moves_a_shared_install_to_local_and_never_untracks_by_itself(self):
+        self.make_shared()
+        self.assertEqual(self.cli("doctor")[0], 1)
+        code, out = self.cli("plan", "--json")
+        self.assertEqual(code, 0, out)
+        plan = json.loads(out)
+        self.assertEqual(plan["old_mode"], "shared")
+        self.assertIn(".claude/gh/WORKFLOW.md", plan["tracked_workflow_files"])
+        self.assertIn("openspec/changes/a/proposal.md", plan["tracked_workflow_files"])
+        self.assertIn("openspec/config.yaml", plan["tracked_workflow_files"])
+        self.assertNotIn(".claude/settings.json", plan["tracked_workflow_files"])
+        code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        self.assertIn("git rm -r -q --cached -- ", out)
+        self.assertEqual(read(self.repo, ".gitignore"), "node_modules/\n")
+        self.assertIn(gh_install.BLOCK_START, read(self.repo, ".git/info/exclude"))
+        team = json.loads(read(self.repo, ".claude/settings.json"))
+        self.assertEqual(team, {"permissions": {"allow": ["Bash(ls)"]}})
+        self.assertIn("hooks", json.loads(read(self.repo, ".claude/settings.local.json")))
+        self.assertIn("mode = local", read(self.repo, gh_install.INSTALL_FILE))
+        self.assertIn(".claude/gh/WORKFLOW.md", git(self.repo, "ls-files"))  # not run
+        subprocess.run(plan["untrack_command"], shell=True, cwd=self.repo, check=True)
+        git(self.repo, "commit", "-qm", "chore: untrack the workflow files")
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertNotIn(".claude/gh/", git(self.repo, "ls-files"))
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".claude/gh/WORKFLOW.md")))
+        code, out = self.cli("doctor")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("tracked by git", out)
 
     def test_merge_twice_adds_nothing_and_keeps_user_values(self):
         current = {"enabledPlugins": {"sharp-edges@trailofbits-vendored": False}}
@@ -207,14 +278,6 @@ class InstallTest(unittest.TestCase):
         plan = gh_install.make_plan(self.repo, self.src, action="update")
         self.assertNotIn(".claude/agents/reviewer.md", plan["engine"]["modified"])
 
-    def test_switching_mode_moves_settings_and_ignore_block(self):
-        self.assertEqual(self.cli("apply")[0], 0)
-        code, out = self.cli("update", "--mode", "shared", "--allow-dirty")
-        self.assertEqual(code, 0, out)
-        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/settings.local.json")))
-        self.assertNotIn(gh_install.BLOCK_START, read(self.repo, ".git/info/exclude"))
-        self.assertIn("hooks", json.loads(read(self.repo, ".claude/settings.json")))
-
     def test_uninstall_with_purge_restores_the_tree(self):
         self.assertEqual(self.cli("apply")[0], 0)
         code, out = self.cli("uninstall", "--purge")
@@ -267,12 +330,13 @@ class InstallTest(unittest.TestCase):
         self.assertIn("Go", plan["detect"]["stacks"])
         self.assertEqual(git(self.repo, "status", "--porcelain", "--ignored"), "")
 
-    def test_a_new_empty_repository_defaults_to_shared(self):
+    def test_a_new_empty_repository_installs_locally_too(self):
         empty = os.path.join(self.tmp, "empty")
         os.makedirs(empty)
         git(empty, "init", "-q", "-b", "main")
-        plan = gh_install.make_plan(empty, self.src)
-        self.assertEqual(plan["mode"], "shared")
+        code, out = run("apply", "--target", empty, "--source", self.src)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(empty, "status", "--porcelain"), "")
 
     def test_the_real_template_installs_and_passes_doctor(self):
         code, out = run("apply", "--target", self.repo)

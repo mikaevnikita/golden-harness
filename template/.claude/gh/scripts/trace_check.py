@@ -12,12 +12,17 @@ Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/
                       has a `Demo:` line; the Quality decisions table is complete and valid
                       (gh_quality.py)
   tests  --change C   every delta scenario has at least one test carrying its ID; no test
-                      carries an unknown or removed ID of a known capability (G-trace)
+                      carries an unknown or removed ID of a known capability, or a required
+                      test ID (`RT:` belongs in the plan, never in test code); every test the
+                      plan names for a required test (`<path>::<test name>`) exists (G-trace)
   stages --change C   prints the verification stages to run (security, autotests, load),
                       space-separated, from the plan's Quality decisions table
   required --change C every required test ID (`RT:<pack-path>/<slug>`) of every rule pack
-                      enabled in .claude/gh/PROJECT.md appears in test-plan.md: in a row, or on a line
-                      `RT:<id> — n/a: <reason>` (the reason must not be empty). The enabled
+                      enabled in .claude/gh/PROJECT.md appears in test-plan.md: on a line that
+                      names its test, `RT:<id> → <path>::<test name>` (or a table row with
+                      both; a scenario ID instead of the test when that scenario's tests prove
+                      it), or on a line `RT:<id> — n/a: <reason>` (the reason must not be
+                      empty). The test code never carries the RT ID. The enabled
                       packs are the `@rules/<pack>.md` import lines of .claude/gh/PROJECT.md -> ## Rule
                       packs (.claude/gh/rules/README.md); the IDs are read from each pack's
                       `## Required tests` section. Run by gate-plan.
@@ -50,6 +55,9 @@ RT_RE = re.compile(r"`RT:([a-z0-9][a-z0-9/_-]*)`")
 RT_TOKEN = re.compile(r"RT:[a-z0-9][a-z0-9/_-]*")
 TASK_RE = re.compile(r"^\s*- \[[ xX]\]\s*(\S+)", re.M)
 FOLLOW_UP = re.compile(r"^(R|S|FIX)-\d+")
+# A test named in the plan: `path::name` (in backticks, the name may hold spaces) or bare.
+TEST_REF = re.compile(r"`([^`\s]+?)::([^`]+)`|(?<![`\w])([\w./-]+\.\w+)::([\w.:\[\]-]+)")
+NA_RE = re.compile(r"\bn/a\b")
 
 
 TRANSLIT = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
@@ -204,20 +212,67 @@ def required_ids(root):
     return out, errors
 
 
-def cmd_required(root, change):
+def test_refs(line):
+    """[(path, test name)] named on a plan line; `a.py::Class::test_x[1]` -> ("a.py", "test_x")."""
+    out = []
+    for m in TEST_REF.finditer(line):
+        path, name = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        name = re.sub(r"\[.*\]$", "", name.strip().split("::")[-1]).strip()
+        if name:
+            out.append((path, name))
+    return out
+
+
+def required_rows(root, change):
+    """({RT id: [plan lines citing it]}, required ids, errors) for the change's test plan."""
     ids, errors = required_ids(root)
     test_plan = read(os.path.join(change_dir(root, change), "test-plan.md"))
     if test_plan is None:
-        return errors + ["test-plan.md is missing"], "no test plan"
+        return None, ids, errors
+    rows = {}
     for _, i in ids:
         cited = re.compile(rf"RT:{re.escape(i)}(?![a-z0-9/_-])")
-        lines = [line for line in test_plan.splitlines() if cited.search(line)]
+        rows[i] = [line for line in test_plan.splitlines() if cited.search(line)]
+    return rows, ids, errors
+
+
+def cmd_required(root, change):
+    rows, ids, errors = required_rows(root, change)
+    if rows is None:
+        return errors + ["test-plan.md is missing"], "no test plan"
+    _, known, _, caps = scenarios(root, change)
+    for _, i in ids:
+        lines = rows[i]
         if not lines:
-            errors.append(f"RT:{i} is not in test-plan.md (a row, or `RT:{i} — n/a: <reason>`)")
-        elif all(re.search(r"\bn/a\b\s*:?\s*$", line) for line in lines):
-            errors.append(f"RT:{i} is marked n/a without a reason")
+            errors.append(f"RT:{i} is not in test-plan.md (`RT:{i} → <path>::<test name>`, "
+                          f"or `RT:{i} — n/a: <reason>`)")
+            continue
+        if any(NA_RE.search(line) for line in lines):
+            if all(re.search(r"\bn/a\b\s*:?\s*$", line) for line in lines):
+                errors.append(f"RT:{i} is marked n/a without a reason")
+            continue
+        named = any(test_refs(line) for line in lines) or any(
+            s in known for line in lines for s in ID_RE.findall(RT_TOKEN.sub(" ", line))
+            if s.split("/", 1)[0] in caps)
+        if not named:
+            errors.append(f"RT:{i} names no test in test-plan.md (`<path>::<test name>`, "
+                          f"or a scenario ID whose tests prove it)")
     packs = len({p for p, _ in ids})
     return errors, f"{len(ids)} required test IDs from {packs} enabled rule packs"
+
+
+def missing_required_tests(root, change):
+    """Tests the plan names for required tests that do not exist (file, or name in it)."""
+    rows, _, _ = required_rows(root, change)
+    errors = []
+    for i, lines in sorted((rows or {}).items()):
+        for path, name in sorted({r for line in lines for r in test_refs(line)}):
+            text = read(os.path.join(root, path))
+            if text is None:
+                errors.append(f"RT:{i}: test file {path} does not exist")
+            elif name not in text:
+                errors.append(f"RT:{i}: {path} has no test {name}")
+    return errors
 
 
 def test_globs(root):
@@ -246,17 +301,23 @@ def test_files(root):
 
 def cmd_tests(root, change):
     delta, known, removed, caps = scenarios(root, change)
-    found = {}
+    found, errors = {}, []
     for path in test_files(root):
-        for i in ID_RE.findall(RT_TOKEN.sub(" ", read(path) or "")):
+        text = read(path) or ""
+        rel = os.path.relpath(path, root)
+        errors += [f"{rel} carries the required test ID {t}: name the test in test-plan.md "
+                   f"instead (`{t} → {rel}::<test name>`)"
+                   for t in sorted(set(RT_TOKEN.findall(text)))]
+        for i in ID_RE.findall(RT_TOKEN.sub(" ", text)):
             if i.split("/", 1)[0] in caps:
-                found.setdefault(i, []).append(os.path.relpath(path, root))
-    errors = [f"scenario {i} has no test carrying its ID" for i in delta if i not in found]
+                found.setdefault(i, []).append(rel)
+    errors += [f"scenario {i} has no test carrying its ID" for i in delta if i not in found]
     for i, paths in sorted(found.items()):
         if any(i.startswith(r) for r in removed):
             errors.append(f"{paths[0]} tests removed scenario {i}")
         elif i not in known:
             errors.append(f"{paths[0]} carries unknown scenario ID {i}")
+    errors += missing_required_tests(root, change)
     return errors, f"{len(delta)} scenarios, {len(found)} IDs found in tests"
 
 

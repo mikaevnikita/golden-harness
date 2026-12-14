@@ -258,13 +258,14 @@ Review only.
     def test_required_passes_with_rows_and_reasoned_na_lines(self):
         self.packs("backend/http-api", "domain/fintech/payments")
         self.write("openspec/changes/ch/test-plan.md", PLAN + """
-## Required tests of rule packs
+## Required tests
 
-| Required test | Scenario / test | Level |
+| Required test | Test | Level |
 |---|---|---|
 | `RT:backend/http-api/first` | `pay/refund-a-payment/full-refund` | interface |
-| `RT:backend/http-api/second` | malformed input test | interface |
-| `RT:domain/fintech/payments/first` | state machine test | domain |
+| `RT:backend/http-api/second` | `tests/api/test_input.py::test_rejects_malformed_json` | interface |
+
+- `RT:domain/fintech/payments/first` → `web/pay.spec.ts::rejects a refund twice`
 
 RT:domain/fintech/payments/second — n/a: this change sends no webhooks
 """)
@@ -276,7 +277,7 @@ RT:domain/fintech/payments/second — n/a: this change sends no webhooks
     def test_required_lists_missing_ids_by_id(self):
         self.packs("backend/http-api", "web/a11y")
         self.write("openspec/changes/ch/test-plan.md",
-                   PLAN + "\n| `RT:backend/http-api/first` | x | y |\n"
+                   PLAN + "\n| `RT:backend/http-api/first` | tests/test_a.py::test_x | y |\n"
                    "RT:backend/http-api/second — n/a:\n"
                    "| `RT:web/a11y/firsts` | a longer ID is not the same ID | |\n")
         code, out = self.run_cmd("required")
@@ -286,6 +287,47 @@ RT:domain/fintech/payments/second — n/a: this change sends no webhooks
         self.assertIn("FAIL RT:web/a11y/second is not in test-plan.md", out)
         self.assertNotIn("http-api/first is not", out)
         self.assertNotIn("not-a-required-test", out)
+
+    def test_required_fails_when_a_row_names_no_test(self):
+        self.packs("backend/http-api")
+        self.write("openspec/changes/ch/test-plan.md", PLAN + """
+| `RT:backend/http-api/first` | malformed input test | interface |
+| `RT:backend/http-api/second` | `pay/transfer-money/unknown` | interface |
+""")
+        code, out = self.run_cmd("required")
+        self.assertEqual(code, 1)
+        self.assertIn("RT:backend/http-api/first names no test in test-plan.md", out)
+        self.assertIn("RT:backend/http-api/second names no test in test-plan.md", out)
+
+    def test_tests_fail_on_an_rt_marker_in_test_code(self):
+        self.write("tests/test_pay.py", '@scenario("pay/refund-a-payment/full-refund")\n'
+                                        '@required("RT:common/observability/request-id")\n')
+        self.write("autotests/test_api.py", 'ID = "pay/transfer-money/valid-transfer"\n')
+        code, out = self.run_cmd("tests")
+        self.assertEqual(code, 1)
+        self.assertIn("tests/test_pay.py carries the required test ID "
+                      "RT:common/observability/request-id", out)
+
+    def test_tests_check_that_the_planned_required_tests_exist(self):
+        self.packs("backend/http-api")
+        self.write("openspec/changes/ch/test-plan.md", PLAN + """
+- `RT:backend/http-api/first` → `tests/test_pay.py::TestRefund::test_refunds_once[eur]`
+- `RT:backend/http-api/second` → tests/test_gone.py::test_rejects_bad_json
+""")
+        self.write("tests/test_pay.py", '@scenario("pay/refund-a-payment/full-refund")\n'
+                                        'def test_refunds_twice(): ...\n')
+        self.write("autotests/test_api.py", 'ID = "pay/transfer-money/valid-transfer"\n')
+        code, out = self.run_cmd("tests")
+        self.assertEqual(code, 1)
+        self.assertIn("RT:backend/http-api/first: tests/test_pay.py has no test "
+                      "test_refunds_once", out)
+        self.assertIn("RT:backend/http-api/second: test file tests/test_gone.py does not "
+                      "exist", out)
+        self.write("tests/test_pay.py", '@scenario("pay/refund-a-payment/full-refund")\n'
+                                        'def test_refunds_once(): ...\n')
+        self.write("tests/test_gone.py", 'def test_rejects_bad_json(): ...\n')
+        code, out = self.run_cmd("tests")
+        self.assertEqual(code, 0, out)
 
     def test_required_reads_code_span_imports_and_fails_on_a_missing_pack(self):
         self.packs("game/saves", extra="`@rules/game/missing.md` (path-scoped)\n")

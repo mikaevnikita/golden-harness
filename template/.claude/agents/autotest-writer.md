@@ -22,7 +22,10 @@ way to observe a result), stop and report it.
   (from the environment). No imports from the service package. State the API does not expose is
   read with read-only queries through `AUTOTEST_DB_URL`, and the test says so.
 - **Scenario IDs.** Each test carries the scenario ID it checks (marker from .claude/gh/PROJECT.md); names
-  read as sentences; Given / When / Then comments.
+  read as sentences; Given / When / Then comments. A required test (`RT:`) the plan gives you
+  is written at the path and name the plan names, without the `RT:` ID in the code. Files,
+  names and comments describe behaviour, never the workflow (no plan, gate, rule pack or
+  owner): the autotests go to the PR.
 - **Independent and repeatable.** Each test prepares its own data (unique ids) or uses the
   documented seed; no order dependence, no leftovers.
 - **Exact assertions** on status, body and resulting state; responses conform to the contract.

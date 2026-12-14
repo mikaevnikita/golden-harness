@@ -10,8 +10,11 @@ result goes on the G2b card. A new tool G2a did not approve still needs the owne
 (WORKFLOW.md rule 5).
 
 **Ground rules.** The repository's own files stay as they are: the root `CLAUDE.md`, the
-Makefile / `package.json` / build scripts, linter configs, CI. Everything of the workflow lives
-in `.claude/gh/` (`commands.mk`, `paths.ini`, `PROJECT.md`) and `openspec/`. The quality bar
+Makefile / `package.json` / build scripts, linter configs, `.dockerignore`, CI. Everything of
+the workflow lives in `.claude/gh/` (`commands.mk`, `paths.ini`, `PROJECT.md`) and
+`openspec/`: thresholds, `GH_*` variables and exclusions of `.claude` / `openspec` are
+command-line options in `commands.mk` (`ruff check --extend-exclude .claude,openspec .`), never
+lines in the team's config. The quality bar
 applies to **the code a change writes or touches**, measured against `GH_BASE` (the commit the
 work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made to meet it.
 
@@ -43,8 +46,12 @@ work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made 
    through an ADR (`echo "arch: not used, ADR-0003"`), never as a silent `true`.
 3. **Baseline** — before any change code, on the untouched tree, run and log to
    `docs/build/adopt/`: `make -f .claude/gh/gh.mk gh-selftest`, `make -f .claude/gh/gh.mk lint
-   types arch test`, `make -f .claude/gh/gh.mk gate-quality`, `openspec validate --all --strict`.
+   types arch test`, `make -f .claude/gh/gh.mk gate-quality`, `openspec validate --all --strict`,
+   `make -f .claude/gh/gh.mk gate-traces`.
    - All green: the baseline. From here on a red gate is the change's doing.
+   - `gate-traces` hits in the team's own files are their words, not ours (an `owner` field, a
+     `GH_TOKEN` of their CI): list each in `.claude/gh/traces-allow.txt` as
+     `<path glob> <text of the line>`, so the check stays green on old code and catches ours.
    - Something red on the untouched code (failing tests, a broken build): **stop and tell the
      owner** with the log. The workflow does not start on a red baseline; the options are a
      lane S fix first, or narrowing the command to the changed files (lint, types) with an ADR.
@@ -55,12 +62,12 @@ work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made 
    layer table mapped onto this repository, e.g. a new `domain/` package beside the old
    modules). New code follows the target; touching an old module does not oblige rewriting it
    (rule 3, surgical changes); a move of old code is a change of its own. `openspec/security-model.md`
-   from the approved design. Record the line in an ADR ("Adopting the workflow: quality on
-   changed code, architecture target for new modules").
-5. **CI** — not touched. The repository's CI keeps running what it runs. In `shared` mode
-   (`.claude/gh/install.ini`) `.claude/gh/ci/gh.yml` may be copied to `.github/workflows/gh.yml`
-   (set `OPENSPEC_VERSION`) after the owner's "yes"; in `local` mode nothing of the workflow is
-   committed, so there is no workflow CI.
+   from the approved design. Record the target in an ADR written for the team ("New modules
+   follow the layered layout": what we decided and why, in their words); the line between old
+   and new code for the quality bar is the workflow's business and goes in
+   `.claude/gh/PROJECT.md` → *Domain notes*, not in an ADR.
+5. **CI** — not touched. The repository's CI keeps running what it runs. Nothing of the
+   workflow is committed, so there is no workflow CI.
 6. **Release exclusions** — check `.claude/gh/PROJECT.md` → *Release exclusions*: the team's own
    files under `.claude/` stay in the PR branches (`release_clean.py` keeps any excluded path
    unchanged since the base); add project-specific paths and the file size limit.

@@ -9,8 +9,10 @@
 # The quality decisions in force (the active change's `## Quality decisions` in test-plan.md,
 # else the project defaults in .claude/gh/defaults.ini) are exported to those targets:
 # GH_COVERAGE_DOMAIN, GH_COVERAGE_OTHER, GH_MUTATION (percent; 0 = off), GH_TEST_SCOPE
-# (domain | all), GH_INTEGRATION (yes | no), GH_TDD_CYCLE. The project's `test` and `mutate*`
-# commands take their thresholds from them.
+# (domain | all), GH_INTEGRATION (yes | no), GH_TDD_CYCLE. Only commands.mk reads them and
+# turns them into command-line options (`--cov-fail-under=$(GH_COVERAGE_DOMAIN)`,
+# `-m "not integration"`): the product's own files (its Makefile, linter configs,
+# .dockerignore, tests) never name a GH_* variable or a workflow path (gate-traces).
 #
 # An adopted project (existing code; [project] kind = adopted in defaults.ini, .claude/gh/adopt.md)
 # also gets GH_PROJECT_KIND = adopted and GH_BASE, the commit the work started from (merge-base
@@ -32,7 +34,7 @@ SUB      := $(MAKE) --no-print-directory -f $(GH_MK)
 
 -include .claude/gh/commands.mk
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -68,14 +70,22 @@ endif
 
 ## gate-plan: every scenario has a test-plan row and a task, every task has a Demo line, the
 ## Quality decisions table is complete and valid, every required test (RT:) of the enabled
-## rule packs is planned or marked n/a with a reason, the contract lints (checked before G2b)
+## rule packs names its test in the plan or is marked n/a with a reason, the contract lints
+## (checked before G2b)
 gate-plan: gh-change gate-contract
 	$(PYTHON) .claude/gh/scripts/trace_check.py plan --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py required --change $(CHANGE)
 
-## gate-trace: every scenario has a test carrying its ID, and no test carries an unknown ID
+## gate-trace: every scenario has a test carrying its ID, no test carries an unknown ID or a
+## required test ID (RT:), and every test the plan names for a required test exists
 gate-trace: gh-change
 	$(PYTHON) .claude/gh/scripts/trace_check.py tests --change $(CHANGE)
+
+## gate-traces: no trace of the workflow in the product's own files (.claude, GH_*, RT:, gate
+## names, "owner", "rule pack", ...; product_traces.py): lists every hit and fails on any.
+## TRACES_PATHS limits the check to some files; false positives go to .claude/gh/traces-allow.txt
+gate-traces:
+	$(PYTHON) .claude/gh/scripts/product_traces.py $(TRACES_PATHS)
 
 ## gate-verify: the quality part of verify, run by the orchestrator: gate-task + every task
 ## closed + full domain mutation. Trace, autotests and load are run by the check-* agents in

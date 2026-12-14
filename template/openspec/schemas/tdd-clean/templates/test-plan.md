@@ -9,6 +9,15 @@
 ### Mandatory groups
 <!-- From WORKFLOW.md section 3 and the enabled rule packs, mapped to rows above. -->
 
+## Required tests
+
+<!-- One line per required test ID of the enabled rule packs, naming the test that proves it
+     (as it will be called; a scenario ID when that scenario's tests prove it), or n/a with a
+     reason. The ID stays here: the test code never carries it.
+- `RT:common/observability/request-id` → `tests/api/test_logging.py::test_log_lines_carry_the_request_id` (interface)
+- `RT:common/feature-flags/flag-off` — n/a: this change adds no flag
+-->
+
 ## Quality decisions
 
 <!-- All nine keys, decided at G2b before any code. Start from the project defaults

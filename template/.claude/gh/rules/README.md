@@ -36,7 +36,9 @@ Every pack has a title, one paragraph saying when it applies, and four sections 
 2. `## Required tests` — one bullet per test, each starting with a stable ID:
    `` `RT:<pack-path>/<slug>` `` where `<pack-path>` is the path under `.claude/gh/rules/` without `.md`
    (e.g. `` `RT:domain/fintech/money-ledger/reconciliation` ``). Slugs are kebab-case and never
-   change once a project uses them; a removed test keeps its ID retired.
+   change once a project uses them; a removed test keeps its ID retired. The ID belongs to the
+   workflow: it lives in the pack and in the change's `test-plan.md`, never in test code, test
+   names or test file names (those go to the PR and describe behaviour).
 3. `## Tooling` — the linter rule or tool that enforces each rule, or "review only".
 4. `## Review checklist` — what `reviewer` (and `ui-reviewer` for UI packs) checks.
 
@@ -57,8 +59,13 @@ design part 1 (stack and topics) and recorded in `.claude/gh/PROJECT.md`.
 What enabling a pack does:
 - Its rules bind every agent (`WORKFLOW.md` intro).
 - `make -f .claude/gh/gh.mk gate-plan` (G2b) requires every `RT:` ID of every enabled pack to appear in the
-  change's `test-plan.md`, either in a row or on its own line
-  `RT:<id> — n/a: <reason>` (`.claude/gh/scripts/trace_check.py required`). A missing ID fails the gate.
+  change's `test-plan.md` → `## Required tests`, naming the test that proves it
+  (`` `RT:common/observability/request-id` → `tests/api/test_logging.py::test_log_lines_carry_the_request_id` ``,
+  or a scenario ID whose tests prove it), or on its own line `RT:<id> — n/a: <reason>`
+  (`.claude/gh/scripts/trace_check.py required`). A missing ID, or one that names no test,
+  fails the gate. `make -f .claude/gh/gh.mk gate-trace` (verify) then checks that every named test
+  exists, and fails on an `RT:` ID written into a test file. The plan never goes to the PR, so
+  the mapping leaves no trace in the product.
 - Enabling any `.claude/gh/rules/domain/fintech/` or `.claude/gh/rules/domain/crypto/` pack makes
   `stages.security = yes` mandatory. `make -f .claude/gh/gh.mk gate-quality` fails when it is `no`
   (`.claude/gh/scripts/gh_quality.py check`).
@@ -68,7 +75,8 @@ What enabling a pack does:
 **domain pack > profile pack > common pack.** When two packs disagree, the more specific one
 wins: `domain/` over `backend/`, `web/`, `mobile/`, `desktop/`, `game/` or `smart-contract/`,
 and those over `common/`. Every conflict the project actually meets is recorded in an ADR
-(`openspec/adr/`) that names both rules and the winner. Two packs at the same level settle a
+(`openspec/adr/`) that states both rules in its own words and the one we follow (ADRs go to the
+team: no pack paths or `RT:` IDs in them). Two packs at the same level settle a
 conflict in an ADR, or in the packs themselves when the conflict is standing. An example of a
 standing one: `domain/crypto/chain-amounts.md` overrides the `BIGINT` rule of
 `domain/fintech/money-ledger.md` for on-chain amounts, and both packs say so.
