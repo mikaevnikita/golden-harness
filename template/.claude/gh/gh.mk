@@ -32,7 +32,7 @@ SUB      := $(MAKE) --no-print-directory -f $(GH_MK)
 
 -include .claude/gh/commands.mk
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -55,8 +55,11 @@ ifneq ($(wildcard api/openapi.yaml),)
 	$(SUB) contract
 endif
 
-## gate-task: end of a task (iteratively) or of build:code (at-once)
+## gate-task: end of a task (iteratively) or of build:code (at-once); no command target the
+## quality decisions need is still a stub (gh_quality.py stubs; gate-verify adds mutate and the
+## approved stages' autotests / loadtests)
 gate-task: gh-change gate-quality gate-contract
+	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --change $(CHANGE)
 	$(SUB) lint types arch test
 ifneq ($(GH_MUTATION),0)
 	$(SUB) mutate-incr
@@ -78,6 +81,7 @@ gate-trace: gh-change
 ## closed + full domain mutation. Trace, autotests and load are run by the check-* agents in
 ## parallel.
 gate-verify: gate-task
+	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --verify --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
 ifneq ($(GH_MUTATION),0)
 	$(SUB) mutate
@@ -92,6 +96,23 @@ gate-security: gh-change
 ## (build, lint, types, arch, test, openspec validate; the heavy checks ran in verify)
 gate-release: gh-change
 	$(PYTHON) .claude/gh/scripts/release_clean.py verify --dir $(PR_DIR)
+
+## gate-autotests / gate-loadtests: run the project's autotests / loadtests target under its own
+## Docker Compose project (COMPOSE_PROJECT_NAME, default gh-<repo>-autotests / -loadtests, so the
+## two can run in parallel) and always tear it down afterwards, pass or fail: the service logs go
+## to $GH_COMPOSE_LOGS first (when set), then `docker compose -p <name> down -v --remove-orphans`.
+## Nothing is left running after a failed or interrupted run.
+GH_COMPOSE_BASE := gh-$(shell basename "$(CURDIR)" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-')
+define gh-compose-run
+	@name="$${COMPOSE_PROJECT_NAME:-$(GH_COMPOSE_BASE)-$(1)}"; export COMPOSE_PROJECT_NAME="$$name"; \
+	trap 'if [ -n "$$GH_COMPOSE_LOGS" ]; then docker compose -p "$$name" logs --no-color > "$$GH_COMPOSE_LOGS" 2>&1; fi; \
+	      docker compose -p "$$name" down -v --remove-orphans > /dev/null 2>&1 || true' EXIT INT TERM; \
+	$(SUB) $(1)
+endef
+gate-autotests:
+	$(call gh-compose-run,autotests)
+gate-loadtests:
+	$(call gh-compose-run,loadtests)
 
 ## gh-selftest: tests of the workflow's own hooks and scripts
 gh-selftest:

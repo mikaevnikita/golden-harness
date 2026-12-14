@@ -63,8 +63,8 @@ restart. Nothing else is asked.
    `git init` (if needed) → `git switch -c gh/setup` (shared, when not on `gh/*`) →
    `gh_install.py apply --target . --mode <mode>` → `gh_install.py doctor --target .`.
 6. **Owner settings**, right after the install, before the commit: do steps 1 (languages,
-   owner channel — with installing Plannotator when chosen and missing — and the models
-   preset, in two `AskUserQuestion` calls) and 2 (output style) of the installed
+   owner channel — with installing Plannotator when chosen and missing — the models
+   preset and the context windows, in two `AskUserQuestion` calls, more for custom windows) and 2 (output style) of the installed
    `.claude/gh/bootstrap.md`, exactly as written there; skip the `/reload-plugins` request:
    the restart below loads the plugin. Then (shared)
    `git add -- .claude openspec .gitignore && git commit -m "chore: add golden-harness workflow"`.
@@ -93,7 +93,10 @@ never replaced. A mode change is `update --mode <other>`.
 ## 4. `doctor`
 
 `gh_install.py doctor --target .` and report its lines in plain words; for each FAIL say the
-fix (usually `/gh-setup update`, or restarting Claude Code).
+fix (usually `/gh-setup update`, or restarting Claude Code). WARN lines include the tools the project's
+settings will need later (Docker for integration tests, autotests and load; k6 when the load
+tool is k6; `pdftotext` when a task PDF is in the repository): name the install command for
+this machine and ask before installing anything.
 
 ## 5. `uninstall`
 

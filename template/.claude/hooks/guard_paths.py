@@ -59,6 +59,9 @@ CONFIG = [".golangci.*", ".eslintrc*", "eslint.config.*", ".prettierrc*", "prett
           ".coveragerc", ".importlinter", ".dependency-cruiser.*", ".go-arch-lint.*",
           "stryker.conf.*", ".pre-commit-config.yaml", ".gitlab-ci.yml", ".github/*",
           ".editorconfig", "biome.json", "detekt.yml", "checkstyle.xml",
+          # JVM: Gradle's default config folders (detekt, checkstyle, PMD, SpotBugs), Android lint
+          "detekt-*.yml", "config/detekt/*", "config/checkstyle/*", "config/pmd/*",
+          "config/spotbugs/*", "spotbugs-exclude.xml", "lint.xml",
           # Ruby
           ".rubocop*.yml", ".standard.yml", ".simplecov", "Steepfile", "packwerk.yml",
           # .NET
@@ -72,10 +75,13 @@ CONFIG = [".golangci.*", ".eslintrc*", "eslint.config.*", ".prettierrc*", "prett
           ".clippy.toml", "rustfmt.toml", ".rustfmt.toml", "deny.toml",
           ".solhint.json", "slither.config.json"]
 SKIP_MARKERS = re.compile(
-    r"\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe|xcontext|xspecify)\b\s*[(\"']"
+    r"\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe|xcontext|xspecify|xshould"
+    r"|xfeature|xscenario|xgiven|xwhen|xthen)\b\s*[(\"']"
     r"|\bt\.Skip(Now|f)?\s*\("
     r"|#\[ignore\]|@pytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(skip|xfail)\s*\("
-    r"|@unittest\.(skip|expectedFailure)|@(Disabled|Ignore)\b|\bskip\s*=\s*True"
+    r"|@unittest\.(skip|expectedFailure)|@(Disabled\w*|Ignore)\b|\bskip\s*=\s*True"
+    # JVM (JUnit assumptions, TestNG and Kotest `enabled = false`)
+    r"|\bassume(True|False|That)\s*\(|\benabled\s*=\s*false\b"
     # Ruby (RSpec, Minitest): a bare skip / pending call
     r"|^\s*(skip|pending)\b\s*(\(|[\"']|$)"
     # .NET (xUnit Skip = "...", NUnit and MSTest [Ignore], [Explicit])
@@ -87,7 +93,10 @@ SKIP_MARKERS = re.compile(
 SUPPRESSIONS = re.compile(
     r"#\s*noqa\b|#\s*type:\s*ignore|#\s*pyright:\s*ignore|#\s*pylint:\s*disable"
     r"|eslint-disable|@ts-(ignore|nocheck|expect-error)|//\s*nolint\b|#!?\[(allow|expect)\("
-    r"|@SuppressWarnings|@Suppress\(|pragma:\s*no\s*cover|(istanbul|c8|v8)\s+ignore"
+    r"|@SuppressWarnings|@(file:)?Suppress\(|pragma:\s*no\s*cover|(istanbul|c8|v8)\s+ignore"
+    # JVM (ktlint, Sonar, PMD, Checkstyle, SpotBugs, Android lint, JaCoCo's @Generated)
+    r"|ktlint-disable|NOSONAR|NOPMD|CHECKSTYLE[:.]?\s*OFF|@SuppressFBWarnings|@SuppressLint"
+    r"|@(\w+\.)*Generated\b"
     r"|//\s*#nosec|#\s*nosec\b|NOLINT"
     # Ruby
     r"|#\s*(rubocop|standard):(disable|todo)\b|#\s*:nocov:|#\s*steep:ignore"
@@ -99,10 +108,12 @@ SUPPRESSIONS = re.compile(
     # Swift, Dart, Solidity
     r"|swiftlint:disable|//\s*ignore(_for_file)?\s*:|slither-disable|solhint-disable")
 TEST_DEFS = re.compile(
-    r"^\s*(async\s+)?def\s+test\w*\b|^\s*(it|test|specify|testWidgets)\s*\(?\s*['\"`]"
+    r"^\s*(async\s+)?def\s+test\w*\b|^\s*(it|test|specify|testWidgets|should)\s*\(?\s*['\"`]"
+    # Kotest StringSpec: a bare "name" { ... }
+    r"|^\s*\"[^\"\n]+\"\s*\{"
     # Go: top-level func TestX; Swift XCTest: an indented method func testX
     r"|^\s*func\s+Test\w*\s*\(|^[ \t]+func\s+test\w*\s*\(|^\s*(public\s+)?function\s+test\w*\s*\("
-    r"|@Test\b|#\[(tokio::)?test\]|#\[Test\]|^\s*@pytest\.mark\.parametrize"
+    r"|@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b|#\[(tokio::)?test\]|#\[Test\]|^\s*@pytest\.mark\.parametrize"
     r"|\[\s*(Fact|Theory|Test|TestMethod)\s*[\](]", re.M)
 NO_VERIFY = re.compile(r"--no-verify\b|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b"
                        r"|core\.hooksPath|\bHUSKY=0\b|\bSKIP=\S")
@@ -150,13 +161,21 @@ STACK = {
     "build:green": ("code", "build"),
     "build:e2e": ("autotests", "loadtests"),
 }
+# Who writes each stack group in build:* stages (rule 11): the hook input names the subagent in
+# `agent_type`; the main session has none. design:skeleton and adopt are the orchestrator's own.
+AGENT_GROUPS = {"domain-scaffolder": ("code", "build"), "implementer": ("code", "build"),
+                "test-writer": ("tests",), "autotest-writer": ("autotests",),
+                "loadtest-writer": ("loadtests",)}
+# A test the implementer proved defective, one path per line, written through the shell by the
+# orchestrator: test-writer may fix it in build:green without going back to build:red.
+TEST_FIX_FILE = ".claude/test-fix"
 # Writable in every stage while a change is active: the orchestrator keeps progress current.
 ALWAYS_ALLOWED = [f"{C}/tasks.md", f"{C}/notes/rulings.md"]
 # /gh-explain writes its explanations here in any stage, with or without a change.
 EXPLAIN = ["docs/explain/*"]
 # Never writable by Edit/Write. State files change through the shell; .claude/gh/vendor/ only by
 # re-vendoring; the living specs and the archive change only through `openspec archive`.
-ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round",
+ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_FIX_FILE,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*"]
 CONTRACT = ["api/*"]
@@ -179,10 +198,28 @@ def matches(path, patterns):
     return any(fnmatch.fnmatch(path, p) for p in patterns)
 
 
-def decide(rel, phase, change, protected=(), readonly=(), paths=None):
+def group_of(rel, paths):
+    """The stack group of `rel`; test groups first, since a test glob may sit inside code."""
+    for group in (*TEST_OWNER, *(g for g in GROUPS if g not in TEST_OWNER)):
+        if matches(rel, paths.get(group, [])):
+            return group
+    return None
+
+
+# Black-box writers draft ahead (lookahead): from the specs and the contract only, in any build
+# stage once their stage is approved, so build:e2e finishes and runs them instead of starting.
+DRAFT_WRITERS = {"autotests": "autotest-writer", "loadtests": "loadtest-writer"}
+DRAFT_STAGES = {"autotests": "stages.autotests", "loadtests": "stages.load"}
+
+
+def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None, test_fix=(),
+           drafts=()):
     """Return None if `rel` may be written in `phase`, else the reason it may not.
 
     `paths` maps each group of GROUPS to its globs (from paths.ini); missing groups are empty.
+    `agent` is the hook input's `agent_type` ("" for the main session); None skips the check.
+    `test_fix` lists the tests test-writer may fix in build:green; `drafts` the black-box groups
+    whose stage is approved, which their writer may draft in any build stage.
     """
     paths = paths or {}
     if phase not in ALLOWED:
@@ -200,12 +237,30 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None):
                 "code, not the check).")
     if matches(rel, CONTRACT) and phase != "design":
         return f"{rel} is the API contract; it changes only in the design stage."
+    group = group_of(rel, paths)
+    if agent is not None and phase.startswith("build:") and group:
+        name = agent.rsplit(":", 1)[-1]
+        if not name:
+            return (f"{rel} is {group} ({PATHS_FILE}); in build stages the orchestrator writes no "
+                    "code, tests or build files (rule 11): brief the step's subagent, even for "
+                    "one line. (A subagent that sees this: this Claude Code does not report "
+                    "`agent_type` to hooks; update Claude Code.)")
+        if group not in AGENT_GROUPS.get(name, ()):
+            owners = [a for a, gs in AGENT_GROUPS.items() if group in gs]
+            return (f"{rel} is {group} ({PATHS_FILE}); only {' or '.join(owners)} writes it, "
+                    f"not {name}.")
+    if (phase == "build:green" and group == "tests" and test_fix
+            and matches(rel, list(test_fix))):
+        return None
     if phase == "build:green" and matches(rel, list(protected)):
         return (f"{rel} is a protected interface; the implementer may not change it. "
                 "An interface change goes back to design with the owner (T14).")
     for group, owner in TEST_OWNER.items():
         if matches(rel, paths.get(group, [])):
             if phase in (owner, "design:skeleton"):
+                return None
+            if (group in drafts and phase.startswith("build:") and agent
+                    and agent.rsplit(":", 1)[-1] == DRAFT_WRITERS.get(group)):
                 return None
             return (f"{rel} belongs to {group} ({PATHS_FILE}); only stage {owner} writes it "
                     "(test immutability: a wrong test goes back to its writer).")
@@ -247,6 +302,10 @@ def check_content(rel, phase, old, new, paths=None, suppressible=(), tdd_cycle="
         return (f"{rel}: a new lint/type/coverage suppression (noqa, type: ignore, "
                 "eslint-disable, ts-ignore, nolint, no cover, ...). Fix the code; an "
                 f"unavoidable one needs an ADR and a line in {SUPPRESSIONS_FILE} (design).")
+    if (phase == "build:green" and is_test
+            and count(TEST_DEFS, new) != count(TEST_DEFS, old)):
+        return (f"{rel}: a test fix in build:green adds or removes tests; it repairs the "
+                f"defect in the test {TEST_FIX_FILE} names and nothing else.")
     if (tdd_cycle == "test" and phase == "build:red" and is_test
             and count(TEST_DEFS, new) - count(TEST_DEFS, old) > 1):
         return (f"{rel}: this write adds {count(TEST_DEFS, new) - count(TEST_DEFS, old)} tests; "
@@ -315,14 +374,30 @@ def block(reason):
     sys.exit(2)
 
 
-def tdd_cycle(root, change):
-    """The change's TDD cycle; `task` when it cannot be read (gate-plan reports that)."""
+def quality(root, change):
+    """The change's quality values; {} when they cannot be read (gate-plan reports that)."""
     if gh_quality is None:
-        return "task"
+        return {}
     try:
-        return gh_quality.effective(root, change)[0]["process.tdd_cycle"]
+        return gh_quality.effective(root, change)[0]
     except Exception:
-        return "task"
+        return {}
+
+
+def tdd_cycle(root, change):
+    """The change's TDD cycle; `task` when it cannot be read."""
+    return quality(root, change).get("process.tdd_cycle", "task")
+
+
+def approved_drafts(root, change):
+    values = quality(root, change)
+    return tuple(g for g, key in DRAFT_STAGES.items() if values.get(key) == "yes")
+
+
+def subagent(event):
+    """The subagent a tool call runs in, "" for the main session (even one started with --agent,
+    which also reports `agent_type`: only a subagent has an `agent_id`)."""
+    return (event.get("agent_type") or "") if event.get("agent_id") else ""
 
 
 def main():
@@ -355,7 +430,8 @@ def main():
     reason = decide(rel, phase, change,
                     read_patterns(root, ".claude/protected-interfaces.txt"),
                     read_patterns(root, ".claude/readonly-files.txt"),
-                    paths)
+                    paths, subagent(event), read_patterns(root, TEST_FIX_FILE),
+                    approved_drafts(root, change_ok))
     if reason is None:
         old, new = written_text(event.get("tool_name"), tool_input, path)
         reason = check_content(rel, phase, old, new, paths,

@@ -64,10 +64,12 @@ class GhModelsTests(unittest.TestCase):
         code, out = self.run_cli("preset", "balanced")
         self.assertEqual(code, 0, out)
         agent = self.read(".claude/agents/reviewer.md")
-        self.assertIn("tools: Read\nmodel: opus\neffort: high\n---\nBody reviewer.", agent)
+        self.assertIn("tools: Read\nmodel: opus\neffort: high\nautoCompactWindow: 200000\n---\n"
+                      "Body reviewer.", agent)
         self.assertNotIn("inherit", agent)
         settings = json.loads(self.read(".claude/settings.json"))
-        self.assertEqual(settings, {"hooks": {"x": 1}, "model": "opus", "effortLevel": "high"})
+        self.assertEqual(settings, {"hooks": {"x": 1}, "model": "opus", "effortLevel": "high",
+                                    "autoCompactWindow": 400000})
         ini = self.read(".claude/gh/defaults.ini")
         self.assertIn("[models]\npreset = balanced", ini)
         self.assertIn("mutation = 70", ini)
@@ -127,6 +129,106 @@ class GhModelsTests(unittest.TestCase):
         self.run_cli("preset", "max")
         self.assertEqual(self.run_cli("get", "escalation")[1].strip(), "fable")
         self.assertEqual(self.run_cli("get", "explore-model")[1].strip(), "opus")
+
+    def test_windows_per_preset(self):
+        expected = {"economy": (200_000, 100_000), "balanced": (400_000, 200_000),
+                    "max": (400_000, 200_000)}
+        for preset, (main, agent) in expected.items():
+            code, out = self.run_cli("preset", preset)
+            self.assertEqual(code, 0, out)
+            settings = json.loads(self.read(".claude/settings.json"))
+            self.assertEqual(settings["autoCompactWindow"], main, preset)
+            for step in ("test-writer", "reviewer", "check-perf"):
+                self.assertIn(f"autoCompactWindow: {agent}\n",
+                              self.read(f".claude/agents/{step}.md"), (preset, step))
+            self.assertEqual(self.run_cli("check")[0], 0, preset)
+
+    def test_window_sets_one_step_and_keeps_the_preset(self):
+        self.run_cli("preset", "economy")
+        code, out = self.run_cli("window", "reviewer", "300k")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(gh_models.load(self.root)[1], "economy")
+        windows = gh_models.effective_windows(self.root)[0]
+        self.assertEqual(windows["reviewer"], 300_000)
+        self.assertEqual(windows["implementer"], 100_000)
+        self.assertEqual(windows["main"], 200_000)
+        self.assertIn("autoCompactWindow: 300000", self.read(".claude/agents/reviewer.md"))
+        self.assertIn("[windows]", self.read(".claude/gh/defaults.ini"))
+        self.assertIn("reviewer = 300k", self.read(".claude/gh/defaults.ini"))
+        self.assertEqual(self.run_cli("window", "main", "250000")[0], 0)
+        settings = json.loads(self.read(".claude/settings.json"))
+        self.assertEqual(settings["autoCompactWindow"], 250_000)
+        self.assertEqual(self.run_cli("window", "default")[0], 0)
+        self.assertEqual(gh_models.effective_windows(self.root)[0]["reviewer"], 100_000)
+
+    def test_window_agents_sets_every_agent(self):
+        self.run_cli("preset", "balanced")
+        self.assertEqual(self.run_cli("window", "agents", "100k")[0], 0)
+        windows = gh_models.effective_windows(self.root)[0]
+        self.assertEqual(windows["main"], 400_000)
+        self.assertEqual({windows[s] for s in gh_models.WINDOW_STEPS[1:]}, {100_000})
+
+    def test_preset_clears_custom_windows(self):
+        self.run_cli("preset", "balanced")
+        self.run_cli("window", "implementer", "400k")
+        self.run_cli("preset", "economy")
+        self.assertEqual(gh_models.effective_windows(self.root)[0]["implementer"], 100_000)
+
+    def test_set_keeps_the_windows_of_the_old_preset(self):
+        self.run_cli("preset", "economy")
+        self.run_cli("set", "implementer", "opus/high")
+        windows = gh_models.effective_windows(self.root)[0]
+        self.assertEqual(windows["main"], 200_000)
+        self.assertEqual(windows["check-perf"], 100_000)
+
+    def test_invalid_windows_are_refused(self):
+        self.run_cli("preset", "balanced")
+        for step, value in [("implementer", "50k"), ("implementer", "2m"),
+                            ("implementer", "big"), ("explore", "200k"),
+                            ("nobody", "200k")]:
+            code, out = self.run_cli("window", step, value)
+            self.assertEqual(code, 1, (step, value))
+            self.assertIn("gh-models:", out)
+        gh_models.write_models(self.root, {"reviewer": "10k"}, "windows")
+        code, out = self.run_cli("check")
+        self.assertEqual(code, 1)
+        self.assertIn("reviewer = '10k'", out)
+
+    def test_check_finds_a_drifted_window(self):
+        self.run_cli("preset", "balanced")
+        path = ".claude/agents/implementer.md"
+        self.write(path, self.read(path).replace("autoCompactWindow: 200000",
+                                                 "autoCompactWindow: 500000"))
+        code, out = self.run_cli("check")
+        self.assertEqual(code, 1)
+        self.assertIn("implementer.md: autoCompactWindow 500000 instead of 200000", out)
+
+    def test_summary_names_windows_and_the_env_override(self):
+        self.run_cli("preset", "balanced")
+        self.run_cli("window", "reviewer", "300k")
+        text = gh_models.summary(self.root)
+        self.assertIn("Context windows: main 400k; 300k: reviewer; 200k: plan-checker", text)
+        os.environ[gh_models.ENV_WINDOW] = "150000"
+        try:
+            self.assertIn(f"{gh_models.ENV_WINDOW}=150000 is set",
+                          gh_models.summary(self.root))
+        finally:
+            del os.environ[gh_models.ENV_WINDOW]
+
+    def test_summary_notes_agent_windows_above_the_main_session(self):
+        self.run_cli("preset", "economy")
+        self.assertNotIn("Note:", gh_models.summary(self.root))
+        self.run_cli("window", "reviewer", "300k")
+        self.assertIn("Note: reviewer above the main session's 200k run at 200k",
+                      gh_models.summary(self.root))
+
+    def test_window_values(self):
+        self.assertEqual(gh_models.window_tokens("200k"), 200_000)
+        self.assertEqual(gh_models.window_tokens("1m"), 1_000_000)
+        self.assertEqual(gh_models.window_tokens("250000"), 250_000)
+        self.assertIsNone(gh_models.window_tokens("99k"))
+        self.assertEqual(gh_models.window_text(250_000), "250k")
+        self.assertEqual(gh_models.window_text(1_000_000), "1m")
 
     def test_not_chosen_changes_nothing(self):
         self.assertEqual(self.run_cli("check")[0], 0)

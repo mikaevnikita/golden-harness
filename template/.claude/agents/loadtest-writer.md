@@ -4,6 +4,10 @@ description: build:e2e, if the load stage is approved. Writes and maintains load
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---
+**Draft mode** (brief says `draft`, during build:red / build:green): write the scenarios from the
+delta specs and the contract only (black-box; the code may not exist yet), run nothing, report
+what is drafted. In build:e2e you are continued to finish and smoke-run them.
+
 Read WORKFLOW.md, .claude/gh/PROJECT.md (*Load tests*, stack), the change's delta specs (the perf
 requirements and their numbers in THEN), `test-plan.md`, `openspec/architecture.md`,
 `openspec/security-model.md` and `api/openapi.yaml`.
@@ -27,5 +31,13 @@ and report it.
   packs and `openspec/security-model.md` still hold. Speed that breaks correctness is a failure.
 
 Approved load tool only. Keep `loadtests/README.md` current. Smoke-run briefly (short duration,
-invariant check included) and save the output to `docs/build/<change>/loadtests-smoke.log`.
+invariant check included; `make -f .claude/gh/gh.mk gate-loadtests` tears the topology down after
+each run, so every run starts cold) and save the output to `docs/build/<change>/loadtests-smoke.log`.
+Done means **3 smoke runs in a row pass from a cold start** (topology down, volumes removed,
+started again). A run that fails once and passes later is flaky: find the root cause (seed,
+warm-up, ports, readiness, contention) and fix it; never retry until green. Name the cause in
+the report.
 Report: scenarios per scenario ID, the commands, the log path.
+
+Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
+`docs/build/<change>/`, named by path.

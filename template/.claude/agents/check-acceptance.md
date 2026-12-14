@@ -20,3 +20,5 @@ Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` 
 Write `acceptance.md` in the round directory from your brief: verdict on line 1 (`PASS` or
 `FAIL`), a table scenario → status → evidence, then findings (scenario ID, what is missing,
 evidence). Report: the verdict line and the file path.
+
+Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

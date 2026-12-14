@@ -33,7 +33,9 @@ Precondition: `.claude/phase` is `verify` and every task in `tasks.md` is `[x]`.
 PASS (every check that ran) → **T12**: `printf 'release\n' > .claude/phase`, card, next command
 `/gh-release`.
 
-Every card of this stage lists the rulings made since the last gate (`notes/rulings.md`).
+Every card of this stage lists the rulings made since the last gate (`notes/rulings.md`). Before the card run `plan-checker` with the brief `rulings`, the change and the
+commit of the last gate; every `ask` line becomes a decision on the card (keep the ruling /
+overturn it), never a silent line in the list.
 
 FAIL → card: the failing checks, must-fix findings by ID (should and nit as counts), the
 report path, next command `/gh-fix V-N-1 V-N-2 …` (or `/gh-fix` for all). The fix round

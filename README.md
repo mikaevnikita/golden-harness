@@ -153,8 +153,8 @@ template (or your team's). No workflow files, no reports, no secrets, no "Genera
 <td valign="top">
 
 ### 🧠 The right model per step
-Presets `balanced`, `max` and `economy` decide which model and effort each agent uses. A task
-that fails twice escalates to a stronger model.
+Presets `balanced`, `max` and `economy` decide which model, effort and context window each
+agent uses. A task that fails twice escalates to a stronger model.
 
 </td>
 </tr>
@@ -272,7 +272,8 @@ overturn them. New libraries and tools need your "yes" first.
 <summary><b>How much does it cost in tokens?</b></summary>
 
 More than chatting with one agent, since review, security and verification are separate agents.
-The `economy` preset puts Sonnet and Haiku on most steps; `max` uses the strongest models.
+The `economy` preset puts Sonnet and Haiku on most steps and keeps context windows small
+(main session 200k, agents 100k); `max` uses the strongest models.
 Security, autotests and load tests are switched on per change, when you approve its test plan.
 </details>
 

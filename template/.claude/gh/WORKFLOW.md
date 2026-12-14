@@ -8,7 +8,7 @@ kind-specific: architecture layers, stack slices, shape and design additions, te
 the quality keys mean, observability, security, "Try it", release. **Always read the profile of
 every component the change touches** before shape, design, build, verify or release work.
 Everything specific to this project (the task, components, approved stack, commands, enabled
-rule packs) lives in `.claude/gh/PROJECT.md`; the owner's settings (languages, channel, models per step) and the project's **quality defaults**
+rule packs) lives in `.claude/gh/PROJECT.md`; the owner's settings (languages, channel, models and context windows per step) and the project's **quality defaults**
 (tests, thresholds, stages, TDD cycle — decided at G2b of the first change) in
 `.claude/gh/defaults.ini`, written only through `.claude/gh/scripts/gh_quality.py` (models:
 `.claude/gh/scripts/gh_models.py`, which also writes them into `.claude/agents/*.md` and
@@ -80,6 +80,21 @@ the PR).
    links to files, about 15 lines. **Every question to the owner goes through `AskUserQuestion`**
    (at most 4 per call, recommendation first; `.claude/gh/owner-gate.md` section 0), never as a
    numbered list to answer by typing. Details, logs and subagent reports go to files.
+   Before a blocking question, start in the background the work of the current stage that
+   does not depend on the answer, and say on the card what runs meanwhile. Ask nothing new
+   until the open question is answered: what you find meanwhile goes on the next card.
+10. **Context hygiene.** Read large files in parts (search first, then the lines you need), never
+   a whole log. Gate and test output goes to a log file
+   (`make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`); read
+   its tail and the failing lines only. A subagent hands back at most about 15 lines (status or
+   verdict, counts, file paths); its full report is a file.
+11. **The orchestrator writes no product code.** In `build:*` stages, code, tests and the files
+   the guard protects are written by the subagent of the step (`implementer`, `test-writer`,
+   `domain-scaffolder`, …), even a one-line fix: the orchestrator briefs, checks the claim
+   against files and gates, and switches stages. The path guard holds it: in `build:*` a write
+   to a `code`, `build`, `tests`, `autotests` or `loadtests` path passes only from the subagent
+   that owns the group (`agent_type` of the hook input; the main session has none).
+   `design:skeleton` and adoption are the orchestrator's own work.
 
 ## 2. Architecture — clean architecture
 
@@ -164,7 +179,13 @@ looser than the project default is the owner's call and is named as such on the 
 ### Testing rules
 - **Test immutability.** Never edit, delete, skip or weaken a test to get a pass. A wrong test
   is reported and changed only by its writer (`test-writer`, `autotest-writer`,
-  `loadtest-writer`).
+  `loadtest-writer`). **Test fix in GREEN:** when `implementer` proves a test defective (it
+  contradicts the spec, the plan row or the contract — quoted, not "hard to pass"), the
+  orchestrator checks the proof, writes the test's path to `.claude/test-fix` through the shell,
+  and runs `test-writer` on that test without leaving `build:green`. The guard lets only
+  test-writer change only that file, with the same number of tests; then the orchestrator
+  removes `.claude/test-fix` and adds a ruling (`test <id>: <defect>, <proof>`). Weakening an
+  assertion is never a defect fix: that is a question for the owner.
 - **No skipped tests, no suppressions.** Skip / xfail / only markers, and lint or type
   suppressions (`noqa`, `type: ignore`, `eslint-disable`, `nolint`, …) are refused by the path
   guard; a needed suppression is an ADR and a line in `.claude/gh/suppressions.txt`. Bypassing
@@ -246,7 +267,8 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    change touches a UI component, `ui-reviewer` runs beside it: screenshots of every screen
    and state compared with the approved prototype (or Figma) and the UI packs. Findings
    become tasks `R-n` and go back to build:code
-   (code to implementer, tests to test-writer) until review is clean.
+   (code to implementer, tests to test-writer) until review is clean; each finding goes with
+   the spec requirements and test-plan rows it touches. At most 2 fix rounds, then the owner.
 4. **build:security** (if approved) — Trail of Bits plugins, the enabled security kits
    (`.claude/gh/security-kits.md`) and `security-auditor` collect candidates; each is verified
    with the fp-check method read from `.claude/gh/vendor/` (standard; deep with a fintech or crypto pack),
@@ -262,7 +284,7 @@ the condition.
 
 | # | From → to | Trigger | Condition |
 |---|---|---|---|
-| T1 | init → idle | first `/gh-shape` | languages, channel and the models preset in `defaults.ini` (asked by `/gh-setup`); OpenSpec >= 2.3 found or installed; `tdd-clean` schema valid (`openspec/config.yaml` is never changed) |
+| T1 | init → idle | first `/gh-shape` | languages, channel, the models preset and context windows in `defaults.ini` (asked by `/gh-setup`); OpenSpec >= 2.3 found or installed; `tdd-clean` schema valid (`openspec/config.yaml` is never changed) |
 | T2 | idle → shape | `/gh-shape` (no arguments needed) | the agent proposes the scope and the name, owner confirms; change created by the OpenSpec CLI; lane proposed, owner confirms |
 | T3 | shape → design | G1: proposal and specs accepted | builder check done (its owner questions answered); `openspec validate <change> --strict`; no open questions; every requirement has a scenario; no technology in specs |
 | T4a | design → design:skeleton / design:plan | G2a: domain model, interface signatures, DB schema, transactions, contract, threats, ADRs (first change: the stack) — one batch of decisions | `openspec validate <change> --strict`; the contract lints; `Status` in `design.md`. To `design:skeleton` while `paths.ini` has no `code` paths |
@@ -300,7 +322,9 @@ quality is held by the machine gates and the review and security agents.
 - **Rulings.** Small calls the agent makes without the owner (an ambiguity a sensible builder
   settles, a refused review finding) are one line each in `<change>/notes/rulings.md`, listed
   on the G1, G3 and G4 cards so the owner can overturn them. A call that changes behaviour,
-  the contract, the plan or a threshold is never a ruling: ask.
+  the contract, the plan or a threshold is never a ruling: ask. For example: dropping, merging or
+  weakening a test-plan row; an HTTP status or error code the contract does not name; a limit,
+  timeout or retry count the specs do not give; lowering a coverage or mutation threshold.
 - Progress lives in `openspec status --change <name> --json` and the checkboxes of
   `tasks.md`. A task is `[x]` only with gate evidence.
 - **Owner channel** (`owner.channel` in `.claude/gh/defaults.ini`, asked by `/gh-setup`):

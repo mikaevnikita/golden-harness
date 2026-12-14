@@ -1,7 +1,8 @@
 # PROJECT.md — <project name>
 
 ## Task
-<Where the task / spec lives (mark it read-only in .claude/readonly-files.txt) and a 2–3 line summary.>
+<Where the task / spec lives (mark it read-only in .claude/readonly-files.txt), its text copy
+`.claude/gh/task.md` when the original is a PDF, and a 2–3 line summary.>
 
 ## Domain notes
 <Units of money, given schema, external constraints, anything the generic rules leave open.>
@@ -26,8 +27,8 @@ every component.
 The owner's languages, channel and models per step, and the project's quality defaults (tests, thresholds,
 stages, TDD cycle), live in `.claude/gh/defaults.ini`: languages, channel and the models preset are asked by
 `/gh-setup` right after the install, the quality defaults are the values approved at G2b of the first change.
-Change them only through `.claude/gh/scripts/gh_quality.py set` (models: `.claude/gh/scripts/gh_models.py preset |
-set`, which also updates `.claude/agents/*.md` and `.claude/settings.json`); the session start
+Change them only through `.claude/gh/scripts/gh_quality.py set` (models and context windows:
+`.claude/gh/scripts/gh_models.py preset | set | window`, which also updates `.claude/agents/*.md` and `.claude/settings.json`); the session start
 prints them. Each
 change records its own values in `test-plan.md` → *Quality decisions*.
 

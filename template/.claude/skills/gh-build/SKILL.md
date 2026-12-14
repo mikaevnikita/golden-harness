@@ -43,6 +43,13 @@ first unchecked task in `tasks.md`.
    `.claude/protected-interfaces.txt` through the shell. Skip when the change adds no interface
    (lane S usually) and when it is already done (resume, or a fix round).
 
+**Lookahead (drafts in the background).** Right after the scaffold, start `autotest-writer`
+and `loadtest-writer` with `run_in_background` (each only if its stage is approved), brief
+`draft`: they write the scenarios from the delta specs and `api/openapi.yaml` only, black-box,
+and run nothing yet. The guard lets them write their paths in any build stage. Do not wait for
+them; step 4 finishes and runs what they drafted. The same goes for any wait on the owner
+(T14 and similar): what does not depend on the answer runs meanwhile.
+
 Then per task (iteratively) or for all tasks at once (at-once). With TDD cycle **`test`**
 steps 2–3 run per test-plan row inside the task: `test-writer` gets one row (the guard
 refuses two tests in one write) → check it fails → `implementer` makes only that test pass
@@ -63,7 +70,11 @@ checkpoint), at every breakpoint of the plan, and says so in its report; it neve
 baseline of a screen that does not match the prototype yet.
 3. **GREEN + REFACTOR** — `printf 'build:green\n' > .claude/phase`; run `implementer`
    (minimum code for the failing tests — over-implementation is caught by review). If it
-   reports a wrong test → back to step 2 with the reason; if an interface, the contract or
+   reports a wrong test with proof (the spec, plan row or contract it contradicts) → **test fix
+   in GREEN** (WORKFLOW.md section 3): `printf '<test path>\n' > .claude/test-fix`, run
+   `test-writer` with the defect and the proof, `rm .claude/test-fix`, a ruling line, then
+   `implementer` again; a report without proof, or one that would weaken an assertion → ask the
+   owner; if an interface, the contract or
    the test plan must change → stop and ask the owner for **T14** (`/gh-design`).
 4. **Gate** — `make -f .claude/gh/gh.mk gate-task` (for UI components the project's `test` target includes visual
    regression at the agreed breakpoints, the axe checks and the performance budgets of the
@@ -98,7 +109,8 @@ screen and state at every breakpoint, compares them with the approved prototype 
 and checks the UI packs. Save the reports as `docs/build/<name>/review-<n>.md` and
 `docs/build/<name>/ui-review-<n>.md`; findings of both are handled the same way. Must-fix findings — including code no test or design line
 requires (*minimal implementation*) — become tasks `R-n` in `tasks.md` (T7) and go back to
-step 1 (code → implementer, tests → test-writer). The agent checks each finding before acting
+step 1 (code → implementer, tests → test-writer); brief each finding with the spec
+requirements and test-plan rows it touches, so the fix does not break another scenario. The agent checks each finding before acting
 and may refuse one with evidence; you decide: accept the refusal (a ruling, the finding is
 closed in the report) or send it back once with the reviewer's answer; still disputed → the
 owner. Should and
@@ -110,7 +122,8 @@ approved → Done.
 
 `printf 'build:security\n' > .claude/phase`. Collect candidates `C-n` in
 `docs/build/<name>/security-candidates-<n>.md` from:
-1. `/insecure-defaults:audit` on the code the change touches;
+1. `/insecure-defaults:audit` with the scope given as **paths**, never prose: the files of
+   `git diff --name-only <base>...HEAD` under the code globs of `.claude/gh/paths.ini`;
 2. `/static-analysis:semgrep-scan` with `{"target": "<abs src path>", "mode": "important-only",
    "out": "<abs path>/docs/build/<name>/semgrep-<n>"}` (if Semgrep cannot run, record a coverage
    gap);
@@ -141,7 +154,8 @@ stage (T10).
 
 ## 4. build:e2e (only the approved writers)
 
-`printf 'build:e2e\n' > .claude/phase`. Run `autotest-writer` and `loadtest-writer` **in
+`printf 'build:e2e\n' > .claude/phase`. Run (or, if they drafted ahead, continue with
+SendMessage) `autotest-writer` and `loadtest-writer` **in
 parallel** (two Agent calls in one message), each only if its stage is approved, and each
 reads the profile for what its stage means (`autotest-writer`: black-box through the API, or
 E2E through the UI for UI profiles; `loadtest-writer`: load scenarios, or the performance

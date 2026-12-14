@@ -25,3 +25,6 @@ Report (short): files created or changed; the **interface files** the implemente
 change (one glob per line, for `.claude/protected-interfaces.txt`); evidence that the code
 compiles or imports and `make -f .claude/gh/gh.mk test-fast` runs (command and last lines, full log path if you saved one to
 `docs/build/<change>/`).
+
+Hand back at most about 15 lines; longer output (build logs, file lists) goes to a file in
+`docs/build/<change>/` and you name the path.

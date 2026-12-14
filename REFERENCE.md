@@ -188,8 +188,8 @@ version. For the `plannotator` owner channel you also need
    prints `Workflow stage: init`.
 2. Put the task statement into the repository (for example `REQ.MD`), or describe it in chat.
 3. Run `/gh-shape`. There is no separate setup stage: the first run asks new project or
-   existing code, the languages, the owner channel and the models preset, checks or installs
-   OpenSpec and the `tdd-clean` schema, and fills `.claude/gh/PROJECT.md` → *Components*
+   existing code, the languages, the owner channel, the models preset and the context
+   windows, checks or installs OpenSpec and the `tdd-clean` schema, and fills `.claude/gh/PROJECT.md` → *Components*
    (detected from the repository, or asked) with each profile's default rule packs. Then it
    proposes the scope and the name of the first change and goes straight to the requirements
    interview. Everything else is decided when it is needed:

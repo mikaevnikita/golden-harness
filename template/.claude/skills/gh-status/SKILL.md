@@ -11,7 +11,7 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
    (`python3 -I .claude/hooks/session_start.py` prints them), fix round; the components with
    their profiles and the number of enabled rule packs (the same output, from `.claude/gh/PROJECT.md`),
    and which components the active change touches (from its `design.md` or proposal); the
-   models per step (the `Models` line of the same output; `python3 -I .claude/gh/scripts/gh_models.py
+   models and context windows per step (the `Models` line of the same output; `python3 -I .claude/gh/scripts/gh_models.py
    show` for the full list, `check` when an agent may differ from `defaults.ini`).
 2. Planning artifacts: `openspec status --change <name> --json` → which are done; which gates
    are accepted (`Status: accepted by owner` in `proposal.md` for G1, in `design.md` for G2a,

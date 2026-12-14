@@ -1,6 +1,7 @@
 """Tests for release_clean.py (needs git). Run: python3 -I -m unittest discover -s scripts"""
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -233,6 +234,34 @@ class BuildAndCheckTests(unittest.TestCase):
         self.assertIn(".claude/phase: excluded path", out)
         self.assertIn("big.txt: 2000 bytes > limit 1024", out)
         self.assertNotIn("ok.py", out)
+
+    def build_error(self, *extra):
+        argv = ["build", "--change", "add-pay", "--base", "main", "--worktree", self.wt, *extra]
+        with self.assertRaises(SystemExit) as e:
+            rc.main(argv)
+        return str(e.exception.code)
+
+    def test_build_explains_a_missing_base(self):
+        msg = self.build_error("--base", "develop")
+        self.assertIn("base 'develop' is not a commit", msg)
+        self.assertIn("git fetch origin develop", msg)
+        self.assertFalse(os.path.exists(self.wt))
+
+    def test_build_explains_a_base_only_on_the_remote(self):
+        git(self.repo, "update-ref", "refs/remotes/origin/develop", "main")
+        self.assertIn("pass --base origin/develop", self.build_error("--base", "develop"))
+
+    def test_build_explains_a_leftover_worktree_folder(self):
+        os.makedirs(self.wt)
+        msg = self.build_error()
+        self.assertIn("already exists", msg)
+        self.assertIn("git worktree remove --force", msg)
+
+    def test_build_prunes_a_worktree_whose_folder_was_deleted(self):
+        git(self.repo, "worktree", "add", "-q", "-b", "scratch", self.wt, "main")
+        shutil.rmtree(self.wt)
+        self.assertEqual(self.quiet(["build", "--change", "add-pay", "--base", "main",
+                                     "--worktree", self.wt])[0], 0)
 
     def test_build_refuses_existing_branch(self):
         git(self.repo, "branch", "pr/add-pay")

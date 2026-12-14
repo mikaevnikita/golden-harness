@@ -166,6 +166,10 @@ class ContentTests(unittest.TestCase):
             "Tests/PayTests.swift": ['throw XCTSkip("x")', "try XCTSkipIf(true)",
                                      '@Test(.disabled("x")) func pays() {}'],
             "test/pay_test.dart": ["test('pays', () {}, skip: true);"],
+            "tests/PayTest.java": ["@Disabled", '@DisabledOnOs(OS.MAC)', '@DisabledIf("x")',
+                                   "assumeTrue(false);", "@Test(enabled = false)"],
+            "tests/PayTest.kt": ['xtest("pays") {}', 'xshould("pay") {}',
+                                 'test("pays").config(enabled = false) {}'],
         }
         paths = {"tests": ["spec/*", "tests/*", "Tests/*", "test/*"]}
         for rel, lines in cases.items():
@@ -178,7 +182,9 @@ class ContentTests(unittest.TestCase):
         paths = {"tests": ["spec/*", "tests/*"]}
         for rel, text in (("spec/a_spec.rb", 'it "skips weekends" do\n  expect(skip_days).to eq 2\nend\n'),
                           ("tests/A.cs", "var pending = orders.Where(o => o.Pending);\n"),
-                          ("tests/test_a.py", "skipped = [x for x in xs if x.skip]\n")):
+                          ("tests/test_a.py", "skipped = [x for x in xs if x.skip]\n"),
+                          ("tests/PayTest.kt", 'val enabled = flags.isEnabled("x")\n'),
+                          ("tests/PayTest.java", "assertTrue(paid);\n")):
             with self.subTest(rel=rel):
                 self.assertIsNone(self.content(rel, "", text, paths=paths))
 
@@ -209,7 +215,18 @@ class ContentTests(unittest.TestCase):
                           ("lib/pay.dart", "// ignore: avoid_print"),
                           ("src/lib.rs", "#![allow(dead_code)]"),
                           ("contracts/src/Pay.sol", "// slither-disable-next-line reentrancy-eth"),
-                          ("contracts/src/Pay.sol", "// solhint-disable-next-line")):
+                          ("contracts/src/Pay.sol", "// solhint-disable-next-line"),
+                          ("src/main/Pay.kt", '@file:Suppress("unused")'),
+                          ("src/main/Pay.kt", '@Suppress("MagicNumber")'),
+                          ("src/main/Pay.kt", "// ktlint-disable"),
+                          ("src/main/Pay.java", "int x = 1; // NOSONAR"),
+                          ("src/main/Pay.java", "int x = 1; // NOPMD"),
+                          ("src/main/Pay.java", "// CHECKSTYLE:OFF"),
+                          ("src/main/Pay.java", '@SuppressFBWarnings("EI_EXPOSE_REP")'),
+                          ("src/main/Pay.java", '@SuppressWarnings("unchecked")'),
+                          ("src/main/Pay.kt", '@SuppressLint("NewApi")'),
+                          ("src/main/Pay.java", "@lombok.Generated"),
+                          ("src/main/Pay.java", "@Generated")):
             with self.subTest(line=line):
                 self.assertIn("suppression", self.content(rel, "", line, "build:green"))
 
@@ -234,6 +251,10 @@ class ContentTests(unittest.TestCase):
             "tests/pay_test.rb": "def test_pays\nend\ndef test_refunds\nend\n",
             "tests/PayTests.cs": "[Fact]\npublic void Pays() {}\n[Theory]\n[InlineData(1)]\npublic void Refunds(int x) {}\n",
             "tests/PayTests.java": "@Test\nvoid pays() {}\n@Test\nvoid refunds() {}\n",
+            "tests/PayParamTests.java": "@ParameterizedTest\n@ValueSource(ints = {1})\nvoid pays(int x) {}\n@RepeatedTest(3)\nvoid refunds() {}\n",
+            "tests/PayFactoryTests.kt": "@TestFactory\nfun pays() = listOf()\n@Test\nfun `refunds`() {}\n",
+            "tests/PaySpec.kt": 'class PaySpec : StringSpec({\n    "pays" {\n    }\n    "refunds" {\n    }\n})\n',
+            "tests/PayShould.kt": 'should("pay") {}\nshould("refund") {}\n',
             "tests/PayTest.php": "public function testPays(): void {}\npublic function testRefunds(): void {}\n",
             "Tests/PayTests.swift": "    func testPays() {}\n    func testRefunds() {}\n",
             "test/pay_test.dart": "test('pays', () {});\ntestWidgets('refunds', (t) async {});\n",
@@ -285,6 +306,44 @@ class ContentTests(unittest.TestCase):
                 self.assertIsNone(guard_paths.check_command(cmd))
 
 
+class AgentTests(unittest.TestCase):
+    """Rule 11: in build:* stages each stack group is written by its own subagent."""
+
+    def test_each_group_has_its_writer(self):
+        cases = [("build:scaffold", "src/domain/order.py", "domain-scaffolder", "test-writer"),
+                 ("build:red", "tests/test_order.py", "test-writer", "implementer"),
+                 ("build:green", "pyproject.toml", "implementer", "test-writer"),
+                 ("build:e2e", "autotests/test_pay.py", "autotest-writer", "loadtest-writer"),
+                 ("build:e2e", "loadtests/pay.js", "loadtest-writer", "autotest-writer")]
+        for phase, rel, ok, bad in cases:
+            with self.subTest(rel=rel):
+                self.assertIsNone(guard_paths.decide(rel, phase, CH, paths=PY, agent=ok))
+                self.assertIn(f"not {bad}", guard_paths.decide(rel, phase, CH, paths=PY, agent=bad))
+                self.assertIn("rule 11", guard_paths.decide(rel, phase, CH, paths=PY, agent=""))
+
+    def test_plugin_scoped_names_and_go_tests_inside_code(self):
+        self.assertIsNone(guard_paths.decide("internal/pay.go", "build:green", CH, paths=GO,
+                                             agent="gh:implementer"))
+        self.assertIn("test-writer", guard_paths.decide("internal/pay_test.go", "build:green", CH,
+                                                        paths=GO, agent="implementer"))
+
+    def test_black_box_writers_draft_ahead_once_their_stage_is_approved(self):
+        rel = "autotests/test_pay.py"
+        self.assertIsNotNone(guard_paths.decide(rel, "build:green", CH, paths=PY,
+                                                agent="autotest-writer"))
+        self.assertIsNone(guard_paths.decide(rel, "build:green", CH, paths=PY,
+                                             agent="autotest-writer", drafts=("autotests",)))
+        self.assertIsNotNone(guard_paths.decide("loadtests/a.js", "build:red", CH, paths=PY,
+                                                agent="loadtest-writer", drafts=("autotests",)))
+        self.assertIsNotNone(guard_paths.decide(rel, "design:plan", CH, paths=PY,
+                                                agent="autotest-writer", drafts=("autotests",)))
+
+    def test_skeleton_and_reports_are_not_agent_bound(self):
+        self.assertIsNone(guard_paths.decide("src/app.py", "design:skeleton", CH, paths=PY, agent=""))
+        self.assertIsNone(guard_paths.decide(f"docs/build/{CH}/r.md", "build:review", CH,
+                                             paths=PY, agent=""))
+
+
 class MainTests(unittest.TestCase):
     """The hook as Claude Code runs it: JSON on stdin, exit 2 + stderr on block."""
 
@@ -302,9 +361,11 @@ class MainTests(unittest.TestCase):
         with open(os.path.join(self.root, name), "w", encoding="utf-8") as f:
             f.write(text)
 
-    def run_hook(self, file_path, content="", tool="Write"):
+    def run_hook(self, file_path, content="", tool="Write", agent=None, agent_id="agent-1"):
         event = {"tool_name": tool, "tool_input": {"file_path": file_path, "content": content,
                                                    "command": file_path}}
+        if agent is not None:
+            event.update(agent_type=agent, agent_id=agent_id)
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
         return subprocess.run([sys.executable, "-I", self.script], input=json.dumps(event),
                               capture_output=True, text=True, env=env, check=False)
@@ -319,7 +380,8 @@ class MainTests(unittest.TestCase):
         self.write(".claude/gh/paths.ini", "[paths]\n# unit tests\ntests =\n    tests/*\n")
         self.write(".claude/phase", "build:red\n")
         self.write(".claude/change", f"{CH}\n")
-        self.assertEqual(self.run_hook(os.path.join(self.root, "tests/test_x.py")).returncode, 0)
+        self.assertEqual(self.run_hook(os.path.join(self.root, "tests/test_x.py"),
+                                       agent="test-writer").returncode, 0)
 
     def test_relative_path_and_traversal_are_resolved(self):
         self.write(".claude/phase", "build:red\n")
@@ -357,10 +419,52 @@ class MainTests(unittest.TestCase):
         self.write(".claude/phase", "build:red\n")
         self.write(".claude/change", f"{CH}\n")
         target = os.path.join(self.root, "tests/test_x.py")
-        self.assertEqual(self.run_hook(target, "def test_a():\n    pass\n").returncode, 0)
-        res = self.run_hook(target, "def test_a():\n    pass\ndef test_b():\n    pass\n")
+        self.assertEqual(self.run_hook(target, "def test_a():\n    pass\n",
+                                       agent="test-writer").returncode, 0)
+        res = self.run_hook(target, "def test_a():\n    pass\ndef test_b():\n    pass\n",
+                            agent="test-writer")
         self.assertEqual(res.returncode, 2)
         self.assertIn("one test RED", res.stderr)
+
+    def build_stage(self, phase):
+        os.makedirs(os.path.join(self.root, ".claude", "gh"), exist_ok=True)
+        self.write(".claude/gh/paths.ini", "[paths]\ncode = src/*\ntests = tests/*\n")
+        self.write(".claude/phase", f"{phase}\n")
+        self.write(".claude/change", f"{CH}\n")
+
+    def test_main_session_writes_no_code_in_build(self):
+        self.build_stage("build:green")
+        src = os.path.join(self.root, "src/x.py")
+        res = self.run_hook(src)
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("rule 11", res.stderr)
+        # --agent sessions report agent_type too, but only a subagent has an agent_id
+        self.assertEqual(self.run_hook(src, agent="implementer", agent_id="").returncode, 2)
+        self.assertEqual(self.run_hook(src, agent="implementer").returncode, 0)
+        self.assertEqual(self.run_hook(os.path.join(self.root, f"docs/build/{CH}/n.md")).returncode, 0)
+
+    def test_main_session_still_builds_the_skeleton(self):
+        self.build_stage("design:skeleton")
+        self.assertEqual(self.run_hook(os.path.join(self.root, "src/x.py")).returncode, 0)
+
+    def test_test_writer_fixes_only_the_named_test_in_green(self):
+        self.build_stage("build:green")
+        test = os.path.join(self.root, "tests/test_x.py")
+        self.assertEqual(self.run_hook(test, "def test_a():\n    pass\n",
+                                       agent="test-writer").returncode, 2)
+        self.write(".claude/test-fix", "tests/test_x.py\n")
+        self.write("tests/test_x.py", "def test_a():\n    pass\n")
+        self.assertEqual(self.run_hook(test, "def test_a():\n    assert 1\n",
+                                       agent="test-writer").returncode, 0)
+        self.assertEqual(self.run_hook(test, "def test_a():\n    assert 1\n",
+                                       agent="implementer").returncode, 2)
+        res = self.run_hook(test, "def test_a():\n    pass\ndef test_b():\n    pass\n",
+                            agent="test-writer")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("adds or removes tests", res.stderr)
+        other = os.path.join(self.root, "tests/test_y.py")
+        self.assertEqual(self.run_hook(other, "x = 1\n", agent="test-writer").returncode, 2)
+        self.assertEqual(self.run_hook(os.path.join(self.root, ".claude/test-fix"), "x").returncode, 2)
 
     def test_bash_no_verify_blocks(self):
         self.write(".claude/phase", "idle\n")

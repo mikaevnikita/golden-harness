@@ -4,6 +4,10 @@ description: build:e2e, if the autotests stage is approved. Writes and maintains
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---
+**Draft mode** (brief says `draft`, during build:red / build:green): write the scenarios from the
+delta specs and the contract only (black-box; the code may not exist yet), run nothing, report
+what is drafted. In build:e2e you are continued to finish and smoke-run them.
+
 Read WORKFLOW.md, .claude/gh/PROJECT.md (stack, *Commands*, *Autotests*, scenario ID marker), the change's
 delta specs and `test-plan.md` (rows at the system level), `api/openapi.yaml` and
 `autotests/README.md` if it exists.
@@ -26,6 +30,9 @@ way to observe a result), stop and report it.
 - Only approved libraries; the autotests have their own dependency manifest in `autotests/`.
 
 Keep `autotests/README.md` (how to run, environment variables) current. Smoke-run the new tests
-(`make -f .claude/gh/gh.mk autotests`, or only the new ones) and save the output to
+(`make -f .claude/gh/gh.mk gate-autotests`, which tears the environment down afterwards; or only the new ones) and save the output to
 `docs/build/<change>/autotests-smoke.log`. Report: tests per scenario ID, the command, the log
 path.
+
+Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
+`docs/build/<change>/`, named by path.

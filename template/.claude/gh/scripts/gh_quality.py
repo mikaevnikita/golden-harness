@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Owner settings and quality decisions: `.claude/gh/defaults.ini` and the change's test plan.
 
-`defaults.ini` has three sections read here (a fourth, `[models]`, belongs to
+`defaults.ini` has three sections read here (two more, `[models]` and `[windows]`, belong to
 `.claude/gh/scripts/gh_models.py`):
 - `[owner]` — chat, documents and commits language, owner channel; asked by /gh-setup.
 - `[project]` — `kind` (`new`: built from the skeleton; `adopted`: existing code the workflow
@@ -32,6 +32,12 @@ Commands (paths relative to --root, default the current directory):
   table                  the Quality decisions rows filled with the project defaults
   set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
+  stubs   [--change C] [--verify]
+                         the targets of .claude/gh/commands.mk the effective values need that
+                         are still stubs (`$(gh-todo)`, empty, a silent `true`, `:`, `exit 0`,
+                         or only `echo` without an ADR): build lint types arch test test-fast,
+                         contract when api/openapi.yaml exists, mutate-incr when mutation is on;
+                         with --verify also mutate and the approved stages' autotests / loadtests
 
 Rule packs: the packs enabled in `.claude/gh/PROJECT.md` -> `## Rule packs` (its `@rules/<pack>.md`
 import lines, also inside a code span) are read by `enabled_packs`. When any
@@ -87,6 +93,12 @@ STAGES = {"security": "stages.security", "autotests": "stages.autotests",
 # Keys of defaults.ini are written as `section.key`, but [quality] holds the quality keys
 # flat: `tdd_cycle`, `mutation`, `security`, ... map back by their last part.
 SHORT = {k.split(".", 1)[1]: k for k in QUALITY}
+COMMANDS_FILE = ".claude/gh/commands.mk"
+# A recipe line that does nothing: the template's stub, a silent success or a bare echo. An
+# echo that names an ADR is a decided "not used" (adopt.md) and counts as real.
+STUB_LINE = re.compile(r"^[@+-]*\s*(\$\(gh-todo\)|true|:|exit\s+0|(echo|printf)\b.*)?\s*(;\s*(true|exit\s+0))?\s*$")
+# With a fintech or crypto pack, the built-in values are the floor the G2b card warns under.
+FLOOR_KEYS = ("tests.coverage_domain", "tests.mutation", "tests.integration")
 
 
 def install_mode(root):
@@ -151,7 +163,7 @@ def load(root):
     parser = parse_ini(read(os.path.join(root, DEFAULTS_FILE)))
     values, problems, recorded = dict(BUILT_IN), [], False
     for section in parser.sections():
-        if section == "models":  # models per step: .claude/gh/scripts/gh_models.py
+        if section in ("models", "windows"):  # per step: .claude/gh/scripts/gh_models.py
             continue
         for key, value in parser[section].items():
             value = " ".join(value.split())
@@ -239,10 +251,63 @@ def effective(root, change=None):
                          f"({defaults[key]}): {why or 'no reason given'}")
     if rows or plan_text(root, change):
         problems += [f"Quality decisions: {k} is missing" for k in QUALITY if k not in seen]
+        if not problems:
+            notes += floor_notes(root, values)
         if "stages.security" in seen:
             problem = security_problem(root, values, "Quality decisions")
             problems += [problem] if problem else []
     return values, problems, notes
+
+
+def recipes(text):
+    """{target: [recipe lines]} of a makefile: the lines starting with a tab after `target:`."""
+    out, current = {}, None
+    for line in (text or "").splitlines():
+        m = re.match(r"^([A-Za-z0-9_.-]+(?:\s+[A-Za-z0-9_.-]+)*)\s*:(?!=)", line)
+        if m and not line.startswith("\t"):
+            current = m.group(1).split()
+            for t in current:
+                out.setdefault(t, [])
+        elif line.startswith("\t") and current:
+            for t in current:
+                out[t].append(line[1:].strip())
+        elif line.strip() and not line.startswith("#"):
+            current = None
+    return out
+
+
+def is_stub(lines):
+    real = [l for l in lines if l and not l.startswith("#")]
+    if not real:
+        return True
+    return all(STUB_LINE.match(l) and not re.search(r"\bADR\b|ADR-\d", l) for l in real)
+
+
+def needed_targets(root, values, verify=False):
+    need = ["build", "lint", "types", "arch", "test", "test-fast"]
+    if os.path.exists(os.path.join(root, "api/openapi.yaml")):
+        need.append("contract")
+    if values["tests.mutation"] != "0":
+        need += ["mutate-incr"] + (["mutate"] if verify else [])
+    if verify and values["stages.autotests"] == "yes":
+        need.append("autotests")
+    if verify and values["stages.load"] == "yes":
+        need.append("loadtests")
+    return need
+
+
+def stubs(root, values, verify=False):
+    have = recipes(read(os.path.join(root, COMMANDS_FILE)))
+    return [t for t in needed_targets(root, values, verify) if is_stub(have.get(t, []))]
+
+
+def floor_notes(root, values):
+    """With a fintech or crypto pack: values below the built-in defaults, for the G2b card."""
+    if not security_required_by(root):
+        return []
+    return [f"{k} = {values[k]} is below the built-in default ({BUILT_IN[k]}) while a "
+            f"fintech or crypto pack is enabled" for k in FLOOR_KEYS
+            if rank(k, values[k]) < rank(k, BUILT_IN[k])]
 
 
 def stages(values):
@@ -285,7 +350,9 @@ def set_key(root, key, value):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command",
-                        choices=["check", "get", "env", "show", "stages", "table", "set", "record"])
+                        choices=["check", "get", "env", "show", "stages", "table", "set", "record",
+                                 "stubs"])
+    parser.add_argument("--verify", action="store_true")
     parser.add_argument("args", nargs="*")
     parser.add_argument("--change")
     parser.add_argument("--root", default=".")
@@ -324,6 +391,13 @@ def main(argv=None):
             print(f"{key} = {values.get(key, '')}")
     elif a.command == "stages":
         print(" ".join(stages(values)))
+    elif a.command == "stubs":
+        found = stubs(a.root, values, a.verify)
+        for t in found:
+            print(f"gh-quality: make {t} is still a stub in {COMMANDS_FILE}; the approved "
+                  "quality decisions need it (fill it with the approved command, or an echo "
+                  "naming the ADR that drops it)")
+        return 1 if found or problems else 0
     elif a.command == "table":
         defaults, _, recorded = load(a.root)
         print("| Key | Value | Why |\n|---|---|---|")

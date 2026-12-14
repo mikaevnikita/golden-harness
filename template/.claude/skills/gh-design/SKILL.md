@@ -72,7 +72,8 @@ recommendation (a new technology always counts). Everything else goes to G2a.
    (*Design topics*): `backend` — the database schema (ER + DDL) **with its rationale**: why this shape,
    the alternatives of each real choice with pros and cons, what would change the choice
    (`profiles/backend.md` → *Why this schema*), transactions and
-   concurrency, the contract `api/openapi.yaml` (API first, linted by
+   concurrency (`## Concurrency`: lock order with the implicit FK and unique-index locks, every
+   pair of operations checked for deadlock — *Transactions and concurrency* in the profile), the contract `api/openapi.yaml` (API first, linted by
    `make -f .claude/gh/gh.mk gate-contract`); `web` / `mobile` / `desktop` — the design system and
    tokens (read through a Figma MCP server when one is available), screens and navigation,
    **a clickable prototype** in `openspec/changes/<name>/notes/prototype/` with every state
@@ -120,8 +121,9 @@ Check: `openspec validate <name> --strict`; the contract lints.
 
 **G2a** — card, in separate blocks: the signatures of the domain interfaces; what each
 touched profile adds to the card (*Design topics*: `backend` — the ER diagram with one line per schema choice
-(chosen, the main alternative, why) and the endpoint
-list with method, path, success and error statuses; UI — the screen list with states, the
+(chosen, the main alternative, why), the endpoint
+list with method, path, success and error statuses, and the `## Concurrency` table (one line per
+operation: locks in order, implicit locks, the pairs checked); UI — the screen list with states, the
 **clickable prototype** to open or annotate (in `plannotator` an annotate session on the
 prototype or the running localhost app; in `terminal` the start command and the URL), the
 token summary; …); observability (log fields,
@@ -231,7 +233,13 @@ change — any but the first: fix `tasks.md`, rerun `gate-plan`, show the list a
 tests (scope, integration), thresholds (coverage, mutation), the
 stages (security, autotests, load — each yes/no with the reason from the requirements), the TDD
 cycle, the build mode; every value looser than the project default marked as such (what the
-default says, what you propose, why); new tools for the stages. In the first change also one
+default says, what you propose, why), and with a fintech or crypto pack every value below the
+built-in default (the `note:` lines of `gate-quality`); new tools for the stages. One block
+**Infrastructure** lists everything the approved values will run, so nothing surprises the
+owner in build: containers and images (database, broker, the service for autotests, the load
+topology), tools to install (mutation, autotest runner, load tool, browsers, emulators), each
+`make` target still a stub that a stage needs (`gh_quality.py stubs --verify --change <name>`)
+and who fills it, rough run time of the heavy checks (mutation, load). In the first change also one
 line "skeleton: green" with the log paths. Open `test-plan.md` and `tasks.md` per
 `.claude/gh/owner-gate.md`. After approval: write the final values into `## Quality decisions`,
 `Status: accepted by owner, <date>, G2b` in `## Status` of `test-plan.md`; **in the first

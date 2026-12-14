@@ -64,7 +64,8 @@ the screenshots or video for UI components, linked or shown inline in `plannotat
 external audit line for smart contracts,
 the feature flag (name, default, how to turn it on, the removal task — or "no flag"),
 review should items left from build, the rulings of the change (`notes/rulings.md`, one line
-each), risks, what was left out. Open the code review of the
+each; `plan-checker` with the brief `rulings` runs before the card and each `ask` line is a
+decision on it), risks, what was left out. Open the code review of the
 worktree and `pr.md` per `.claude/gh/owner-gate.md`.
 
 - Code changes requested → remove the worktree and `pr/<name>` (nothing was archived, so

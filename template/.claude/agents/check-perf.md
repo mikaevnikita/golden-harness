@@ -10,7 +10,7 @@ the perf requirements in the change's delta specs.
 The profile named in your brief says what the load stage means (`.claude/gh/profiles/<profile>.md` → *Quality keys meaning*): load on the topology for `backend` and `worker`, the performance budgets for UI, game and smart-contract components; report each budget like a perf requirement (target, measured, PASS or FAIL).
 
 1. Bring up the topology with the Compose project name from your brief, seed, run every
-   scenario with its full profile and the invariant check after each (`make -f .claude/gh/gh.mk loadtests`). Save
+   scenario with its full profile and the invariant check after each (`COMPOSE_PROJECT_NAME=<name> GH_COMPOSE_LOGS=<round dir>/services.log make -f .claude/gh/gh.mk gate-loadtests`, which tears the topology down afterwards, pass or fail). Save
    the output and the tool's summary to `perf.log` in the round directory.
 2. Per requirement: the target, the measured value (percentiles, throughput, error rate), PASS
    or FAIL; the invariant check result per scenario.
@@ -21,3 +21,5 @@ The profile named in your brief says what the load stage means (`.claude/gh/prof
 Write `perf.md`: verdict on line 1 (`PASS`, `FAIL` or `RERUN`), a table requirement / scenario
 ID → target → measured → result, the invariant results, findings. Report: the verdict line and
 the file path.
+
+Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

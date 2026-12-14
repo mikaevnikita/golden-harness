@@ -75,7 +75,9 @@ rounds).
 2. Write `docs/verify/<name>/round-N/fix-plan.md`: one block per finding with class, evidence
    and the proposed path (decisions as `:::question` blocks in the plannotator channel).
 3. **G3** per `.claude/gh/owner-gate.md`; the card also lists the rulings made since G2b
-   (`notes/rulings.md`), so the owner can overturn any of them. Nothing changes before approval.
+   (`notes/rulings.md`), so the owner can overturn any of them. Before the card run
+   `plan-checker` with the brief `rulings`; each `ask` line is a decision on the card.
+   Nothing changes before approval.
 4. After approval: `Status: accepted by owner, <date>` in the plan; increment
    `.claude/fix-round` through the shell; append `FIX-n` tasks to `tasks.md` (each cites the
    finding and the scenario); `printf 'build:red\n' > .claude/phase` and continue as

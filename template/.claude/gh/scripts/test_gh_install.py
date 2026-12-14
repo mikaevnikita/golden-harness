@@ -239,6 +239,23 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("guard_paths.py", out)
 
+    def test_doctor_warns_about_missing_tools_the_settings_need(self):
+        import configparser
+        from unittest import mock
+        put(self.repo, "task.pdf", "%PDF-1.4\n")
+        put(self.repo, ".claude/gh/PROJECT.md", "Load tool: k6\n")
+        d = configparser.ConfigParser()
+        d.read_string("[quality]\nload = yes\nintegration = no\nautotests = no\n")
+        with mock.patch.object(gh_install.shutil, "which", return_value=None):
+            warns = gh_install.tool_warnings(self.repo, d)
+        text = "\n".join(warns)
+        self.assertIn("docker not found: load", text)
+        self.assertIn("`k6` is not on PATH", text)
+        self.assertIn("task.pdf", text)
+        d.read_string("[quality]\nload = no\n")
+        with mock.patch.object(gh_install.shutil, "which", return_value="/bin/x"):
+            self.assertEqual(gh_install.tool_warnings(self.repo, d), [])
+
     def test_plan_json_reports_the_stack_and_does_not_write(self):
         put(self.repo, "go.mod", "module x\n")
         git(self.repo, "add", "-A")

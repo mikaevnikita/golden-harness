@@ -105,15 +105,41 @@ def git_root():
     return run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
 
 
+def commit_of(root, ref, what):
+    """The commit ref names, or exit with what to do when it names none."""
+    res = run(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=root, check=False)
+    if res.returncode == 0:
+        return res.stdout.strip()
+    remote = run(["git", "rev-parse", "--verify", "--quiet", f"origin/{ref}^{{commit}}"],
+                 cwd=root, check=False).returncode == 0
+    hint = (f"only origin/{ref} exists: pass --base origin/{ref}, or create it with "
+            f"`git branch {ref} origin/{ref}`" if remote else
+            f"fetch it (`git fetch origin {ref}`) or set the right one with "
+            "`gh_quality.py set project.base <branch>`")
+    sys.exit(f"release_clean: {what} {ref!r} is not a commit in this repository; {hint}")
+
+
+def worktree_free(root, wt, branch):
+    """Exit with the command to run when an old worktree is in the way of a new build."""
+    run(["git", "worktree", "prune"], cwd=root, check=False)  # entries of deleted folders only
+    if os.path.exists(wt):
+        sys.exit(f"release_clean: {wt} already exists (a worktree of an earlier build?); check it "
+                 f"has nothing to keep, then `git worktree remove --force {wt}` and "
+                 f"`git branch -D {branch}` if that branch is left, and build again")
+
+
 def cmd_build(args):
     root = git_root()
     patterns, limit = load_policy(root)
     branch = f"pr/{args.change}"
-    if run(["git", "rev-parse", "--verify", "--quiet", branch], cwd=root, check=False).returncode == 0:
-        sys.exit(f"release_clean: branch {branch} exists; delete it or reuse its worktree")
-    args.ref = run(["git", "rev-parse", "--verify", f"{args.ref}^{{commit}}"], cwd=root).stdout.strip()
     wt = os.path.abspath(args.worktree or os.path.join(
         os.path.dirname(root), f"{os.path.basename(root)}.pr-{args.change}"))
+    if run(["git", "rev-parse", "--verify", "--quiet", branch], cwd=root, check=False).returncode == 0:
+        sys.exit(f"release_clean: branch {branch} exists; delete it (`git worktree remove "
+                 f"--force {wt}`, `git branch -D {branch}`) or reuse its worktree")
+    commit_of(root, args.base, "base")
+    args.ref = commit_of(root, args.ref, "ref")
+    worktree_free(root, wt, branch)
     run(["git", "worktree", "add", "-q", "-b", branch, wt, args.base], cwd=root)
     base_sha = run(["git", "rev-parse", "--verify", f"{args.base}^{{commit}}"], cwd=root).stdout.strip()
     run(["git", "config", f"branch.{branch}.ghbase", base_sha], cwd=root)
@@ -314,7 +340,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if getattr(args, "change", None) and not re.match(r"^[a-z0-9][a-z0-9-]*$", args.change):
         parser.error("change name must be kebab-case")
-    return {"build": cmd_build, "check": cmd_check, "verify": cmd_verify}[args.command](args)
+    try:
+        return {"build": cmd_build, "check": cmd_check, "verify": cmd_verify}[args.command](args)
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"release_clean: `{' '.join(map(str, e.cmd))}` failed ({e.returncode}):\n"
+                 f"{(e.stderr or e.stdout or '').strip()}")
 
 
 if __name__ == "__main__":

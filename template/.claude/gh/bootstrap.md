@@ -56,7 +56,7 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
       `/gh-shape` never asks for a restart. Install failed, no network, or "use terminal" → `terminal`; it
       can be switched later with `gh_quality.py set owner.channel plannotator`.
 
-   Second call, one question — **models per step** (`.claude/gh/scripts/gh_models.py` →
+   Second call, two questions. The first — **models per step** (`.claude/gh/scripts/gh_models.py` →
    presets), asked as cost against quality:
       - **Balanced** (recommended) — thinking steps (main session, plan check, review,
         security audit) on Opus, writing code and tests on Sonnet, running checks on Haiku;
@@ -68,13 +68,36 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
       are raised (Fable; Opus in Economy), and that the implementer moves to a stronger model
       after two red gates on one task.
 
+   The second — **context windows** (`[windows]` in `defaults.ini`: the auto-compact window of
+   the main session and of each agent). Say in one line that a bigger window means fewer
+   compactions but weaker attention and a dearer turn, so above 400k it rarely pays. Options:
+      - **As the preset** (recommended) — Economy: main session 200k, agents 100k; Balanced
+        and Max: main session 400k, agents 200k;
+      - **Main 200k, agents 100k**;
+      - **Main 400k, agents 200k**;
+      - **Custom windows** — a window per step, asked next.
+
+   **Custom windows**: `AskUserQuestion` calls of four questions each, one question (tab) per
+   step in pipeline order — `main`, `plan-checker`, `domain-scaffolder`, `test-writer`,
+   `implementer`, `reviewer`, `ui-reviewer`, `security-auditor`, `autotest-writer`,
+   `loadtest-writer`, `check-acceptance`, `check-autotests`, `check-perf` (four calls, the
+   last with one question). Each question names the step and what it does in a few words;
+   options **100k**, **200k**, **300k**, **400k** in this order, the preset's value said in
+   its option's description ("preset"); the owner's own value comes through "Other"
+   (100k to 1m; outside that, say the range and ask that step again). `main` is asked first
+   because an agent's window only makes it compact earlier than the session: for an agent,
+   an option above the chosen `main` says in its description "runs at main's <value>".
+
    Write the answers: `python3 -I .claude/gh/scripts/gh_quality.py set owner.chat <lang>`,
    `… set owner.documents <lang>`, `… set owner.commits <lang>`, `… set owner.channel <plannotator|terminal>`,
    `python3 -I .claude/gh/scripts/gh_models.py preset <balanced|max|economy>` (Custom: `preset balanced`,
-   then one `set <step> <model>/<effort>` per change the owner names). The preset is written
-   into `.claude/agents/*.md` (`model:`, `effort:`; Claude Code reloads agent files, so the
-   next subagent already uses them) and the mode's settings file (`model`, `effortLevel` of
-   the main session, read only at session start). **Never ask for a restart for this:** when
+   then one `set <step> <model>/<effort>` per change the owner names), then the windows:
+   nothing for "As the preset"; `gh_models.py window main <v>` and `… window agents <v>` for
+   the two fixed pairs; one `… window <step> <v>` per step for Custom windows. The preset is
+   written into `.claude/agents/*.md` (`model:`, `effort:`, `autoCompactWindow:`; Claude Code
+   reloads agent files, so the next subagent already uses them) and the mode's settings file
+   (`model`, `effortLevel`, `autoCompactWindow` of the main session; the model is read only
+   at session start). **Never ask for a restart for this:** when
    the preset's main-session model differs from the current one, say in one line that it is
    used from the next session and that `/model <name>` switches now. From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
@@ -127,7 +150,12 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
    file with the first decision, `openspec/glossary.md` with the first domain term that needed
    settling (both in the documents language); keep an existing glossary or ADR folder of the
    repository and point to it from `.claude/gh/PROJECT.md`. If the task file lives in the repository, add it to
-   `.claude/readonly-files.txt` (through the shell: the guard blocks Edit/Write there).
+   `.claude/readonly-files.txt` (through the shell: the guard blocks Edit/Write there). A task
+   in PDF (or another binary format) is converted **once** to text,
+   `pdftotext -layout <task>.pdf .claude/gh/task.md` (poppler; `/gh-setup doctor` warns when it
+   is missing; for `.docx`, `pandoc -t gfm`), checked against the original for tables and
+   numbers, and also listed read-only. `.claude/gh/PROJECT.md` → *Task* names both; every
+   later stage and subagent reads `.claude/gh/task.md`, in parts, never the PDF again.
 
 Then `printf 'idle\n' > .claude/phase` and go on with the `/gh-shape` start. The stack, layout,
 commands and CI are not decided here: the stack is chosen (new) or confirmed (adopted) in

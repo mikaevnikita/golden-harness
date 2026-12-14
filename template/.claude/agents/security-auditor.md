@@ -21,3 +21,5 @@ Write the file named in your brief (`docs/build/<change>/security-auditor-<n>.md
 table, an invariants table, an edge-case table, then numbered candidates (location, what could
 go wrong, evidence). Report to the orchestrator: the file path and the count of candidates. Do not
 assign final verdicts — the orchestrator verifies every candidate with the fp-check method.
+
+Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

@@ -37,3 +37,5 @@ spec, the approved prototype, a UI pack rule or WCAG AA; **should**: real but no
 **nit**), the screen, state and size, the screenshot path, what is wrong, the fix in one line,
 and owner (`implementer` or `test-writer`). Report to the orchestrator: the verdict line and the
 file path.
+
+Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

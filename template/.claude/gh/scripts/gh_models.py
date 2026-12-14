@@ -17,13 +17,29 @@ Two extra keys:
 - `escalation` — the model alias /gh-build passes to `implementer` after two red gate-task
   runs in a row on the same task (balanced, economy: opus; max: fable).
 
+Context windows: `[windows]` in defaults.ini, one key per step (not `explore`), the
+auto-compact window in tokens: `100k`, `200k`, `300k`, `400k` or any value from 100k to 1m.
+Empty = the window of the models preset (a `custom` preset: balanced):
+
+  economy        main session 200k, every agent 100k
+  balanced, max  main session 400k, every agent 200k
+
+A bigger window spreads the model's attention and costs more per turn, so 400k is the
+practical top. An agent's window only makes it compact **earlier** than the window it inherits
+from the session (Claude Code >= 2.1.296): one above `main` runs at `main`, and the summary says
+so. `window STEP VALUE` changes one step (`agents`: every step but `main`) and
+writes every window out; `window default` clears them back to the preset.
+
 Claude Code reads models from its own files, so `apply` writes them there:
-- `model:` and `effort:` in the frontmatter of each `.claude/agents/<agent>.md` (Claude Code
+- `model:`, `effort:` and `autoCompactWindow:` in the frontmatter of each `.claude/agents/<agent>.md` (Claude Code
   reloads agent files, so the next subagent uses them without a restart);
-- `"model"` and `"effortLevel"` (the main session) in `.claude/settings.json`
+- `"model"`, `"effortLevel"` and `"autoCompactWindow"` (the main session) in `.claude/settings.json`
   (`.claude/settings.local.json` when the workflow is installed in `local` mode); Claude Code
   reads `model` only at session start: it takes effect from the next session (or `/model`
-  now), never a reason to ask for a restart. `effortLevel` has no `max`.
+  now), never a reason to ask for a restart. `effortLevel` has no `max`. The project's
+  `autoCompactWindow` wins over the owner's `~/.claude/settings.json` (also its
+  `modelSettings`); only the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable wins over it, and the
+  summary names it when it is set.
 The built-in Explore agent (/gh-explain) has no file: the skill passes `get explore` as the
 Agent tool's `model`.
 
@@ -31,9 +47,12 @@ Commands (paths relative to --root, default the current directory):
 
   show                 every step with its effective value (domain boost applied)
   get STEP             one effective value; `get escalation` / `get explore-model` print an alias
-  preset NAME          write a preset into [models] and apply it
+  preset NAME          write a preset into [models] (and clear [windows]) and apply it
   set STEP VALUE       change one step (or domain_boost / escalation), preset becomes
                        `custom` with every value written out, and apply
+  window STEP VALUE    change one step's context window (every window written out), apply;
+                       STEP `agents` = every step but main
+  window default       clear [windows]: every step back to the preset's window, apply
   apply                write the effective values into the agents and settings.json
   check                [models] parses and the agents and settings.json match it
 
@@ -61,6 +80,9 @@ STEPS = ["main", "plan-checker", "domain-scaffolder", "test-writer", "implemente
 NOT_AGENTS = ("main", "explore")
 BOOSTED = ("reviewer", "security-auditor")
 EXTRA = ["domain_boost", "escalation"]
+WINDOW_STEPS = [s for s in STEPS if s != "explore"]  # explore is built in: no file to write
+WINDOW_MIN, WINDOW_MAX = 100_000, 1_000_000
+ENV_WINDOW = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 
 BALANCED = {
     **{s: "sonnet/medium" for s in STEPS},
@@ -91,6 +113,38 @@ PRESETS = {
 }
 
 
+WINDOWS = {
+    "economy": {**{s: "100k" for s in WINDOW_STEPS}, "main": "200k"},
+    "balanced": {**{s: "200k" for s in WINDOW_STEPS}, "main": "400k"},
+}
+WINDOWS["max"] = dict(WINDOWS["balanced"])
+
+
+def window_tokens(value):
+    """Tokens of a window value (`200k`, `1m`, `250000`), or None when it is not one."""
+    m = re.fullmatch(r"(\d+)(k|m)?", str(value).strip().lower())
+    if not m:
+        return None
+    tokens = int(m.group(1)) * {None: 1, "k": 1000, "m": 1_000_000}[m.group(2)]
+    return tokens if WINDOW_MIN <= tokens <= WINDOW_MAX else None
+
+
+def window_text(tokens):
+    """`200k`, `1m`: how a window is written in [windows] and shown."""
+    return "1m" if tokens == 1_000_000 else (f"{tokens // 1000}k" if tokens % 1000 == 0
+                                              else str(tokens))
+
+
+def validate_window(step, value):
+    """None if `value` is an allowed window for `step`, else the problem."""
+    if step not in WINDOW_STEPS:
+        return f"unknown step {step} for a window ({', '.join(WINDOW_STEPS)})"
+    if window_tokens(value) is None:
+        return (f"window {step} = {value!r}: tokens from 100k to 1m expected, "
+                f"e.g. 100k, 200k, 300k, 400k")
+    return None
+
+
 def validate(key, value):
     """None if `value` is allowed for `key`, else the problem."""
     if key == "preset":
@@ -116,11 +170,32 @@ def stronger(a, b):
     return max(a, b, key=key)
 
 
+def parse_defaults(root):
+    return gh_quality.parse_ini(gh_quality.read(os.path.join(root, gh_quality.DEFAULTS_FILE)))
+
+
+def load_windows(root, preset):
+    """(window in tokens per step, problems). Empty keys: the preset's window."""
+    parser = parse_defaults(root)
+    values = {s: window_tokens(v) for s, v in WINDOWS.get(preset, WINDOWS["balanced"]).items()}
+    problems = []
+    if parser.has_section("windows"):
+        for key, value in parser["windows"].items():
+            value = " ".join(value.split())
+            if not value:
+                continue
+            problem = validate_window(key, value)
+            if problem:
+                problems.append(f"{gh_quality.DEFAULTS_FILE}: {problem}")
+            else:
+                values[key] = window_tokens(value)
+    return values, problems
+
+
 def load(root):
     """(configured values, preset, problems). Missing keys fall back to the preset, then to
     balanced; `preset` is None while the owner has not chosen one."""
-    text = gh_quality.read(os.path.join(root, gh_quality.DEFAULTS_FILE))
-    parser = gh_quality.parse_ini(text)
+    parser = parse_defaults(root)
     raw = {k: " ".join(v.split()) for k, v in parser["models"].items()} \
         if parser.has_section("models") else {}
     problems = []
@@ -150,8 +225,14 @@ def effective(root):
     return values, preset, packs, problems
 
 
-def write_models(root, pairs):
-    """Write `key = value` pairs into [models] of defaults.ini, keeping comments."""
+def effective_windows(root):
+    """(window in tokens per step, problems)."""
+    return load_windows(root, load(root)[1])
+
+
+def write_models(root, pairs, section="models"):
+    """Write `key = value` pairs into a section ([models], [windows]) of defaults.ini,
+    keeping comments."""
     path = os.path.join(root, gh_quality.DEFAULTS_FILE)
     lines = (gh_quality.read(path) or "").splitlines()
     pending = dict(pairs)
@@ -159,11 +240,11 @@ def write_models(root, pairs):
     for line in lines:
         m = re.match(r"^\[(\w+)\]\s*$", line)
         if m:
-            if current == "models":
+            if current == section:
                 out += [f"{k} = {v}" for k, v in pending.items()]
                 pending = {}
             current = m.group(1)
-        elif current == "models":
+        elif current == section:
             km = re.match(r"^([\w-]+)\s*=", line)
             if km and km.group(1) in pending:
                 comment = re.search(r"\s;.*$", line)
@@ -171,8 +252,8 @@ def write_models(root, pairs):
                     (f"  {comment.group(0).strip()}" if comment else "")
         out.append(line)
     if pending:
-        if current != "models":
-            out += ["", "[models]"]
+        if current != section:
+            out += ["", f"[{section}]"]
         out += [f"{k} = {v}" for k, v in pending.items()]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -182,16 +263,18 @@ def write_models(root, pairs):
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
-def agent_frontmatter(text, model, effort):
-    """`text` with `model:` and `effort:` set in its frontmatter (effort right after model)."""
+def agent_frontmatter(text, model, effort, window):
+    """`text` with `model:`, `effort:` and `autoCompactWindow:` set in its frontmatter, in
+    this order."""
     m = FRONTMATTER.match(text)
     if not m:
         raise ValueError("no frontmatter")
-    lines = [l for l in m.group(1).split("\n") if not re.match(r"^(model|effort):", l)]
+    lines = [l for l in m.group(1).split("\n")
+             if not re.match(r"^(model|effort|autoCompactWindow):", l)]
     at = next((i + 1 for i, l in enumerate(lines) if l.startswith("tools:")),
               next((i + 1 for i, l in enumerate(lines) if l.startswith("description:")),
                    len(lines)))
-    lines[at:at] = [f"model: {model}", f"effort: {effort}"]
+    lines[at:at] = [f"model: {model}", f"effort: {effort}", f"autoCompactWindow: {window}"]
     return "---\n" + "\n".join(lines) + "\n---\n" + text[m.end():]
 
 
@@ -202,6 +285,8 @@ def read_agent(root, step):
 def apply(root):
     """Write the effective values; returns the problems (missing agent files)."""
     values, _, _, problems = effective(root)
+    windows, window_problems = effective_windows(root)
+    problems += window_problems
     if problems:
         return problems
     for step in STEPS:
@@ -212,15 +297,16 @@ def apply(root):
             problems.append(f"{AGENTS_DIR}/{step}.md is missing")
             continue
         model, effort = values[step].split("/")
-        new = agent_frontmatter(text, model, effort)
+        new = agent_frontmatter(text, model, effort, windows[step])
         if new != text:
             with open(os.path.join(root, AGENTS_DIR, f"{step}.md"), "w", encoding="utf-8") as f:
                 f.write(new)
     path = os.path.join(root, gh_quality.settings_file(root))
     settings = json.loads(gh_quality.read(path) or "{}")
     model, effort = values["main"].split("/")
-    if settings.get("model") != model or settings.get("effortLevel") != effort:
-        settings["model"], settings["effortLevel"] = model, effort
+    want = {"model": model, "effortLevel": effort, "autoCompactWindow": windows["main"]}
+    if any(settings.get(k) != v for k, v in want.items()):
+        settings.update(want)
         with open(path, "w", encoding="utf-8") as f:
             f.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return problems
@@ -229,6 +315,8 @@ def apply(root):
 def check(root):
     """Problems: [models] invalid, or an agent / settings.json not matching it."""
     values, preset, _, problems = effective(root)
+    windows, window_problems = effective_windows(root)
+    problems += window_problems
     if problems or preset is None:
         return problems
     for step in STEPS:
@@ -238,17 +326,45 @@ def check(root):
         m = FRONTMATTER.match(text)
         front = m.group(1) if m else ""
         model, effort = values[step].split("/")
-        found = dict(re.findall(r"^(model|effort):\s*(\S+)", front, re.M))
+        found = dict(re.findall(r"^(model|effort|autoCompactWindow):\s*(\S+)", front, re.M))
         if found.get("model") != model or found.get("effort") != effort:
             problems.append(f"{AGENTS_DIR}/{step}.md: {found.get('model')}/{found.get('effort')}"
                             f" instead of {values[step]} (run `gh_models.py apply`)")
+        if found.get("autoCompactWindow") != str(windows[step]):
+            problems.append(f"{AGENTS_DIR}/{step}.md: autoCompactWindow "
+                            f"{found.get('autoCompactWindow')} instead of {windows[step]} "
+                            f"(run `gh_models.py apply`)")
     settings_path = gh_quality.settings_file(root)
     settings = json.loads(gh_quality.read(os.path.join(root, settings_path)) or "{}")
     if f"{settings.get('model')}/{settings.get('effortLevel')}" != values["main"]:
         problems.append(f"{settings_path}: main session {settings.get('model')}/"
                         f"{settings.get('effortLevel')} instead of {values['main']} "
                         f"(run `gh_models.py apply`)")
+    if settings.get("autoCompactWindow") != windows["main"]:
+        problems.append(f"{settings_path}: main session autoCompactWindow "
+                        f"{settings.get('autoCompactWindow')} instead of {windows['main']} "
+                        f"(run `gh_models.py apply`)")
     return problems
+
+
+def windows_summary(root):
+    """`main 400k; 200k: every agent` or the steps grouped by window."""
+    windows, problems = effective_windows(root)
+    groups = {}
+    for step in WINDOW_STEPS[1:]:
+        groups.setdefault(windows[step], []).append(step)
+    agents = "; ".join(f"{window_text(w)}: "
+                       f"{'every agent' if len(groups) == 1 else ', '.join(groups[w])}"
+                       for w in sorted(groups, reverse=True))
+    env = os.environ.get(ENV_WINDOW)
+    override = f" {ENV_WINDOW}={env} is set and overrides them." if env else ""
+    above = [s for s in WINDOW_STEPS[1:] if windows[s] > windows["main"]]
+    if above:
+        override += (f" Note: {', '.join(above)} above the main session's "
+                     f"{window_text(windows['main'])} run at {window_text(windows['main'])} "
+                     "(an agent's window only makes it compact earlier).")
+    return (f"Context windows: main {window_text(windows['main'])}; {agents}.{override}"
+            + "".join(f" Problem: {p}" for p in problems))
 
 
 def summary(root):
@@ -266,12 +382,13 @@ def summary(root):
     boost = (f" Domain boost ({', '.join(packs)}): reviewer, security-auditor at least "
              f"{values['domain_boost']}." if packs else "")
     return (f"Models ({preset}): {text}. Implementer escalation: {values['escalation']}.{boost}"
-            + "".join(f" Problem: {p}" for p in problems))
+            + "".join(f" Problem: {p}" for p in problems) + " " + windows_summary(root))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=["show", "get", "preset", "set", "apply", "check"])
+    parser.add_argument("command",
+                        choices=["show", "get", "preset", "set", "window", "apply", "check"])
     parser.add_argument("args", nargs="*")
     parser.add_argument("--root", default=".")
     a = parser.parse_args(argv)
@@ -282,6 +399,10 @@ def main(argv=None):
             for key in [*STEPS, *EXTRA]:
                 mark = " (domain boost)" if packs and key in BOOSTED else ""
                 print(f"{key} = {values[key]}{mark}")
+            windows, window_problems = effective_windows(a.root)
+            problems += window_problems
+            for step in WINDOW_STEPS:
+                print(f"window {step} = {window_text(windows[step])}")
             for p in problems:
                 print(f"gh-models: {p}")
             return 1 if problems else 0
@@ -297,6 +418,7 @@ def main(argv=None):
                 parser.error(f"preset takes one of {', '.join(PRESETS)}")
             write_models(a.root, {"preset": a.args[0],
                                   **{k: "" for k in [*STEPS, *EXTRA]}})
+            write_models(a.root, {k: "" for k in WINDOW_STEPS}, "windows")
         elif a.command == "set":
             if len(a.args) != 2:
                 parser.error("set takes STEP VALUE")
@@ -307,9 +429,26 @@ def main(argv=None):
             # A changed step makes the preset `custom`, every value written out.
             values = load(a.root)[0]
             values[a.args[0]] = a.args[1]
+            windows = effective_windows(a.root)[0]  # kept: `custom` alone means balanced
             write_models(a.root, {"preset": "custom",
                                   **{k: values[k] for k in [*STEPS, *EXTRA]}})
-        if a.command in ("preset", "set", "apply"):
+            write_models(a.root, {k: window_text(v) for k, v in windows.items()}, "windows")
+        elif a.command == "window":
+            if a.args == ["default"]:
+                write_models(a.root, {k: "" for k in WINDOW_STEPS}, "windows")
+            elif len(a.args) == 2:
+                step, value = a.args
+                problem = validate_window("implementer" if step == "agents" else step, value)
+                if problem:
+                    print(f"gh-models: {problem}")
+                    return 1
+                windows = effective_windows(a.root)[0]
+                for key in (WINDOW_STEPS[1:] if step == "agents" else [step]):
+                    windows[key] = window_tokens(value)
+                write_models(a.root, {k: window_text(v) for k, v in windows.items()}, "windows")
+            else:
+                parser.error("window takes STEP VALUE or `default`")
+        if a.command in ("preset", "set", "window", "apply"):
             problems = apply(a.root)
             for p in problems:
                 print(f"gh-models: {p}")

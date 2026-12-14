@@ -50,3 +50,5 @@ Write the file named in your brief (`docs/build/<change>/review-<n>.md`): verdic
 breaks a rule, a spec or a test-plan row; **should**: real but not blocking; **nit**), location
 `file:line`, what is wrong, the fix in one line, and owner (`implementer` or `test-writer`).
 Report to the orchestrator: the verdict line and the file path.
+
+Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

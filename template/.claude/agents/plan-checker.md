@@ -1,6 +1,6 @@
 ---
 name: plan-checker
-description: The builder check before G1 (and G2s). Reads the change's proposal and delta specs as the engineer who must build from them without talking to their author, and lists only the questions where a wrong guess would change what gets built. Read-only.
+description: The builder check before G1 (and G2s) - reads the change's proposal and delta specs as the engineer who must build from them without talking to their author, and lists only the questions where a wrong guess would change what gets built. The rulings check before G3 and G4 - finds rulings that were in fact the owner's call. Read-only.
 tools: Read, Grep, Glob
 model: inherit
 ---
@@ -28,6 +28,22 @@ decide yourself, technology choices (they are made in design) and wording nitpic
 propose answers.
 
 If nothing important is left, say exactly `nothing important left`.
+
+## Rulings check (when the brief says `rulings`, before G3 and G4)
+
+Read the change's `notes/rulings.md`, `test-plan.md` (rows and `## Quality decisions`), the
+contract files `design.md` names, and the diff the brief gives (`git diff <since> --
+openspec/changes/<change>/ api/ <contract files>`). A ruling is the agent's own call; a call
+that changes behaviour, the contract, the test plan or a threshold is the owner's. Mark each
+ruling `ok` or `ask`. `ask` when it: drops, merges or weakens a test-plan row or a scenario;
+picks a status code, error body, field or limit the contract or the specs do not give; sets a
+number (timeout, retry count, size limit, threshold) the specs do not give; lowers a quality
+decision; changes what a user sees. Also list, as `ask` with `unrecorded`, any change in the
+diff to the test plan, the Quality decisions or the contract that has no ruling and no owner
+gate behind it.
+
+Output one line per `ask`: `R<k> | ask | <what it changed> | <file:line>`; then
+`ok: <count>`. Nothing to ask → exactly `no rulings to ask`.
 
 <!-- Adapted from the builder check of obra/superpowers (MIT, (c) 2025 Jesse Vincent); see
      .claude/THIRD_PARTY.md. -->

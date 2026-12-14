@@ -189,5 +189,65 @@ class QualityTest(unittest.TestCase):
                 gh_quality.main(["check", "--change", "../x"])
 
 
+    REAL = """gh-todo = @echo "make $@: not configured yet"; exit 1
+build lint types arch:
+\t$(MAKE) -f Makefile $@
+test:  ## all tests
+\t$(MAKE) -f Makefile test
+test-fast:
+\t@echo "fast"
+\tpytest -q tests/unit
+mutate-incr:
+\t$(gh-todo)
+mutate:
+\t@true
+autotests:
+\t@echo "autotests: not used, ADR-0004"
+loadtests:
+\t$(gh-todo)
+"""
+
+    def test_stubs_lists_needed_targets_that_do_nothing(self):
+        self.write(gh_quality.COMMANDS_FILE, self.REAL)
+        code, out = self.run_cmd("stubs")
+        self.assertEqual(code, 1)
+        self.assertIn("make mutate-incr is still a stub", out)
+        self.assertNotIn("make test-fast", out)
+        self.assertNotIn("make mutate ", out)  # only with --verify
+        code, out = self.run_cmd("stubs", "--verify")
+        self.assertIn("make mutate is still a stub", out)
+        self.assertNotIn("make autotests", out)  # an echo naming an ADR is a decision
+        self.assertNotIn("make loadtests", out)  # stages.load = no
+        self.write(gh_quality.COMMANDS_FILE, self.REAL.replace("mutate-incr:\n\t$(gh-todo)",
+                                                               "mutate-incr:\n\tmutmut run"))
+        self.assertEqual(self.run_cmd("stubs")[0], 0)
+
+    def test_stubs_follow_the_change_and_the_contract(self):
+        self.write(gh_quality.COMMANDS_FILE, self.REAL.replace("\t$(gh-todo)\nmutate:",
+                                                               "\tmutmut run\nmutate:"))
+        self.plan(FULL.replace("| stages.load | no | no numbers in NFR |",
+                               "| stages.load | yes | NFR |"))
+        out = self.run_cmd("stubs", "--change", "ch", "--verify")[1]
+        self.assertIn("make loadtests", out)
+        self.write("api/openapi.yaml", "openapi: 3.1.0\n")
+        self.assertIn("make contract", self.run_cmd("stubs")[1])
+
+    def test_template_commands_are_all_stubs(self):
+        shutil.copy(os.path.join(os.path.dirname(TEMPLATE), "commands.mk"),
+                    os.path.join(self.root, gh_quality.COMMANDS_FILE))
+        out = self.run_cmd("stubs")[1]
+        for t in ("build", "lint", "types", "arch", "test", "test-fast", "mutate-incr"):
+            self.assertIn(f"make {t} is", out)
+
+    def test_fintech_values_below_built_in_are_noted_before_recording(self):
+        self.write(".claude/gh/PROJECT.md", self.PACKS.format(extra="@rules/domain/fintech/money-ledger.md\n"))
+        self.plan(FULL.replace("| stages.security | no | internal tool |",
+                               "| stages.security | yes | money |"))
+        code, out = self.run_cmd("check", "--change", "ch")
+        self.assertEqual(code, 0)
+        self.assertIn("note: tests.mutation = 40 is below the built-in default (60)", out)
+        self.assertNotIn("coverage_domain", out)
+
+
 if __name__ == "__main__":
     unittest.main()

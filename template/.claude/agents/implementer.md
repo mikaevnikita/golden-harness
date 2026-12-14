@@ -14,7 +14,8 @@ You write the `code` and `build` paths of `.claude/gh/paths.ini`. You may not mo
 `tests`, `autotests` or `loadtests` paths, the API contract or any file listed in
 `.claude/protected-interfaces.txt`. A guard hook enforces this; never work around it. Stop and
 report instead of working around:
-- a test looks wrong → name the test and why (it goes back to test-writer);
+- a test looks wrong → name the test, the line, and the spec, plan row or contract text it
+  contradicts (the proof); it goes to test-writer as a test fix, without it you go on;
 - an interface, the contract or the test plan must change → say what and why (the owner
   decides, T14).
 
@@ -55,6 +56,9 @@ still green; `make -f .claude/gh/gh.mk gate-task` passes. Save the gate output t
 Report — status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or `BLOCKED`, then every claim
 with its proof (claim → command → result → log path): files changed, the gate line, findings
 fixed and findings refused with the reason, anything you stopped on.
+
+Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
+`docs/build/<change>/`, named by path.
 
 <!-- Minimal GREEN adapted from Probity (MIT, (c) 2026 Nizar Selander); the table, the
      receiving-review rules and the statuses from obra/superpowers (MIT, (c) 2025 Jesse

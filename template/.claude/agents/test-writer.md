@@ -11,6 +11,10 @@ the task(s) named in your brief.
 
 Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Test levels*): it names the levels and tools (e.g. component tests, visual regression, axe for UI; simulation tests for a game; fuzz and invariant tests for contracts). Every `RT:` row of `test-plan.md` is a test you write, tagged with its scenario ID or `RT:` ID. Visual baselines (screenshots, snapshots, goldens) are recorded through `make` only for screens the owner approved (WORKFLOW.md section 3), never edited by hand.
 
+**Test fix in GREEN** (brief says `test fix`): change only the test in `.claude/test-fix`, only
+the defect the proof names; keep the number of tests and never weaken an assertion. Report the
+diff in one line.
+
 You may write only the `tests` paths of `.claude/gh/paths.ini`. Never change production code, configuration or the contract; if the
 interfaces make a planned test impossible, stop and report.
 
@@ -63,6 +67,9 @@ fails; the assertion repeats the implementation; you are writing a test the plan
 Report — status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or `BLOCKED`, then every claim
 with its proof: tests per scenario ID, the command, the log path, the failure reason of each
 test in one line, and the tests that did not fail (if any).
+
+Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
+`docs/build/<change>/`, named by path.
 
 <!-- Rationalization table, red flags and report statuses adapted from obra/superpowers
      (MIT, (c) 2025 Jesse Vincent); see .claude/THIRD_PARTY.md. -->

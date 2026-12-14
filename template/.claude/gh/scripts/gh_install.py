@@ -36,7 +36,7 @@ Modes:
 The root CLAUDE.md, the project's build files and CI are never touched: Claude Code loads the
 workflow from .claude/rules/golden-harness.md. Records: .claude/gh/install.ini (mode,
 version, source, dates) and .claude/gh/installed.txt (sha256 of every engine file written;
-agents hashed without their model and effort lines, which gh_models.py rewrites).
+agents hashed without their model, effort and window lines, which gh_models.py rewrites).
 Standard library only.
 """
 import argparse
@@ -65,7 +65,7 @@ OUR_ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
 SETTINGS = {"local": ".claude/settings.local.json", "shared": ".claude/settings.json"}
 WRITES = (".claude", "openspec", ".gitignore")  # every path apply/update may change
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
-STATE_FILES = [".claude/change", ".claude/fix-round"]
+STATE_FILES = [".claude/change", ".claude/fix-round", ".claude/test-fix"]
 REPORT_DIRS = ["docs/build/", "docs/verify/", "docs/release/", "docs/explain/", ".scratch/"]
 SHARED_IGNORE = [".claude/settings.local.json", ".claude/gh/backup/", ".scratch/",
                  "__pycache__/"]
@@ -112,11 +112,12 @@ def write_text(path, text):
 
 
 def file_hash(rel, path):
-    """sha256 of a file; an agent is hashed without its `model:` / `effort:` lines."""
+    """sha256 of a file; an agent is hashed without its `model:` / `effort:` /
+    `autoCompactWindow:` lines."""
     with open(path, "rb") as f:
         data = f.read()
     if rel.startswith(".claude/agents/") and rel.endswith(".md"):
-        data = re.sub(rb"(?m)^(model|effort):.*\n", b"", data)
+        data = re.sub(rb"(?m)^(model|effort|autoCompactWindow):.*\n", b"", data)
     return hashlib.sha256(data).hexdigest()
 
 
@@ -594,7 +595,7 @@ def run_apply(plan):
         r = subprocess.run([sys.executable, "-I", models, "apply", "--root", target],
                            capture_output=True, text=True)
         out = (r.stdout + r.stderr).strip()
-    lines = ["# sha256 of every engine file gh_install.py wrote (agents without model/effort)."]
+    lines = ["# sha256 of every engine file gh_install.py wrote (agents without model/effort/window)."]
     lines += [f"{file_hash(rel, os.path.join(target, rel))}  {rel}"
               for rel in plan["shipped_engine"] if os.path.exists(os.path.join(target, rel))]
     write_text(os.path.join(target, INSTALLED_FILE), "\n".join(lines) + "\n")
@@ -651,7 +652,38 @@ def doctor(target):
         warns.append("owner channel is plannotator but it is not installed: install it "
                      "(curl -fsSL https://plannotator.ai/install.sh | bash, then the Claude Code "
                      "plugin) or `gh_quality.py set owner.channel terminal`")
+    warns += tool_warnings(target, defaults)
     return fails, warns
+
+
+# Quality keys whose built-in value needs a tool (gh_quality.BUILT_IN; empty [quality] = these).
+NEEDS_DOCKER = {"integration": "yes", "autotests": "yes", "load": "no"}
+
+
+def tool_warnings(target, defaults):
+    """Tools the project's settings will need in build and verify but this machine lacks."""
+    warns = []
+    on = {k: (defaults.get("quality", k, fallback="") or v).strip()
+          for k, v in NEEDS_DOCKER.items()}
+    users = [k for k, v in on.items() if v == "yes"]
+    if users and shutil.which("docker") is None:
+        warns.append(f"docker not found: {', '.join(users)} run in Docker; install Docker "
+                     "Desktop / Engine with Compose v2 before build")
+    project = read_text(os.path.join(target, ".claude/gh/PROJECT.md")) or ""
+    if on["load"] == "yes" and re.search(r"\bk6\b", project) and shutil.which("k6") is None:
+        warns.append("load tests use k6 (PROJECT.md) but `k6` is not on PATH: install it "
+                     "or run it from its Docker image in the loadtests target")
+    pdfs = []
+    for d in (".", "docs", "task"):
+        folder = os.path.join(target, d)
+        if os.path.isdir(folder):
+            pdfs += [os.path.normpath(os.path.join(d, f)) for f in sorted(os.listdir(folder))
+                     if f.lower().endswith(".pdf")]
+    if pdfs and shutil.which("pdftotext") is None:
+        warns.append(f"a PDF is in the repository ({pdfs[0]}) but `pdftotext` (poppler) is not on "
+                     "PATH: /gh-shape converts the task PDF to .claude/gh/task.md with it "
+                     "(brew install poppler / apt install poppler-utils)")
+    return warns
 
 
 def uninstall(target, purge=False, force=False):
