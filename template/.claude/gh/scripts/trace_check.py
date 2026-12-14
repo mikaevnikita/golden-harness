@@ -34,6 +34,13 @@ Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/
                       packs are the `@rules/<pack>.md` import lines of .claude/gh/PROJECT.md -> ## Rule
                       packs (.claude/gh/rules/README.md); the IDs are read from each pack's
                       `## Required tests` section. Run by gate-plan.
+  living [--change C] [--strict]
+                      the same as tests, over every living spec in openspec/specs/ (not only
+                      the change): every scenario has a test carrying its ID, and no test
+                      carries the ID of a scenario that no longer exists. With --change, the
+                      change's delta is applied first (as archive will: ADDED and MODIFIED
+                      replace, REMOVED drops). Findings are warnings (WARN, exit 0) unless
+                      --strict (FAIL, exit 1). Run by gate-release (gate-trace-all)
   done   --change C   every task in tasks.md is checked off (verify)
   ids    --change C   prints the delta scenario IDs, one per line
   waves  --change C [--write N | --clear]
@@ -194,6 +201,48 @@ def scenarios(root, change):
     known.update(delta)
     known = {i for i in known if not any(i.startswith(r) for r in removed)}
     return delta, known, removed, caps
+
+
+def living_scenarios(root, change=None):
+    """(scenario IDs of openspec/specs after the change's delta is applied, removed ID
+    prefixes, known capabilities)."""
+    ids, removed, caps = set(), [], set()
+    for cap, text in spec_files(os.path.join(root, "openspec", "specs")):
+        caps.add(cap)
+        for found in parse_spec(text, cap).values():
+            ids.update(found)
+    if change:
+        for cap, text in spec_files(os.path.join(root, "openspec", "changes", change, "specs")):
+            caps.add(cap)
+            parsed = parse_spec(text, cap)
+            replaced = {i.rsplit("/", 1)[0] + "/" for i in parsed.get("MODIFIED", [])}
+            removed.extend(parsed.get("REMOVED", []))
+            gone = tuple(replaced) + tuple(parsed.get("REMOVED", []))
+            ids = {i for i in ids if not i.startswith(gone)}
+            for section_ in ("ADDED", "MODIFIED"):
+                ids.update(parsed.get(section_, []))
+    return sorted(ids), removed, caps
+
+
+def cmd_living(root, change=None):
+    """Warnings: living scenarios without a test, tests carrying an ID no living spec has."""
+    ids, removed, caps = living_scenarios(root, change)
+    known, found = set(ids), {}
+    for path in test_files(root):
+        text = RT_TOKEN.sub(" ", read(path) or "")
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        for i in ID_RE.findall(text):
+            if i.split("/", 1)[0] in caps:
+                found.setdefault(i, []).append(rel)
+    untested = [i for i in ids if i not in found]
+    stale = sorted(i for i in found if i not in known)
+    warnings = [f"scenario {i} has no test carrying its ID" for i in untested]
+    for i in stale:
+        what = "removed" if any(i.startswith(r) for r in removed) else "unknown"
+        warnings.append(f"{found[i][0]} carries {what} scenario ID {i}")
+    summary = (f"{len(ids)} living scenarios, {len(untested)} without a test, "
+               f"{len(stale)} stale IDs in tests")
+    return warnings, summary
 
 
 def section(text, heading):
@@ -606,14 +655,26 @@ def cmd_waves(root, change):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["criteria", "checks", "plan", "tests", "required",
-                                            "stages", "ids", "done", "waves"])
+                                            "stages", "ids", "done", "waves", "living"])
     parser.add_argument("--write", type=int, metavar="N")
     parser.add_argument("--clear", action="store_true")
-    parser.add_argument("--change", required=True)
+    parser.add_argument("--strict", action="store_true", help="living: fail on any finding")
+    parser.add_argument("--change")
     parser.add_argument("--root", default=".")
     args = parser.parse_args(argv)
-    if not re.match(r"^[a-z0-9][a-z0-9-]*$", args.change):
+    if args.change is None and args.command != "living":
+        parser.error("--change is required")
+    if args.change is not None and not re.match(r"^[a-z0-9][a-z0-9-]*$", args.change):
         parser.error("change name must be kebab-case")
+    if args.command == "living":
+        warnings, summary = cmd_living(args.root, args.change)
+        if args.change:
+            warnings = bad_names(args.root, args.change) + warnings
+        word = "FAIL" if args.strict else "WARN"
+        for w in warnings:
+            print(f"{word} {w}")
+        print(f"trace living: {word if warnings else 'PASS'} ({summary})")
+        return 1 if warnings and args.strict else 0
     if args.command == "stages":
         print(" ".join(gh_quality.stages(gh_quality.effective(args.root, args.change)[0])))
         return 0

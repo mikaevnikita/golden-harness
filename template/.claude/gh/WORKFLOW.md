@@ -40,7 +40,8 @@ design, test plan, work plan, tasks, notes — they stay on this computer, liste
 `openspec/glossary.md` (only when the domain has terms that needed settling; format
 `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/GLOSSARY-FORMAT.md`), layers and layout
 `openspec/architecture.md`, the threat model `openspec/security-model.md`, decisions
-`openspec/adr/NNNN-title.md` (format `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md`).
+`openspec/adr/NNNN-title.md` (format `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md`,
+plus our `Status`, `Covers` and `Stale when` lines for new ADRs: `.claude/gh/adr-format.md`).
 Colleagues get only the lasting documents: living specs, ADRs, architecture, security model,
 glossary. **No trace of the workflow in the product's files** (code, tests, build files,
 configs, CI, lasting documents): no `.claude` path, `GH_*` variable, `RT:` ID, gate name,
@@ -250,7 +251,8 @@ looser than the project default is the owner's call and is named as such on the 
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; trace, autotests and load are run by the check agents |
 | `gate-security` | build:review, when security is approved | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
-| `gate-release` | release, before the squash | gate-traces, then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict` (one by one). Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
+| `gate-living` | inside gate-release; any time | the living docs still match the code, over the whole repository: every scenario of `openspec/specs/` (with the active change's delta applied) has a test carrying its ID and no test carries a gone ID (`trace_check.py living`); every ADR with a `Status:` line has a known status, a `superseded by` that names an existing ADR, and, when accepted, `Covers:` paths that exist (`adr_check.py`). Warnings only; `STRICT=1` fails on any. Its two summary lines go on the G4 card |
+| `gate-release` | release, before the squash | gate-traces, gate-living (warnings), then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict` (one by one). Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
 
 ## 4. Workflow
 

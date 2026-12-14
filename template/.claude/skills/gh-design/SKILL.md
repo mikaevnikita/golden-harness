@@ -122,7 +122,11 @@ recommendation (a new technology always counts). Everything else goes to the G2 
 7. **Threats and decisions** — the threat-model delta (trust boundaries, what an attacker can
    send; the profile's *Security*) and an ADR `openspec/adr/NNNN-title.md` for every
    significant decision (format:
-   `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md`), including the
+   `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md` with
+   our lines from `.claude/gh/adr-format.md`: every new ADR has `Status:`, `Covers:` (the code
+   paths it is about, or `none`) and, when there is one, `Stale when:`; a decision that
+   replaces an older ADR keeps the old file and sets its `Status: superseded by ADR-NNNN`;
+   old ADRs without these lines are not migrated), including the
    drafts from shape that still stand, and any conflict between two enabled rule packs
    (precedence domain > profile > common; the ADR states both rules in its own words and the
    one we follow). **ADRs go to colleagues in the PR, so write them for the team:** "we"

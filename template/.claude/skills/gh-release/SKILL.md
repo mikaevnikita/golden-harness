@@ -33,11 +33,17 @@ written in (`.claude/gh/defaults.ini`).
 1. **Living docs** — `design.md` stays behind with the change, so merge what lasts from it
    into `openspec/architecture.md` (layers, layout, the data model) and
    `openspec/security-model.md` (threats); the glossary and the ADRs are already in place.
-   Only what a colleague needs months later; no history of how the change was made. Update `README.md` (what changed for users and how to run and
+   Only what a colleague needs months later; no history of how the change was made. For each
+   accepted ADR whose `Covers:` the change touched, read its `Stale when:`; if it now holds,
+   tell the owner on the card (a new ADR is a design decision, T14). Update `README.md` (what changed for users and how to run and
    verify it) and `CHANGELOG.md`.
 2. **Checks** — `make -f .claude/gh/gh.mk gate-release` (`BASE=<base>` when it is not the
    project's base), logs to `docs/release/<name>/`. It runs `gate-traces` (no workflow word in
-   the product's files), then `release_clean.py verify`: against the merge-base with `<base>`,
+   the product's files), then `gate-living` (warnings only, never a FAIL unless `STRICT=1`):
+   every scenario of the living specs, with this change's delta applied, still has a test
+   carrying its ID and no test carries a gone ID (`trace living: ...`), and the ADRs' `Status`
+   and `Covers` lines hold (`adr: ...`); keep its two summary lines for the card, and fix a
+   warning this change caused (a test lost its ID, an ADR's path moved). Then `release_clean.py verify`: against the merge-base with `<base>`,
    no workflow file tracked or left unignored (the paths of `.claude/gh/PROJECT.md` → *Release
    exclusions* and the installer's work files; a team file unchanged since the base is fine),
    no likely secret, no file over the size limit, no workflow word in a changed file; then the
@@ -96,6 +102,8 @@ written in (`.claude/gh/defaults.ini`).
 **G4** — card: the diff stat of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (with
 the screenshots or video for UI components, linked or shown inline in `plannotator`), the
 external audit line for smart contracts,
+one **living docs** line from `gate-living` (e.g. `Living docs: 42 scenarios, 1 without a
+test, 0 stale IDs; ADRs: 6, 1 finding`; each warning is in the log),
 the feature flag (name, default, how to turn it on, the removal task — or "no flag"),
 the tests in two lists — those that prove the owner's mandatory checks (count per criterion)
 and the **technical** ones added for coverage (`docs/build/<change>/technical-tests.md` and the

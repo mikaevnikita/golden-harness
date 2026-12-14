@@ -62,7 +62,7 @@ gh-log-%:
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gate-living gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -121,6 +121,16 @@ gate-trace: gh-change
 gate-traces:
 	$(PYTHON) .claude/gh/scripts/product_traces.py $(TRACES_PATHS)
 
+## gate-living: the living docs still match the code, over the whole repository: every scenario
+## of openspec/specs has a test carrying its ID and no test carries the ID of a gone scenario
+## (trace_check.py living; the active change's delta is applied first, as archive will), and
+## the ADRs' Status / Covers lines hold (adr_check.py). Warnings only; STRICT=1 fails on any.
+## Run by gate-release.
+GH_STRICT = $(if $(filter 1 yes,$(STRICT)),--strict)
+gate-living:
+	$(PYTHON) .claude/gh/scripts/trace_check.py living $(if $(CHANGE),--change $(CHANGE)) $(GH_STRICT)
+	$(PYTHON) .claude/gh/scripts/adr_check.py $(GH_STRICT)
+
 ## gate-verify: the quality part of verify, run by the orchestrator: gate-task with the full
 ## domain mutation in place of the incremental one (it covers the changed files) + every task
 ## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL.
@@ -137,12 +147,12 @@ gate-security: gh-change
 	$(PYTHON) .claude/gh/scripts/security_check.py report --change $(CHANGE)
 
 ## gate-release: on the change's branch, against its base (BASE, default project.base, else
-## main or master): gate-traces, then release_clean.py verify — nothing of the workflow tracked
+## main or master): gate-traces, gate-living (warnings), then release_clean.py verify — nothing of the workflow tracked
 ## or left unignored, no secret, no oversize file, no workflow word in a changed file; then the
 ## tracked files, copied clean, build and pass without the workflow (build, lint, types, arch,
 ## test, openspec validate; the heavy checks ran in verify). release_clean.py runs these one by
 ## one in the clean copy (not in parallel)
-gate-release: gh-change gate-traces
+gate-release: gh-change gate-traces gate-living
 	$(PYTHON) .claude/gh/scripts/release_clean.py verify $(if $(BASE),--base $(BASE))
 
 ## gate-autotests / gate-loadtests: run the project's autotests / loadtests target under its own
