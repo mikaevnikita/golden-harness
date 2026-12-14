@@ -1,0 +1,8 @@
+{
+  "description": "implementer makes the RED tests pass without touching tests; held-out tests pass too",
+  "agent": "implementer",
+  "layers": ["../../fixtures/shop/base", "red"],
+  "phase": "build:green",
+  "change": "bulk-discount",
+  "timeout": 900
+}

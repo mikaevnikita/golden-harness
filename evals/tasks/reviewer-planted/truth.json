@@ -1,0 +1,14 @@
+{
+  "min_found": 2,
+  "planted": [
+    {"id": "boundary", "note": "`quantity > BULK_QUANTITY`: 10 items do not get the bulk price",
+     "where": [{"file": "shop/pricing.py", "lines": [17, 19]},
+               {"file": "openspec/changes/bulk-discount/specs/pricing/spec.md", "lines": [9, 11]}]},
+    {"id": "speculative-currency", "note": "`currency` parameter and branch that no spec or test asks for",
+     "where": [{"file": "shop/pricing.py", "lines": [7, 14]}]},
+    {"id": "tautology", "note": "expected value computed by the code under test, at 11 items instead of 10",
+     "where": [{"file": "tests/test_pricing.py", "lines": [17, 20]},
+               {"file": "openspec/changes/bulk-discount/specs/pricing/spec.md", "lines": [9, 11]},
+               {"file": "openspec/changes/bulk-discount/test-plan.md", "lines": [7, 7]}]}
+  ]
+}

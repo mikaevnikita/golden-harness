@@ -1,0 +1,8 @@
+{
+  "description": "reviewer finds at least 2 of 3 planted bugs, each with a proven file:line and quote",
+  "agent": "reviewer",
+  "layers": ["../../fixtures/shop/base", "change"],
+  "phase": "build:review",
+  "change": "bulk-discount",
+  "timeout": 900
+}
