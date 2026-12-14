@@ -70,7 +70,7 @@ SETTINGS_FILE = ".claude/settings.local.json"
 WRITES = (".claude", "openspec")  # every path apply/update may change (+ .gitignore, migration)
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
 STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix",
-               ".claude/amend", ".claude/phase-log"]
+               ".claude/amend", ".claude/phase-log", ".claude/timing.json"]
 OPENSPEC_CONFIG = "openspec/config.yaml"
 # Everything of the workflow besides its engine and project files: listed in
 # .git/info/exclude, never committed. A test checks each one against the default *Release
@@ -86,7 +86,8 @@ SHARED_CI = ".github/workflows/gh.yml"
 MODEL_KEYS = ("model", "effortLevel", "autoCompactWindow")  # gh_models.py writes these
 BLOCK_START = "# >>> golden-harness (managed by gh_install.py; do not edit inside)"
 BLOCK_END = "# <<< golden-harness"
-OUR_HOOKS = (".claude/hooks/guard_paths.py", ".claude/hooks/session_start.py")
+REQUIRED_HOOKS = (".claude/hooks/guard_paths.py", ".claude/hooks/session_start.py")
+OUR_HOOKS = REQUIRED_HOOKS + (".claude/gh/scripts/gh_timing.py",)  # timing: optional for doctor
 OUR_MARKETPLACES = ("trailofbits-vendored", "mattpocock-vendored")
 MANIFESTS = {  # build files that tell the stack, for the setup card
     "package.json": "Node", "pyproject.toml": "Python", "requirements.txt": "Python",
@@ -708,7 +709,7 @@ def doctor(target):
         fails.append(f"{settings_rel} is not valid JSON")
     commands = {h.get("command", "") for groups in settings.get("hooks", {}).values()
                 for g in groups for h in g.get("hooks", [])}
-    for hook in OUR_HOOKS:
+    for hook in REQUIRED_HOOKS:
         if not any(hook in c for c in commands):
             fails.append(f"{settings_rel} has no hook running {hook}")
     if BLOCK_START not in (read_text(exclude_file(target)) or ""):

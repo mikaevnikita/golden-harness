@@ -74,7 +74,7 @@ AGENTS_DIR = ".claude/agents"
 SETTINGS = ".claude/settings.json"
 # Steps in pipeline order. `main` = the main session (shape, design, release, orchestration);
 # `explore` = the built-in Explore agent of /gh-explain; the rest are files in .claude/agents/.
-STEPS = ["main", "plan-checker", "domain-scaffolder", "test-writer", "implementer",
+STEPS = ["main", "plan-checker", "skeleton-builder", "planner", "domain-scaffolder", "test-writer", "implementer",
          "reviewer", "ui-reviewer", "security-auditor", "autotest-writer", "loadtest-writer",
          "check-acceptance", "check-autotests", "check-perf", "explore"]
 NOT_AGENTS = ("main", "explore")
@@ -86,8 +86,8 @@ ENV_WINDOW = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 
 BALANCED = {
     **{s: "sonnet/medium" for s in STEPS},
-    "main": "opus/high", "plan-checker": "opus/high", "reviewer": "opus/high",
-    "security-auditor": "opus/high",
+    "main": "opus/high", "plan-checker": "opus/high", "planner": "opus/high",
+    "skeleton-builder": "sonnet/high", "reviewer": "opus/high", "security-auditor": "opus/high",
     "check-autotests": "haiku/medium", "check-perf": "haiku/medium",
     "domain_boost": "fable/high", "escalation": "opus",
 }
@@ -104,7 +104,8 @@ PRESETS = {
             "domain_boost": "fable/high", "escalation": "fable"},
     "economy": {
         **{s: "sonnet/medium" for s in STEPS},
-        "main": "sonnet/high", "plan-checker": "sonnet/high", "reviewer": "sonnet/high",
+        "main": "sonnet/high", "plan-checker": "sonnet/high", "planner": "sonnet/high",
+        "skeleton-builder": "sonnet/high", "reviewer": "sonnet/high",
         "security-auditor": "sonnet/high",
         "check-acceptance": "haiku/medium", "check-autotests": "haiku/medium",
         "check-perf": "haiku/medium",

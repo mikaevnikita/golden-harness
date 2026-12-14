@@ -64,6 +64,10 @@ try:
 except ImportError:  # pragma: no cover  (a project without the workflow scripts)
     gh_quality = None
 import gh_phase  # noqa: E402  (.claude/gh/scripts/gh_phase.py: stages, the amend window)
+try:
+    import gh_timing  # .claude/gh/scripts/gh_timing.py: stage durations in timing.md
+except ImportError:  # pragma: no cover  (an older install without it)
+    gh_timing = None
 
 C = "openspec/changes/{c}"
 SETUP = ("init", "design:skeleton")
@@ -184,10 +188,14 @@ STACK = {
     "build:e2e": ("autotests", "loadtests"),
 }
 # Who writes each stack group in build:* stages (rule 11): the hook input names the subagent in
-# `agent_type`; the main session has none. design:skeleton and adopt are the orchestrator's own.
+# `agent_type`; the main session has none.
 AGENT_GROUPS = {"domain-scaffolder": ("code", "build"), "implementer": ("code", "build"),
                 "test-writer": ("tests",), "autotest-writer": ("autotests",),
                 "loadtest-writer": ("loadtests",)}
+# The subagents that write a document stage's files for the main session (rule 11: it briefs
+# them with paths and reads back a short summary, so its own context stays small). The main
+# session may still write them itself (the fallback); any other subagent is refused.
+STAGE_WRITERS = {"design:skeleton": ("skeleton-builder",), "design:plan": ("planner",)}
 # A test the implementer proved defective, one path per line, written through the shell by the
 # orchestrator: test-writer may fix it in build:green without going back to build:red.
 TEST_FIX_FILE = ".claude/test-fix"
@@ -198,6 +206,7 @@ EXPLAIN = ["docs/explain/*"]
 # Never writable by Edit/Write. State files change through the shell; .claude/gh/vendor/ only by
 # re-vendoring; the living specs and the archive change only through `openspec archive`.
 ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_FIX_FILE,
+                  ".claude/timing.json",
                   gh_phase.AMEND_FILE, gh_phase.LOG_FILE,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*"]
@@ -255,6 +264,11 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
                 ".claude/gh/vendor/ by re-vendoring, openspec/specs/ and the archive by `openspec archive`.")
     if matches(rel, expand(ALWAYS_ALLOWED, change)) or matches(rel, EXPLAIN):
         return None
+    if agent and phase in STAGE_WRITERS:
+        name = agent.rsplit(":", 1)[-1]
+        if name not in STAGE_WRITERS[phase]:
+            return (f"in {phase} only {' or '.join(STAGE_WRITERS[phase])} (or the main session) "
+                    f"writes the stage's files, not {name}.")
     if phase == gh_phase.AMEND_STAGE:
         if rel in window:
             return None
@@ -560,16 +574,31 @@ def restore(root, snap, paths):
     return ok
 
 
+def record_stage(root):
+    """Time the stage in the change's timing.md when the command moved it (never fails)."""
+    if gh_timing is None:
+        return
+    try:
+        gh_timing.observe_stage(root)
+    except Exception:
+        pass
+
+
 def post(event):
-    """PostToolUse on Bash: revert what the command changed against the rules, and say so."""
+    """PostToolUse on Bash: revert what the command changed against the rules, and say so;
+    then record a stage change for timing.md."""
     root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
     snap = load_snapshot(root, event)
     if snap is None:
+        if os.path.isdir(os.path.join(root, ".claude")):
+            record_stage(root)
         return
     bad = check_shell_writes(root, snap)
     if not bad:
+        record_stage(root)
         return
     restored = restore(root, snap, bad)
+    record_stage(root)
     print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}, which the "
           f"stage does not allow; {'restored' if restored else 'restore it by hand (too big to save)'}. "
           "A stage back to shape or design goes only through `python3 -I "

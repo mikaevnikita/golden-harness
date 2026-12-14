@@ -6,8 +6,8 @@ disable-model-invocation: true
 
 Preconditions, by the current stage:
 - `design` with an active change whose `acceptance.md` is accepted (G1): part 1.
-- `design:skeleton`: the skeleton is being built — resume `.claude/gh/skeleton.md` (or
-  `.claude/gh/adopt.md` when `gh_quality.py get project.kind` is `adopted`).
+- `design:skeleton`: the skeleton is being built — start `skeleton-builder` again with the
+  brief "resume" (*Skeleton* below; it reads what is already built).
 - `design:plan`: part 2.
 - `build:*` (**T14**, the owner agreed to a change of the design):
   - an interface, the database schema or the contract must change → `python3 -I
@@ -131,9 +131,18 @@ delta, ADR links); the living docs `openspec/architecture.md` and
 Check: `openspec validate <name> --strict`; the contract lints.
 
 Then, without a gate (T4a):
-- the skeleton is not built → `.claude/gh/skeleton.md`, or `.claude/gh/adopt.md` when
-  `project.kind` is `adopted` (both end in `design:plan`);
+- the skeleton is not built → *Skeleton* below;
 - else `printf 'design:plan\n' > .claude/phase`.
+
+**Skeleton** (once per repository). `printf 'design:skeleton\n' > .claude/phase`, then start
+the `skeleton-builder` subagent. Brief it with paths, not content: the change name, the guide
+(`.claude/gh/skeleton.md`, or `.claude/gh/adopt.md` when `project.kind` is `adopted`), and the
+owner's answers it needs, if any. It hands back about 15 lines (status, "skeleton: green" with
+the log folder, rulings, open questions; the full report in `docs/build/skeleton/report.md`);
+do not read its logs unless a line is red. Ask its open questions (a new tool, a red
+baseline) as the guide says, and continue it (`SendMessage`) with the answers. Then
+`printf 'design:plan\n' > .claude/phase`. The main session builds the skeleton itself only
+when the subagent cannot run (the guard allows both).
 
 The design's decisions are asked at G2, with the plan (*G2* below). A G2 answer that changes
 the design → `printf 'design\n' > .claude/phase`, change only that part (and its ADR), back
@@ -141,6 +150,14 @@ to `design:plan`, adjust the plan, then the card again with only what changed; a
 changes the layout or the commands reopens `design:skeleton` for that part.
 
 ## Part 2 — how it is checked, and the plan (ends at G2)
+
+**Written by the `planner` subagent**, so the main session keeps its context for the gate.
+Start it with the change name (paths, not content); it follows this section from *Quality
+decisions* to *Check, then G2*, writes `test-plan.md`, `plan.md` and `tasks.md`, runs
+`gate-plan` and hands back about 15 lines (gate line, counts, the quality values with the
+looser ones named, the decisions for the owner). Build the G2 card from that summary and
+`plan.md`; read `test-plan.md` only in parts, for what the card needs. The main session writes
+the plan itself only when the subagent cannot run (the guard allows both).
 
 ### Quality decisions
 
@@ -269,7 +286,7 @@ blocks in `plan.md` and `design.md` in `plannotator`), each with your recommenda
    more in `plan.md`"), the total time; test counts per level, and how many tests prove the
    owner's mandatory checks and how many are technical; the decisions: **the tasks** (order
    and slicing fine / change the order / split or merge tasks / move a task out of this
-   change — any but the first: fix `plan.md` and `tasks.md`, rerun `gate-plan`, show the list
+   change — any but the first: the `planner` fixes `plan.md` and `tasks.md` and reruns `gate-plan`; show the list
    again), required tests (scope, integration), thresholds (coverage, mutation), the stages
    (security, autotests, load — each yes/no with the reason from the requirements), the TDD
    cycle, the build mode; every value looser than the project default marked as such (what
@@ -295,7 +312,8 @@ level). Sort its questions as in `/gh-shape` (answered, a ruling, the owner's); 
 join the same G2 round as decisions of the gate (`## Questions` in `plan.md`, or the
 `AskUserQuestion` of the approval in `terminal`), never a separate round.
 
-After approval: write the answers in, the final values into `## Quality decisions`,
+After approval: write the answers in (continue the `planner` with them, or a new one with
+the answers and the change name), the final values into `## Quality decisions`,
 `Status: accepted by owner, <date>, G2` in `## Status` of `plan.md`; **in the first change**
 record them as the project defaults:
 `python3 -I .claude/gh/scripts/gh_quality.py record --change <name>` (later changes leave the defaults

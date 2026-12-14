@@ -10,7 +10,9 @@ Preconditions, by the current stage:
   components and profiles, then `idle`; the owner settings only if `/gh-setup` left them empty), then start the change below.
 - `idle`: start a new change (*Start* below). No argument is needed; anything in `$ARGUMENTS`
   is the owner's description of what to build.
-- `shape` with the same change: resume where the files show you stopped.
+- `shape` with the same change: resume where the files show you stopped — first
+  `notes/interview.md` (the last round, the open questions), then the documents; never ask
+  again what it already answers. The same after a compaction in the middle of the interview.
 - `design`, `design:plan`, `build:*` or `verify` (**T15**, the owner says a requirement is
   wrong or ambiguous, or a criterion or check is): keep the change, `python3 -I .claude/gh/scripts/gh_phase.py set
   shape --reason "<the owner's words>"` (a hand-written move back is reverted by the guard), fix only the affected criteria, checks and delta specs, then G1 again for
@@ -62,8 +64,14 @@ project: the glossary is `openspec/glossary.md`; decisions that come up are writ
 
 **Where shape notes go.** Everything you jot down in shape lives in the change's
 `openspec/changes/<name>/notes/` folder: `notes/task.md` (what the task says for this change,
-your summary of it), `notes/interview.md` (questions, answers, what the task already
-answered), `notes/for-design.md`, `notes/adr-drafts.md`. Never write notes into
+your summary of it), `notes/interview.md`, `notes/for-design.md`, `notes/adr-drafts.md`.
+**`notes/interview.md` is the interview's running record**, so the session can resume from
+files after a compaction instead of from memory: append to it **after every round**, before
+the next question, one block per round — `## Round N (<section>)`, then per question
+`Q:` the question, `A:` the owner's answer (or "from the task: …"), `Decision:` what it settles
+and where it goes (a criterion, a scenario, `for-design.md`, an ADR draft); end the block with
+`Open:` the questions still to ask. Keep the owner's answers there, not only in your head.
+Never write notes into
 `.claude/gh/PROJECT.md`: its *Task* and *Domain notes* are filled only by
 `.claude/gh/bootstrap.md` on the first run, and the guard refuses that file in shape.
 

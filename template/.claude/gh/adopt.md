@@ -19,6 +19,12 @@ lines in the team's config. The quality bar
 applies to **the code a change writes or touches**, measured against `GH_BASE` (the commit the
 work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made to meet it.
 
+**Who does it.** The `skeleton-builder` subagent follows this file step by step (its logs: `docs/build/adopt/`); the main
+session switches the stage (the line below, and `design:plan` at the end), briefs it with the
+change name and this file's path, reads its summary (about 15 lines, the full report in
+`docs/build/skeleton/report.md`) and asks the owner what it reports as open. The main session
+does the steps itself only when the subagent cannot run.
+
 `printf 'design:skeleton\n' > .claude/phase`. Then:
 
 1. **Paths** — fill `.claude/gh/paths.ini` from the existing layout: `code` (source folders,
@@ -43,6 +49,9 @@ work started from, `make -f .claude/gh/gh.mk` exports it); old code is not made 
    - `contract`: the linter on `api/openapi.yaml` once a change writes one (lint the existing
      spec if the repository has one; describing an undocumented API is a change of its own);
    - `autotests`, `loadtests`: wait until a G2 turns them on.
+   The gates run lint, types, arch, test and mutation at the same time: set `GH_SERIAL` in
+   `commands.mk` (its header) to the targets that must run alone — a mutation tool that changes
+   the source in place, two commands sharing one build folder (two `./gradlew` calls).
    Every new tool is in *Approved stack*. A target with nothing to run says so and passes only
    through an ADR (`echo "arch: not used, ADR-0003"`), never as a silent `true`.
 3. **Baseline** — before any change code, on the untouched tree, run and log to

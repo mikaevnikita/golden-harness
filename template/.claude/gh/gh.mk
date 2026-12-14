@@ -31,8 +31,28 @@ export GH_BASE := $(shell git merge-base HEAD $(GH_BASE_BRANCH) 2>/dev/null)
 endif
 GH_MK    := .claude/gh/gh.mk
 SUB      := $(MAKE) --no-print-directory -f $(GH_MK)
+GH_SERIAL ?=
 
 -include .claude/gh/commands.mk
+
+# The checks of a gate (lint, types, arch, test, mutation) run at the same time: `make -j<n> -O`,
+# one job slot per check, so a project command that calls its own make stays sequential inside.
+# -O (--output-sync) prints each check's output whole when it ends: the log keeps every output
+# in one piece, and make waits for the running checks before it fails the gate. GH_SERIAL
+# (commands.mk) names the checks that must not run beside the others (a mutation tool that
+# rewrites the source in place, tools that share one cache or build folder): they run one by
+# one after the group passes. -O needs GNU make 4.0+ (macOS ships 3.81): an older make runs
+# every check one by one and says so in one line. GH_PARALLEL=no forces that.
+GH_PARALLEL ?= $(if $(filter output-sync,$(.FEATURES)),yes,no)
+gh-group = $(filter-out $(GH_SERIAL),$(1))
+define gh-checks
+$(if $(filter yes,$(GH_PARALLEL)),,@echo "gh: make $(MAKE_VERSION) has no -O (GNU make 4.0+): the checks run one by one")
+$(if $(call gh-group,$(1)),$(SUB) $(if $(filter yes,$(GH_PARALLEL)),-j$(words $(call gh-group,$(1))) -O) $(call gh-group,$(1)))
+$(foreach t,$(filter $(GH_SERIAL),$(1)),$(SUB) $(t)
+)
+endef
+gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
+gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
 .PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gh-change gh-selftest
 
@@ -60,13 +80,11 @@ endif
 
 ## gate-task: end of a task (iteratively) or of build:code (at-once); no command target the
 ## quality decisions need is still a stub (gh_quality.py stubs; gate-verify adds mutate and the
-## approved stages' autotests / loadtests)
+## approved stages' autotests / loadtests); lint, types, arch, test and mutate-incr (unless
+## GH_MUTATION = 0) run at the same time, except those in GH_SERIAL (gh-checks above)
 gate-task: gh-change gate-quality gate-contract
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --change $(CHANGE)
-	$(SUB) lint types arch test
-ifneq ($(GH_MUTATION),0)
-	$(SUB) mutate-incr
-endif
+	$(call gh-checks,lint types arch test $(gh-mutate-incr))
 	$(OPENSPEC) validate $(CHANGE) --strict
 
 ## gate-plan: scenarios and acceptance criteria match both ways, every mandatory check has a
@@ -91,15 +109,15 @@ gate-trace: gh-change
 gate-traces:
 	$(PYTHON) .claude/gh/scripts/product_traces.py $(TRACES_PATHS)
 
-## gate-verify: the quality part of verify, run by the orchestrator: gate-task + every task
-## closed + full domain mutation. Trace, autotests and load are run by the check-* agents in
-## parallel.
-gate-verify: gate-task
+## gate-verify: the quality part of verify, run by the orchestrator: gate-task with the full
+## domain mutation in place of the incremental one (it covers the changed files) + every task
+## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL.
+## Trace, autotests and load are run by the check-* agents in parallel.
+gate-verify: gh-change gate-quality gate-contract
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --verify --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
-ifneq ($(GH_MUTATION),0)
-	$(SUB) mutate
-endif
+	$(call gh-checks,lint types arch test $(gh-mutate))
+	$(OPENSPEC) validate $(CHANGE) --strict
 
 ## gate-security: the latest build:security report has every part of the fp-check method for
 ## every candidate (standard, or deep while a fintech or crypto pack is enabled)
@@ -110,7 +128,8 @@ gate-security: gh-change
 ## main or master): gate-traces, then release_clean.py verify — nothing of the workflow tracked
 ## or left unignored, no secret, no oversize file, no workflow word in a changed file; then the
 ## tracked files, copied clean, build and pass without the workflow (build, lint, types, arch,
-## test, openspec validate; the heavy checks ran in verify)
+## test, openspec validate; the heavy checks ran in verify). release_clean.py runs these one by
+## one in the clean copy (not in parallel)
 gate-release: gh-change gate-traces
 	$(PYTHON) .claude/gh/scripts/release_clean.py verify $(if $(BASE),--base $(BASE))
 

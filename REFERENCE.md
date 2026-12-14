@@ -162,16 +162,20 @@ The first `/gh-shape` asks which it is.
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
-│   │                         with their tests
+│   │                         gh_timing.py (time per stage and subagent), with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy
 │   └── install.ini, installed.txt   what was installed (written by the installer)
 ├── agents/                   domain-scaffolder, test-writer, implementer, reviewer, ui-reviewer,
 │                             security-auditor, autotest-writer, loadtest-writer,
-│                             check-acceptance, check-autotests, check-perf, plan-checker
+│                             check-acceptance, check-autotests, check-perf, plan-checker,
+│                             skeleton-builder, planner (they write design:skeleton and
+│                             design:plan so the main session keeps its context)
 ├── skills/gh-*/              the /gh-* commands
-├── hooks/                    guard_paths.py (writable paths per stage), session_start.py
+├── hooks/                    guard_paths.py (writable paths per stage), session_start.py;
+│                             SubagentStart/Stop run gh_timing.py hook
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
+├── timing.json               open timers of gh_timing.py (docs/build/<change>/timing.md)
 └── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
 openspec/                     every project document: living specs, adr/, architecture.md,
                               security-model.md, glossary.md (when needed); changes/ (working
@@ -426,6 +430,11 @@ engine file are kept as local changes and saved to the backup on update.
   `.claude/gh/rules/<folder>/` with the four sections *Rules*, *Required tests* (`RT:` IDs),
   *Tooling*, *Review checklist* (`.claude/gh/rules/README.md`).
 - Stage procedures: `.claude/skills/gh-*/SKILL.md`. Gate protocol: `.claude/gh/owner-gate.md`.
+- Parallel checks: `gate-task` and `gate-verify` run lint, types, arch, test and mutation at
+  the same time (`make -j -O`; GNU make 4.0+, the make that ships with macOS (3.81) runs them
+  one by one and says so). `GH_SERIAL` in `.claude/gh/commands.mk` lists the targets that run
+  alone after the rest (by default the mutation ones, until a tool that works on a copy is
+  chosen); `GH_PARALLEL=no` turns it off.
 - Writable paths of the stack: `.claude/gh/paths.ini` in the project. Workflow paths per stage:
   `ALLOWED` in `.claude/hooks/guard_paths.py`. Run `make -f .claude/gh/gh.mk gh-selftest`
   after changing it.

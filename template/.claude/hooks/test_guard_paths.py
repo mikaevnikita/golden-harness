@@ -350,6 +350,34 @@ class AgentTests(unittest.TestCase):
         self.assertIsNotNone(guard_paths.decide(rel, "design:plan", CH, paths=PY,
                                                 agent="autotest-writer", drafts=("autotests",)))
 
+    def test_document_stages_are_written_by_their_subagent_or_the_main_session(self):
+        cases = [("design:skeleton", "src/app.py", "skeleton-builder"),
+                 ("design:skeleton", ".claude/gh/paths.ini", "skeleton-builder"),
+                 ("design:skeleton", ".github/workflows/ci.yml", "skeleton-builder"),
+                 ("design:plan", f"{C}/test-plan.md", "planner"),
+                 ("design:plan", f"{C}/plan.md", "planner"),
+                 ("design:plan", f"{C}/tasks.md", "planner")]
+        for phase, rel, writer in cases:
+            with self.subTest(rel=rel):
+                self.assertIsNone(guard_paths.decide(rel, phase, CH, paths=PY, agent=writer))
+                self.assertIsNone(guard_paths.decide(rel, phase, CH, paths=PY,
+                                                     agent="gh:" + writer))
+                self.assertIsNone(guard_paths.decide(rel, phase, CH, paths=PY, agent=""))
+        self.assertIn("only planner", guard_paths.decide(f"{C}/plan.md", "design:plan", CH,
+                                                         paths=PY, agent="implementer"))
+        self.assertIn("only skeleton-builder", guard_paths.decide(
+            "src/app.py", "design:skeleton", CH, paths=PY, agent="general-purpose"))
+        # each writer only in its own stage
+        self.assertIsNotNone(guard_paths.decide(f"{C}/plan.md", "design:skeleton", CH,
+                                                paths=PY, agent="planner"))
+        self.assertIsNotNone(guard_paths.decide("src/app.py", "design:plan", CH, paths=PY,
+                                                agent="skeleton-builder"))
+        self.assertIsNotNone(guard_paths.decide("src/app.py", "build:green", CH, paths=PY,
+                                                agent="skeleton-builder"))
+
+    def test_timing_state_is_never_edited(self):
+        self.assertIn("never edited", guard_paths.decide(".claude/timing.json", "idle", None))
+
     def test_skeleton_and_reports_are_not_agent_bound(self):
         self.assertIsNone(guard_paths.decide("src/app.py", "design:skeleton", CH, paths=PY, agent=""))
         self.assertIsNone(guard_paths.decide(f"docs/build/{CH}/r.md", "build:review", CH,
@@ -576,6 +604,19 @@ class MainTests(unittest.TestCase):
         res = self.run_bash(f"{py} set design --reason 'owner: the schema changes'")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.read(".claude/phase"), "design\n")
+
+    def test_stage_changes_in_the_shell_are_timed(self):
+        self.build_stage("build:red")
+        self.assertEqual(self.run_bash("echo hi").returncode, 0)
+        self.assertEqual(self.run_bash("printf 'build:green\\n' > .claude/phase").returncode, 0)
+        timing = self.read(f"docs/build/{CH}/timing.md") or ""
+        self.assertIn("| stage | build:red |", timing)
+        state = json.loads(self.read(".claude/timing.json"))
+        self.assertEqual(state["stage"]["name"], "build:green")
+        # a stage written back by hand is reverted and not timed as a move
+        self.assertEqual(self.run_bash("printf 'design\\n' > .claude/phase").returncode, 2)
+        self.assertEqual(json.loads(self.read(".claude/timing.json"))["stage"]["name"],
+                         "build:green")
 
     def test_post_without_snapshot_passes(self):
         self.write(".claude/phase", "build:green\n")

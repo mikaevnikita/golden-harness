@@ -22,6 +22,20 @@
 # exclusion as a flag (`--extend-exclude`, `--ignore-pattern '.claude/**'`); never add the
 # workflow's paths to the product's config. A Dockerfile copies named folders (`COPY src/ ...`),
 # not `COPY . .`, so .dockerignore needs no line for .claude.
+#
+# The gates run lint, types, arch, test and mutate-incr (gate-verify: mutate) at the same time
+# (`make -j -O`, GNU make 4.0+). GH_SERIAL names the targets that must not run beside the
+# others: they run one by one after the rest pass. List there a mutation tool that changes the
+# source tree in place, because `test` would test the mutants: mutmut 2 (writes each mutant
+# into the file), cosmic-ray, go-mutesting, Stryker.NET (puts its mutated build in the test
+# project's bin/), Stryker JS with `inPlace: true`, cargo-mutants with `--in-place`. Tools that
+# work on a copy or in memory may run beside the tests: mutmut 3 (mutants/), Stryker JS (the
+# .stryker-tmp sandbox, its default), PIT (bytecode in memory), cargo-mutants (a copy, its
+# default), Infection. List as well targets that share a cache or build folder: two gradle,
+# maven or cargo commands of one project (build/, target/, their locks). Until the mutation
+# tool is chosen, mutation runs after the rest; an empty GH_SERIAL runs everything together.
+
+GH_SERIAL = mutate-incr mutate
 
 .PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
 

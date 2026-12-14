@@ -57,6 +57,11 @@ class GhModelsTests(unittest.TestCase):
         self.assertEqual(m["check-autotests"], "sonnet/medium")
         self.assertEqual(e["security-auditor"], "sonnet/high")
         self.assertEqual(e["check-acceptance"], "haiku/medium")
+        # the main session's writers: the planner thinks, the skeleton builder writes
+        self.assertEqual((b["planner"], m["planner"], e["planner"]),
+                         ("opus/high", "fable/high", "sonnet/high"))
+        self.assertEqual((b["skeleton-builder"], m["skeleton-builder"], e["skeleton-builder"]),
+                         ("sonnet/high", "opus/high", "sonnet/high"))
         self.assertEqual(set(b), set(m))
         self.assertEqual(set(b), set(e))
 

@@ -93,14 +93,20 @@ the PR).
    a whole log. Gate and test output goes to a log file
    (`make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`); read
    its tail and the failing lines only. A subagent hands back at most about 15 lines (status or
-   verdict, counts, file paths); its full report is a file.
+   verdict, counts, file paths); its full report is a file. The shape interview keeps its
+   running record in `<change>/notes/interview.md` (question, answer, decision per round,
+   written after each round), so a session resumes from files after a compaction.
 11. **The orchestrator writes no product code.** In `build:*` stages, code, tests and the files
    the guard protects are written by the subagent of the step (`implementer`, `test-writer`,
    `domain-scaffolder`, …), even a one-line fix: the orchestrator briefs, checks the claim
    against files and gates, and switches stages. The path guard holds it: in `build:*` a write
    to a `code`, `build`, `tests`, `autotests` or `loadtests` path passes only from the subagent
    that owns the group (`agent_type` of the hook input; the main session has none).
-   `design:skeleton` and adoption are the orchestrator's own work.
+   The long documents of design are written by subagents too, so the main session keeps its
+   context for the gates: `design:skeleton` and adoption by `skeleton-builder`, `test-plan.md`,
+   `plan.md` and `tasks.md` in `design:plan` by `planner`. The main session briefs them with
+   file paths, not content, and reads back their summaries; it may still write these files
+   itself when the subagent cannot run. The guard refuses any other subagent there.
 
 ## 2. Architecture — clean architecture
 
@@ -229,14 +235,14 @@ looser than the project default is the owner's call and is named as such on the 
 |---|---|---|
 | `gate-fast` | after every edit | unit tests of the affected code |
 | `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; every lane keeps the irremovable minimum and the change names a known lane; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
-| `gate-task` | end of a task (iteratively) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict` |
+| `gate-task` | end of a task (iteratively) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j -O`, GNU make 4+; older make: one by one), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
 | `gate-contract` | design (before the skeleton and G2), inside gate-plan and gate-task | `api/openapi.yaml` is valid and passes the contract linter (`make -f .claude/gh/gh.mk contract`) |
 | `gate-plan` | end of design part 2 (before G2) | scenarios and acceptance criteria match both ways (`trace_check.py criteria`); every mandatory check of `acceptance.md` has a `test-plan.md` row with its scenario (`trace_check.py checks`); every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario or check; `plan.md` and `tasks.md` list the same tasks; every task has a `Demo:` line; the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
 | `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists; no test carries an `RT:` ID; every test the plan names for a required test exists |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
-| `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task + every task `[x]` + full domain mutation (unless 0); trace, autotests and load are run by the check agents |
+| `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; trace, autotests and load are run by the check agents |
 | `gate-security` | build:security | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
-| `gate-release` | release, before the squash | gate-traces, then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict`. Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
+| `gate-release` | release, before the squash | gate-traces, then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict` (one by one). Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
 
 ## 4. Workflow
 
@@ -433,8 +439,15 @@ security agents.
   never the component's code); `loadtest-writer` — `loadtests` (load, or the profile's
   performance budgets); `reviewer`, `ui-reviewer` (UI components: screenshots against the
   approved prototype and the UI packs), `security-auditor`, `check-*`, `plan-checker` —
-  reports only. `implementer` never touches tests,
+  reports only; `skeleton-builder` — what `design:skeleton` allows (layout, `paths.ini`,
+  `commands.mk`, CI, living architecture and security docs); `planner` — the change's
+  `test-plan.md`, `plan.md`, `tasks.md` in `design:plan`. `implementer` never touches tests,
   the contract or files in `.claude/protected-interfaces.txt`.
+- **Timing.** `.claude/gh/scripts/gh_timing.py` appends a row per stage and per subagent run
+  (start, end, duration) to `docs/build/<change>/timing.md`: the guard's after-command check
+  records every stage change, the `SubagentStart` / `SubagentStop` hooks every subagent; its
+  open timers live in `.claude/timing.json` (never edited by hand). `/gh-status` prints the
+  totals per stage and the top agents (`gh_timing.py summary`).
 - Scope changes need the owner. `.claude/gh/vendor/` holds third-party skills unchanged; update them only
   by re-vendoring.
 

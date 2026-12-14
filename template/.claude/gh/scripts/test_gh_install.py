@@ -223,6 +223,14 @@ class InstallTest(unittest.TestCase):
         self.assertFalse(twice["enabledPlugins"]["sharp-edges@trailofbits-vendored"])
         self.assertEqual(gh_install.unmerge_settings(twice), {})
 
+    def test_the_timing_hooks_are_ours_and_go_with_the_rest(self):
+        timing = {"hooks": [{"type": "command", "command":
+                             'python3 -I "$CLAUDE_PROJECT_DIR/.claude/gh/scripts/gh_timing.py" hook'}]}
+        ours = dict(SETTINGS, hooks=dict(SETTINGS["hooks"], SubagentStop=[timing]))
+        merged, _ = gh_install.merge_settings({}, ours)
+        self.assertIn("SubagentStop", merged["hooks"])
+        self.assertEqual(gh_install.unmerge_settings(merged), {})
+
     def test_attribution_is_turned_off_unless_the_user_set_their_own(self):
         merged, added = gh_install.merge_settings({}, SETTINGS)
         self.assertEqual(merged["attribution"], {"commit": "", "pr": "", "sessionUrl": False})

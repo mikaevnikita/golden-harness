@@ -10,6 +10,12 @@ project the machine gates can check. No owner gate: the machines check it and th
 on the G2 card. A new tool the stack answers did not approve still needs the owner's "yes"
 (WORKFLOW.md rule 5) — ask in one message, do not stop the rest.
 
+**Who does it.** The `skeleton-builder` subagent follows this file step by step; the main
+session switches the stage (the line below, and `design:plan` at the end), briefs it with the
+change name and this file's path, reads its summary (about 15 lines, the full report in
+`docs/build/skeleton/report.md`) and asks the owner what it reports as open. The main session
+does the steps itself only when the subagent cannot run.
+
 `printf 'design:skeleton\n' > .claude/phase`. Then:
 
 Read the profile of every component (`.claude/gh/PROJECT.md` → *Components*,
@@ -47,7 +53,9 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    (`ruff check --extend-exclude .claude,openspec .`) or by naming the product's folders
    (`ruff check src tests`). A product config may exclude `docs/` only when the product
    itself needs it. A Dockerfile copies named folders, not `COPY . .`, so `.dockerignore`
-   needs no line for `.claude` (examples in the header of `commands.mk`). Fill the table in
+   needs no line for `.claude` (examples in the header of `commands.mk`). Set `GH_SERIAL` there
+   for the chosen tools (the gates run the checks at the same time; a mutation tool that
+   changes the source in place, or tools sharing a build folder, run alone). Fill the table in
    `.claude/gh/PROJECT.md` → *Commands* as well. Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
    suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (G4 "Try it" is built from it; the
