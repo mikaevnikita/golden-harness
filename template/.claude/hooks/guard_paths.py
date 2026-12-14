@@ -32,12 +32,21 @@ stages are exempt):
 - linter, formatter, type checker and CI configuration (CONFIG below + paths.ini `config`)
   changes only in the set-up stages;
 - with `process.tdd_cycle = test` (the change's Quality decisions) one write in build:red adds
-  at most one test.
+  at most one test;
+- build, CI and test-runner files (Makefile, *.mk, package.json, pyproject.toml, CI files, ...;
+  `tamper_check.build_findings`) may not ignore a failure (`|| true`, `exit 0`,
+  `continue-on-error`, `set +e`; clean-up commands such as `rm -rf build || true` pass), stub a
+  test script, exclude tests, lower a coverage or mutation threshold or weaken type and lint
+  checks.
 Visual and snapshot baselines (BASELINES below: screenshots, `.snap` files, goldens) are
 recorded output, not test code: the content rules skip them, so a baseline that happens to
 contain `test(` or `.only(` in rendered text is not counted as new tests or skip markers. Their
 paths still belong to their test group (only the test's writer records them).
-Bash: `--no-verify`, `git commit -n` and `core.hooksPath` overrides are refused.
+Bash: `--no-verify`, `git commit -n` and `core.hooksPath` overrides are refused. A subagent may
+not run `tamper_check.py seal|base|allow` nor write the state files, the RED seal, the base or
+the rulings from the shell (a best-effort match on the command; in build stages it may not
+Edit/Write the rulings either). The base, the seal and RED results (`docs/build/<change>/base.txt`,
+`tests.seal.json`, `red-*.json`) are never written by Edit/Write.
 
 Waves (`build.mode = waves`): while `.claude/wave` (written by `trace_check.py waves --write
 <n>`) names the active change, a subagent in build:red or build:green writes a code, build or
@@ -58,16 +67,29 @@ are snapshotted (PreToolUse), after it they are compared. Reverted and reported:
   the stage before or after the command (`python3 -`, `sed -i`, heredocs, ...);
 - in a wave, a code, build or test file of the wave's tasks or a shared file that a subagent's
   command changed against the wave rule (the same `gh_wave.check_write` as for Edit/Write, with
-  the hook input's `agent_id`): `echo x > <another task's file>` is put back.
-Other files (code outside a wave, logs, build output) are not checked after shell commands.
+  the hook input's `agent_id`): `echo x > <another task's file>` is put back;
+- in `build:*` and `verify`, in every build mode, a stack file (code, build, tests, autotests,
+  load tests) that `decide` refuses to the one running the command in the stage before or after
+  it: the main session's `sed -i` on code, an implementer's edit or `rm` of a test. The stack
+  files are compared by their git blobs, taken through a temporary index (`tamper_check.
+  worktree_tree`), and put back from git. Not compared: without git, files git ignores, build
+  and test output (GENERATED), and while another subagent runs (its own writes would look like
+  this command's; `.claude/timing.json` lists the running ones).
+`commands.mk`, `paths.ini` and `gh.mk` are watched like the documents. Logs and build output
+are not checked after shell commands.
+
+When the stage first moves into `build:*`, the post hook records the change's base for
+`tamper_check.py` (`docs/build/<change>/base.txt`).
 """
 import configparser
 import fnmatch
 import json
 import os
 import base64
+import datetime
 import hashlib
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -83,6 +105,10 @@ try:
     import gh_timing  # .claude/gh/scripts/gh_timing.py: stage durations in timing.md
 except ImportError:  # pragma: no cover  (an older install without it)
     gh_timing = None
+try:
+    import tamper_check  # .claude/gh/scripts/tamper_check.py: build-file rules, the base, git
+except ImportError:  # pragma: no cover  (an older install without it)
+    tamper_check = None
 
 C = "openspec/changes/{c}"
 SETUP = ("init", "design:skeleton")
@@ -152,6 +178,13 @@ TEST_DEFS = re.compile(
     r"|^\s*func\s+Test\w*\s*\(|^[ \t]+func\s+test\w*\s*\(|^\s*(public\s+)?function\s+test\w*\s*\("
     r"|@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b|#\[(tokio::)?test\]|#\[Test\]|^\s*@pytest\.mark\.parametrize"
     r"|\[\s*(Fact|Theory|Test|TestMethod)\s*[\](]", re.M)
+# Shell commands a subagent may not run: the tamper check's owner-side commands, and writes to
+# the workflow's state, the RED seal and the rulings (the orchestrator's, through the shell).
+SUBAGENT_REFUSED = re.compile(
+    r"tamper_check\.py\b[^;&|\n]*\b(allow|seal|base)\b"
+    r"|(>|\btee\b|\bcp\b|\bmv\b|\bsed\s+-i|\brm\b|\btruncate\b|\bln\b)[^;&|\n]*"
+    r"(\.claude/(phase|change|test-fix|amend|wave|fix-round)\b|tests\.seal\.json|/base\.txt"
+    r"|/red-[^/\s]*\.json|notes/rulings\.md)")
 NO_VERIFY = re.compile(r"--no-verify\b|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b"
                        r"|core\.hooksPath|\bHUSKY=0\b|\bSKIP=\S")
 # The stage that owns each test group: only it may write files of the group.
@@ -233,11 +266,15 @@ EXPLAIN = ["docs/explain/*"]
 # Never writable by Edit/Write. State files change through the shell; .claude/gh/vendor/ only by
 # re-vendoring; the living specs and the archive change only through `openspec archive`.
 ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_FIX_FILE,
-                  ".claude/timing.json",
+                  ".claude/timing.json", ".claude/done-gate.json", ".claude/done-gate.lock",
                   gh_phase.AMEND_FILE, gh_phase.LOG_FILE,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
                   gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE, gh_wave.SHARED_FILE,
-                  ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*"]
+                  ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*",
+                  # tamper_check.py: the base of the change, the RED seal and RED results
+                  "docs/build/*/base.txt", "docs/build/*/tests.seal.json", "docs/build/*/red-*.json"]
+# Rulings accept findings (also of the tamper check): in build stages only the orchestrator.
+RULINGS = [f"{C}/notes/rulings.md"]
 CONTRACT = ["api/*"]
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
@@ -306,6 +343,9 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
                 "(old name -> new name, the lint rule) and the main session applies it.")
     if ahead and matches(rel, expand(AHEAD_NOTES, change)):
         return None
+    if agent and phase.startswith("build:") and matches(rel, expand(RULINGS, change)):
+        return (f"{rel}: in build stages rulings are written by the orchestrator only; report "
+                "the call in your summary.")
     if matches(rel, expand(ALWAYS_ALLOWED, change)) or matches(rel, EXPLAIN):
         return None
     if agent and phase in STAGE_WRITERS:
@@ -384,6 +424,15 @@ def check_content(rel, phase, old, new, paths=None, suppressible=(), tdd_cycle="
         return (f"{rel}: a skipped or focused test (.skip/.only/xit/t.Skip/#[ignore]/skip "
                 "markers). Every test of the plan runs; a test that cannot pass yet is a "
                 "finding for the owner, not a skip.")
+    if tamper_check is not None and tamper_check.is_build_file(rel):
+        found = tamper_check.build_findings(rel, old or "", new or "")
+        if found:
+            rule, line = found[0]
+            return (f"{rel}: {rule} ({line or 'see the change'}). A build, CI or test-runner file "
+                    "may not ignore a failure (`|| true`, `exit 0`, `continue-on-error`, `set "
+                    "+e`), stub a test script, exclude tests, lower a coverage or mutation "
+                    "threshold or weaken type and lint checks; fix the code, not the check. "
+                    "Clean-up commands (`rm -rf build || true`) are fine.")
     if (count(SUPPRESSIONS, new) > count(SUPPRESSIONS, old)
             and not matches(rel, list(suppressible))):
         return (f"{rel}: a new lint/type/coverage suppression (noqa, type: ignore, "
@@ -400,11 +449,15 @@ def check_content(rel, phase, old, new, paths=None, suppressible=(), tdd_cycle="
     return None
 
 
-def check_command(command):
-    """Return None if the shell command is allowed, else the reason."""
+def check_command(command, agent=""):
+    """Return None if the shell command is allowed, else the reason. `agent`: the subagent
+    running it ("" for the main session)."""
     if NO_VERIFY.search(command or ""):
         return ("the command skips git hooks (--no-verify, commit -n, core.hooksPath, HUSKY=0, "
                 "SKIP=). The hooks are the project's checks; fix what they report.")
+    if agent and SUBAGENT_REFUSED.search(command or ""):
+        return ("a subagent does not seal tests, record the base, accept tamper findings or "
+                "write the workflow's state files and rulings; report it to the orchestrator.")
     return None
 
 
@@ -490,15 +543,24 @@ def subagent(event):
 # ------------------------------------------------------------- shell writes (post mode)
 
 # Documents a shell command may not change in build:* and verify unless `decide` lets the stage
-# (or the amend window) write them. Code, logs and build output are not watched.
+# (or the amend window) write them; with them the workflow's commands and stack paths. The stack
+# files (code, build, tests) are compared through git (STACK_WATCHED).
 DOCS = [f"{C}/proposal.md", f"{C}/design.md", f"{C}/test-plan.md", f"{C}/acceptance.md",
         f"{C}/plan.md", f"{C}/specs/*", "api/*", "openspec/adr/*", "openspec/specs/*",
         "openspec/architecture.md", "openspec/security-model.md", "openspec/glossary.md",
-        SUPPRESSIONS_FILE]
+        SUPPRESSIONS_FILE, ".claude/gh/commands.mk", PATHS_FILE, ".claude/gh/gh.mk"]
 DOC_DIRS = [C, "api", "openspec/adr", "openspec/specs"]
 STATE = [gh_phase.PHASE_FILE, gh_phase.AMEND_FILE]
 WATCHED_STAGES = ("build:", "verify")
 MAX_SAVED = 1 << 20  # bigger files are compared by hash only and cannot be restored
+STACK_WATCHED = ("code", "build", "tests", "autotests", "loadtests")
+# Output of builds and test runs that may sit inside a stack glob when .gitignore misses it.
+GENERATED = ["*.pyc", "__pycache__/*", "*/__pycache__/*", ".pytest_cache/*", "*/.pytest_cache/*",
+             "node_modules/*", "*/node_modules/*", "*.class", "*.o", ".coverage*", "*/.coverage*",
+             "coverage/*", "htmlcov/*", "lcov.info", "*.lcov", "test-results/*",
+             "*/test-results/*", "playwright-report/*", "*/playwright-report/*",
+             "allure-results/*", "*/allure-results/*", "mutants/*", ".mutmut-cache",
+             ".stryker-tmp/*", "*/.stryker-tmp/*", "dist/*", "build/*", "target/*", "*.log"]
 
 
 # Folders never walked for a wave's globs (dependencies, VCS, caches).
@@ -550,6 +612,57 @@ def watched(root, change):
     return out
 
 
+def stack_state(root, paths):
+    """{path: [mode, blob]} of the stack files (code, build, tests, autotests, load tests) as
+    they are now, through a temporary git index; None without git or stack paths."""
+    if (tamper_check is None or not any(paths.get(g) for g in STACK_WATCHED)
+            or not tamper_check.is_git(root)):
+        return None
+    try:
+        _, files = tamper_check.worktree_tree(root)
+    except Exception:
+        return None
+    return {rel: list(v) for rel, v in files.items()
+            if group_of(rel, paths) in STACK_WATCHED and not matches(rel, GENERATED)}
+
+
+def others_running(root, agent_id=""):
+    """Subagents other than `agent_id` that run now (gh_timing's open timers): their own writes
+    land in the middle of this command, so its stack files are not compared."""
+    if gh_timing is None:
+        return False
+    agents = gh_timing.read_state(root).get("agents")
+    if not isinstance(agents, dict):
+        return False
+    stale = time.time() - 6 * 3600  # a timer a crashed subagent never closed
+    for a, info in agents.items():
+        try:
+            start = datetime.datetime.fromisoformat(str((info or {}).get("start"))).timestamp()
+        except (TypeError, ValueError, AttributeError):
+            start = time.time()
+        if a != agent_id and start > stale:
+            return True
+    return False
+
+
+def restore_blob(root, rel, mode, blob):
+    """Write a file back from git's object database; False if it cannot be read."""
+    try:
+        data = subprocess.run(["git", "cat-file", "--filters", f"--path={rel}", blob], cwd=root,
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    full = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    if os.path.islink(full):
+        os.remove(full)
+    with open(full, "wb") as f:
+        f.write(data)
+    if mode == "100755":
+        os.chmod(full, 0o755)
+    return True
+
+
 def file_state(root, rel):
     try:
         with open(os.path.join(root, rel), "rb") as f:
@@ -560,17 +673,22 @@ def file_state(root, rel):
             "data": base64.b64encode(data).decode() if len(data) <= MAX_SAVED else None}
 
 
-def take_snapshot(root, agent=""):
+def take_snapshot(root, agent="", agent_id=""):
     """The state a shell command is checked against; `agent` (the subagent running it, "" for
-    the main session) adds the wave's files."""
+    the main session) adds the wave's files. In build and verify, while no other subagent runs,
+    the stack files too (`stack`)."""
     change = read_word(root, ".claude/change") or ""
     change = change if CHANGE_NAME.match(change) else ""
     window = gh_phase.read_window(root) or {}
     wave = sorted(wave_files(root, change or None)) if agent else None
     files = watched(root, change or None) | set(wave or [])
-    return {"phase": read_word(root, gh_phase.PHASE_FILE) or "", "change": change,
+    phase = read_word(root, gh_phase.PHASE_FILE) or ""
+    stack = None
+    if phase.startswith(WATCHED_STAGES) and not others_running(root, agent_id):
+        stack = stack_state(root, read_paths(root))
+    return {"phase": phase, "change": change,
             "log": len(gh_phase.read_log(root)), "window": window.get("files") or [],
-            "wave": wave, "files": {rel: file_state(root, rel) for rel in files}}
+            "wave": wave, "files": {rel: file_state(root, rel) for rel in files}, "stack": stack}
 
 
 def snapshot_path(root, event):
@@ -589,7 +707,7 @@ def save_snapshot(root, event):
             if time.time() - os.path.getmtime(full) > 86400:
                 os.remove(full)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(take_snapshot(root, subagent(event)), f)
+            json.dump(take_snapshot(root, subagent(event), str(event.get("agent_id") or "")), f)
     except OSError:
         pass  # no snapshot, no check: the Edit/Write guard still holds
 
@@ -618,7 +736,7 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
     now = {rel: file_state(root, rel) for rel in docs | wave}
     changed = sorted(rel for rel in now
                      if (before.get(rel) or {}).get("sha") != (now[rel] or {}).get("sha"))
-    if not changed:
+    if not changed and snap.get("stack") is None:
         return []
     log = gh_phase.read_log(root)
     by_script = gh_phase.log_entries(log[snap.get("log", 0):]) if len(log) != snap.get("log") else []
@@ -641,6 +759,22 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
             continue
         if all(decide(rel, p, change, window=tuple(window)) for p in stages):
             bad.append(rel)
+    stack = snap.get("stack")
+    if stack is not None and stages and not others_running(root, agent_id):
+        paths = read_paths(root)
+        now_stack = stack_state(root, paths) or {}
+        test_fix = tuple(read_patterns(root, TEST_FIX_FILE))
+        args = (read_patterns(root, ".claude/protected-interfaces.txt"),
+                read_patterns(root, ".claude/readonly-files.txt"), paths, agent, test_fix,
+                approved_drafts(root, change), tuple(window))
+        for rel in sorted(set(stack) | set(now_stack)):
+            if stack.get(rel) == now_stack.get(rel) or rel in bad:
+                continue
+            refusals = [decide(rel, p, change, *args) for p in stages]
+            if all(refusals):
+                bad.append(rel)
+                if reasons is not None:
+                    reasons[rel] = refusals[0]
     wave_changed = [rel for rel in changed if rel in wave and rel not in bad]
     if wave_changed and agent and change:
         paths = read_paths(root)
@@ -661,9 +795,13 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
 def restore(root, snap, paths):
     """Put each path back as the snapshot holds it; False for a file too big to have been saved."""
     ok = True
+    files, stack = snap.get("files") or {}, snap.get("stack") or {}
     for rel in paths:
         full = os.path.join(root, rel)
-        saved = (snap.get("files") or {}).get(rel)
+        if rel not in files and rel in stack:
+            ok = restore_blob(root, rel, *stack[rel]) and ok
+            continue
+        saved = files.get(rel)
         if saved is None:
             if os.path.isfile(full):
                 os.remove(full)
@@ -686,28 +824,44 @@ def record_stage(root):
         pass
 
 
+def record_base(root):
+    """Once the stage is in build, the change's base for tamper_check.py (never fails)."""
+    change = read_word(root, ".claude/change") or ""
+    if (tamper_check is None or not CHANGE_NAME.match(change)
+            or not (read_word(root, gh_phase.PHASE_FILE) or "").startswith("build:")
+            or os.path.isfile(os.path.join(root, tamper_check.BASE_FILE.format(change=change)))):
+        return
+    try:
+        tamper_check.record_base(root, change)
+    except Exception:
+        pass
+
+
 def post(event):
     """PostToolUse on Bash: revert what the command changed against the rules, and say so;
-    then record a stage change for timing.md."""
+    then record a stage change for timing.md and, on the way into build, the change's base."""
     root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
     snap = load_snapshot(root, event)
     if snap is None:
         if os.path.isdir(os.path.join(root, ".claude")):
             record_stage(root)
+            record_base(root)
         return
     reasons = {}
     bad = check_shell_writes(root, snap, subagent(event), str(event.get("agent_id") or ""),
                              reasons)
     if not bad:
         record_stage(root)
+        record_base(root)
         return
     restored = restore(root, snap, bad)
     record_stage(root)
+    record_base(root)
     if reasons and set(reasons) == set(bad):
         print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}; "
               f"{'restored' if restored else 'restore it by hand (too big to save)'}. "
-              + " ".join(reasons.values())
-              + " Write only the files of your task; never work around the guard.",
+              + " ".join(dict.fromkeys(reasons.values()))
+              + " Write only what your step may write; never work around the guard.",
               file=sys.stderr)
         sys.exit(2)
     print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}, which the "
@@ -729,7 +883,7 @@ def main():
             post(event)
         return
     if event.get("tool_name") == "Bash":
-        reason = check_command(tool_input.get("command"))
+        reason = check_command(tool_input.get("command"), subagent(event))
         if reason:
             block(reason)
         root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")

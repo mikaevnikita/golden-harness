@@ -20,7 +20,11 @@ report instead of working around:
   decides, T14).
 
 Implement following WORKFLOW.md and the enabled rule packs, with approved libraries and their
-standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit.
+standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit. The tests are
+sealed at the end of RED: you never change, skip or delete a test (from the shell either: the
+guard puts it back), never add `|| true`, `exit 0` or `continue-on-error` to a build or CI
+file, lower a threshold or add a lint or type ignore; gate-task's tamper check fails on any of
+them.
 
 **Waves** (your brief names one task of a wave; other implementers work beside you): write
 only the files of your task's `Files:` line in tasks.md. The guard binds you to the task of

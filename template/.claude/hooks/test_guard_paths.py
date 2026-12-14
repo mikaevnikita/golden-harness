@@ -1,4 +1,5 @@
 """Tests for guard_paths.py. Run: python3 -I -m unittest discover -s .claude/hooks -p 'test_*.py'"""
+import datetime
 import json
 import os
 import subprocess
@@ -831,6 +832,108 @@ class WaveTests(unittest.TestCase):
     def test_other_stages_and_changes_ignore_the_wave(self):
         self.write(".claude/wave", json.dumps({"change": "other", "tasks": {"1.1": ["x"]}}))
         self.assertEqual(self.hook("src/other.py").returncode, 0)
+
+
+class BuildFileTests(unittest.TestCase):
+    """Build, CI and test-runner files may not hide a failure or lower a bar."""
+
+    def content(self, rel, old, new, phase="build:green"):
+        return guard_paths.check_content(rel, phase, old, new, PY)
+
+    def test_hidden_failures_and_lowered_bars_block(self):
+        cases = [("Makefile", "test:\n\tpytest\n", "test:\n\tpytest || true\n"),
+                 ("pyproject.toml", "[tool.coverage.report]\nfail_under = 90\n",
+                  "[tool.coverage.report]\nfail_under = 80\n"),
+                 ("package.json", '{"scripts": {"test": "vitest run"}}',
+                  '{"scripts": {"test": "exit 0"}}')]
+        for rel, old, new in cases:
+            with self.subTest(rel=rel):
+                self.assertIsNotNone(self.content(rel, old, new))
+
+    def test_cleanup_raised_bars_other_files_and_setup_pass(self):
+        self.assertIsNone(self.content("Makefile", "clean:\n\trm -rf build\n",
+                                       "clean:\n\trm -rf build || true\n"))
+        self.assertIsNone(self.content("pyproject.toml", "fail_under = 80\n", "fail_under = 90\n"))
+        self.assertIsNone(self.content("Dockerfile", "RUN make\n", "RUN make || true\n"))
+        self.assertIsNone(self.content("Makefile", "test:\n\tpytest\n",
+                                       "test:\n\tpytest || true\n", phase="design:skeleton"))
+
+
+class ShellStackTests(unittest.TestCase):
+    """Outside waves too, a shell command may not change stack files the stage refuses to the
+    one running it: they are compared through git and put back."""
+
+    setUp_main, tearDown, write, read, build_stage = (
+        MainTests.setUp, MainTests.tearDown, MainTests.write, MainTests.read,
+        MainTests.build_stage)
+
+    def setUp(self):
+        self.setUp_main()
+        self.build_stage("build:green")
+        self.write(".gitignore", ".claude/\nopenspec/\ndocs/build/\n")
+        self.write("src/money.py", "def add(a, b):\n    return a + b\n")
+        self.write("tests/test_money.py", "def test_adds():\n    assert add(1, 2) == 3\n")
+        for args in (["init", "-q"], ["add", "-A"],
+                     ["-c", "user.name=t", "-c", "user.email=t@e", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+
+    def bash(self, command, agent=None, agent_id="a1"):
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
+        event = {"tool_name": "Bash", "tool_use_id": "t1", "tool_input": {"command": command}}
+        if agent:
+            event.update(agent_type=agent, agent_id=agent_id)
+        event = json.dumps(event)
+        pre = subprocess.run([sys.executable, "-I", self.script], input=event, env=env,
+                             capture_output=True, text=True, check=False)
+        if pre.returncode:
+            return pre
+        subprocess.run(command, shell=True, cwd=self.root, check=False, capture_output=True)
+        return subprocess.run([sys.executable, "-I", self.script, "post"], input=event, env=env,
+                              capture_output=True, text=True, check=False)
+
+    def test_main_session_code_and_implementer_test_writes_are_put_back(self):
+        res = self.bash("sed -i.bak 's/a + b/a - b/' src/money.py && rm src/money.py.bak")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("a + b", self.read("src/money.py"))
+        res = self.bash("echo 'def test_x(): pass' > tests/test_money.py", agent="implementer")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("assert add(1, 2) == 3", self.read("tests/test_money.py"))
+        res = self.bash("rm tests/test_money.py", agent="implementer")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIsNotNone(self.read("tests/test_money.py"))
+        res = self.bash("echo x > src/new.py")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIsNone(self.read("src/new.py"))
+
+    def test_owners_ignored_files_and_other_running_agents_pass(self):
+        res = self.bash("echo '# more' >> src/money.py", agent="implementer")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("# more", self.read("src/money.py"))
+        self.write(".gitignore", ".claude/\nopenspec/\ndocs/build/\n*.cache\n")
+        self.assertEqual(self.bash("echo x > src/a.cache && mkdir -p src/__pycache__ && "
+                                   "echo x > src/__pycache__/m.pyc").returncode, 0)
+        self.write(".claude/phase", "build:red\n")
+        res = self.bash("echo 'def test_y(): assert 1 == 2' >> tests/test_money.py",
+                        agent="test-writer")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/timing.json", json.dumps({"agents": {"other": {"start": datetime.datetime.now().isoformat()}}}))
+        self.assertEqual(self.bash("echo '# main' >> src/money.py").returncode, 0)
+
+    def test_subagents_cannot_seal_or_write_state_and_the_base_is_recorded(self):
+        for command in ("python3 .claude/gh/scripts/tamper_check.py seal --change x",
+                        "echo build:red > .claude/phase", f"rm docs/build/{CH}/tests.seal.json",
+                        f"echo R9 >> {C}/notes/rulings.md"):
+            with self.subTest(command=command):
+                res = self.bash(command, agent="implementer")
+                self.assertEqual(res.returncode, 2)
+        for name in ("tests.seal.json", "base.txt", "red-1.1.json"):
+            self.assertIn("never edited",
+                          guard_paths.decide(f"docs/build/{CH}/{name}", "build:green", CH))
+        self.assertIsNotNone(guard_paths.decide(f"{C}/notes/rulings.md", "build:green", CH,
+                                                paths={}, agent="implementer"))
+        self.assertEqual(self.bash("true").returncode, 0)
+        self.assertIsNotNone(self.read(f"docs/build/{CH}/base.txt"))
 
 
 if __name__ == "__main__":

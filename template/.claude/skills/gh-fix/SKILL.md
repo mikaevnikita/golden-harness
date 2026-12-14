@@ -54,7 +54,8 @@ The only description of lane S: WORKFLOW.md, the README and `/gh-build` point he
    `test-plan.md`. After approval: `Status: accepted by owner, <date>, G2s` in `## Status` of
    `test-plan.md`. A G2s rejection that widens the scope → lane M (T15).
 6. `printf 'build:red\n' > .claude/phase` and continue as `/gh-build`, with these differences:
-   no scaffold (unless the fix adds an interface); RED is the reproducing test; review as
+   no scaffold (unless the fix adds an interface); RED is the reproducing test (`gate-red`
+   checks it fails and seals it; the guard records the base as the stage enters build); review as
    usual, with security beside it (one fix round for both) only if `stages.security` is yes; e2e only the affected autotests, no load. Then
    `/gh-verify` and G4 in `/gh-release` (archive with `--skip-specs`). For `perf` the G4 card
    shows **before and after** from the same measurement as step 2 (plan, time, query count),

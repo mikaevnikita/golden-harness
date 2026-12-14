@@ -58,6 +58,9 @@ owner whether to commit before verifying: release squashes the change's branch i
    mutation) into `quality.log`; it is the `quality` row of the summary.
    It also checks that every task is `[x]` (`trace_check.py done`); mutation runs only when the
    change's `tests.mutation` is above 0.
+   It starts with `gate-tamper` (the change's diff hides no skipped, deleted or weakened test,
+   no ignored failure, lowered threshold or new ignore; the sealed tests unchanged): a finding
+   with no ruling is a `V-N-k` finding of the `quality` row.
 6. Write `summary.md`: one row per check (PASS / FAIL / skipped, report link; `ui-review`:
    `clean` is PASS, any must-fix is FAIL), then the findings with IDs `V-N-k` (check, scenario
    ID, evidence, first guess of the cause; a UI finding names its screenshot path), conclusion

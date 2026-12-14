@@ -147,8 +147,8 @@ The first `/gh-shape` asks which it is.
 │   │                         mutate-incr autotests loadtests (may call your own build)
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
-│   │                         gate-living gate-release gate-security gate-review gh-selftest
-│   │                         (`make -f .claude/gh/gh.mk <gate>`)
+│   │                         gate-red gate-tamper gate-living gate-release gate-security
+│   │                         gate-review gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
 │   │                         your own lanes ([lane.<name>])
 │   ├── lanes.ini             the built-in lanes S, Q, M, L: steps, starting values, depth
@@ -410,15 +410,30 @@ the requirement and scenario names, which give the scenario IDs
   skip markers in tests, lint and type suppressions (unless listed in
   `.claude/gh/suppressions.txt`), linter and CI config outside the init and skeleton steps, more than one new test
   per write with `tdd_cycle = test`, and shell commands that bypass git hooks
-  (`--no-verify`). Known gap: two separate writes of one test each pass the one-test rule;
-  review catches the rest.
+  (`--no-verify`). In build files (Makefile, `*.mk`, `package.json`, `pyproject.toml`, CI
+  files, …) it refuses an ignored failure (`|| true`, `exit 0`, `continue-on-error`,
+  `set +e`; clean-up such as `rm -rf build || true` passes), a stubbed test script, excluded
+  tests, a lowered coverage or mutation threshold and weaker type or lint settings. Known gap:
+  two separate writes of one test each pass the one-test rule; review catches the rest.
 - **Shell writes and the amend window.** After every shell command the guard compares the
   stage files and the change's documents with a snapshot taken before it and reverts a stage
   written back into shape or design by hand, or a document changed by `sed -i`, `python3 -`
-  or a heredoc in build and verify. A document fix a ruling needs during build goes through
+  or a heredoc in build and verify. In build and verify, in every build mode, it also compares
+  the stack files (code, build files, tests) through git and puts back what the one who ran
+  the command may not write: the main session's `sed -i` on code, an implementer's change or
+  `rm` of a test. Not compared: without git, files git ignores, build output, and while
+  another subagent runs. A document fix a ruling needs during build goes through
   `gh_phase.py amend design|spec --files … --reason …`: it opens only the named files, logs the
   ruling and `amend done` returns to the stage; going back with your approval (T14, T15) is
   `gh_phase.py set <stage> --reason …`.
+- **The agent cannot fake green.** `test-writer` ends RED with `gate-red`, which passes only
+  when the test run failed with failing tests named in the log, and **seals** the tests
+  (a hash per test file). `gate-tamper` (inside `gate-task` and `gate-verify`) reads the
+  change's diff against its base (recorded when build starts) and fails on a skipped,
+  deleted or weakened test, a removed assertion, an ignored failure in build or CI files, a
+  lowered threshold, a new lint or type ignore, or a sealed test changed outside RED or the
+  test-fix path. A finding the change really needs is accepted by a ruling
+  (`tamper_check.py allow`), listed on the G3 and G4 cards.
 - **Proof, not claims.** Agents end with a status (`DONE`, `DONE_WITH_CONCERNS`,
   `NEEDS_CONTEXT`, `BLOCKED`) and pair each claim with its proof; every new test must fail
   first; review rejects tautological tests and code no test asks for. Small calls the agent
