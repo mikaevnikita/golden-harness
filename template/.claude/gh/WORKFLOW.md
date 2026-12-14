@@ -221,8 +221,16 @@ looser than the project default is the owner's call and is named as such on the 
   orchestrator checks the proof, writes the test's path to `.claude/test-fix` through the shell,
   and runs `test-writer` on that test without leaving `build:green`. The guard lets only
   test-writer change only that file, with the same number of tests; then the orchestrator
-  removes `.claude/test-fix` and adds a ruling (`test <id>: <defect>, <proof>`). Weakening an
-  assertion is never a defect fix: that is a question for the owner.
+  reseals that test (`tamper_check.py seal`), removes `.claude/test-fix` and adds a ruling
+  (`test <id>: <defect>, <proof>`). Weakening an assertion is never a defect fix: that is a
+  question for the owner.
+- **Sealed tests, checked diff.** RED ends with `gate-red` (the run failed, with failing tests
+  named in the log), which seals the tests; `gate-tamper` in gate-task and gate-verify fails
+  when a sealed test changed outside RED or the test fix, and on a skipped, deleted or
+  weakened test, an ignored failure in a build or CI file, a lowered threshold or a new
+  ignore in the change's diff. A finding the change really needs (a test the plan drops after
+  T14) is accepted by the orchestrator as a ruling (`tamper_check.py allow --id <id>
+  --reason …`); build subagents write no rulings.
 - **No skipped tests, no suppressions.** Skip / xfail / only markers, and lint or type
   suppressions (`noqa`, `type: ignore`, `eslint-disable`, `nolint`, …) are refused by the path
   guard; a needed suppression is an ADR and a line in `.claude/gh/suppressions.txt`. Bypassing
@@ -242,13 +250,15 @@ looser than the project default is the owner's call and is named as such on the 
 | Gate | When | Contents |
 |---|---|---|
 | `gate-fast` | after every edit | unit tests of the affected code (in a wave: of the agent's task files, `GH_FILES`) |
+| `gate-red` | end of RED, by `test-writer` (`TASK=<id>`) | the tests run into `docs/build/<change>/red-<task>.log`; passes only when the run failed with failing tests named in the log (not a crash or a compile error; output it cannot read passes with a note), then seals the tests (`tests.seal.json`) |
+| `gate-tamper` | inside gate-task and gate-verify | the change's diff against its base (`docs/build/<change>/base.txt`, recorded when build starts): no skipped, deleted or weakened test, no removed assertion, no `\|\| true` / `exit 0` / `continue-on-error` in build or CI files, no lowered threshold, no new lint or type ignore, no sealed test changed outside RED or the test fix; a finding the change needs is a ruling (`tamper_check.py allow`) |
 | `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; every lane keeps the irremovable minimum and the change names a known lane; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
-| `gate-task` | end of a task (iteratively), of a wave (waves) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j`, any make, each check's output in its own log, printed in a fixed order), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
+| `gate-task` | end of a task (iteratively), of a wave (waves) or of build:code (at-once) | gate-quality, gate-contract, gate-tamper, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j`, any make, each check's output in its own log, printed in a fixed order), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
 | `gate-contract` | design (before the skeleton and G2), inside gate-plan and gate-task | `api/openapi.yaml` is valid and passes the contract linter (`make -f .claude/gh/gh.mk contract`) |
 | `gate-plan` | end of design part 2 (before G2) | scenarios and acceptance criteria match both ways and the scenarios fit the lane's `scenario_budget` (`trace_check.py criteria`); every mandatory check of `acceptance.md` has a `test-plan.md` row with its scenario (`trace_check.py checks`); every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario or check; `plan.md` and `tasks.md` list the same tasks; every task has a `Demo:` line; the tasks form waves (`trace_check.py waves`: no unknown blocker, no dependency cycle; with build mode waves every task names its `Files:`); the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
 | `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists; no test carries an `RT:` ID; every test the plan names for a required test exists |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
-| `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; trace, autotests and load are run by the check agents |
+| `gate-verify` | verify (the orchestrator, beside the check agents) | gate-tamper, gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; trace, autotests and load are run by the check agents |
 | `gate-security` | build:review, when security is approved | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
 | `gate-release` | release, before the squash | gate-traces, then `release_clean.py verify` on the change's branch against the merge-base with its base: no workflow file tracked or left unignored, no secret, no oversize file, no workflow word in a changed file; then the tracked files, copied clean, pass build, lint, types, arch, test, `openspec validate --all --strict` (one by one). Mutation, autotests and load are not rerun: release changes only docs, so verify's results stand |
 
@@ -432,7 +442,11 @@ security agents.
   (proposal, design, test plan, specs, `api/`, ADRs, living docs, `suppressions.txt`) with a
   snapshot taken before it, and reverts what the command changed against these rules: a
   stage written back by hand, the amend window touched outside `gh_phase.py`, and in build and
-  verify a document written by `sed -i`, `python3 -`, a heredoc or the like.
+  verify a document written by `sed -i`, `python3 -`, a heredoc or the like, and a stack
+  file (code, build, tests) the one who ran the command may not write in that stage
+  (compared through git; skipped while another subagent runs). It also refuses build files
+  that hide a failure or lower a bar (`|| true`, `exit 0`, a lower `fail_under`), and records
+  the change's base for `gate-tamper` when the stage first enters build.
 - **Rulings.** Small calls the agent makes without the owner (an ambiguity a sensible builder
   settles, a refused review finding) are one line each in `<change>/notes/rulings.md`, listed
   on the G1, G3 and G4 cards so the owner can overturn them. A call that changes behaviour,

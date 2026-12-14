@@ -62,7 +62,7 @@ gh-log-%:
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-autotests gate-loadtests gate-traces gate-red gate-tamper gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -72,6 +72,26 @@ gh-change:
 ## commands.mk's test-fast narrows the run to them, else runs the affected tests as usual)
 gate-fast:
 	$(SUB) test-fast $(if $(GH_FILES),GH_FILES="$(GH_FILES)")
+
+## gate-red: the machine check of RED for task TASK (test-writer, at the end of build:red): runs
+## RED_TARGET (default test-fast, GH_FILES passed on) into docs/build/<change>/red-<task>.log and
+## passes only when it failed for the right reason (a failing test named in the log, not a
+## crash or a compile error; tamper_check.py red), then seals the tests
+RED_TARGET ?= test-fast
+gate-red: gh-change
+	@test -n "$(TASK)" || { echo "gh: gate-red needs TASK=<task id>"; exit 1; }
+	@mkdir -p docs/build/$(CHANGE); log=docs/build/$(CHANGE)/red-$(TASK).log; \
+	  $(SUB) $(RED_TARGET) $(if $(GH_FILES),GH_FILES="$(GH_FILES)") > $$log 2>&1; code=$$?; \
+	  $(PYTHON) .claude/gh/scripts/tamper_check.py red --change $(CHANGE) --task $(TASK) \
+	    --exit $$code --log $$log
+
+## gate-tamper: the change's diff against its base (recorded when build starts) hides no failure:
+## no skipped or deleted test, no removed or weakened assertion, no `|| true` / `exit 0` /
+## `continue-on-error` in build or CI files, no lowered threshold, no new lint or type ignore,
+## and the tests sealed at RED unchanged (tamper_check.py check); a finding the change needs is
+## accepted by a ruling (tamper_check.py allow)
+gate-tamper: gh-change
+	$(PYTHON) .claude/gh/scripts/tamper_check.py check --change $(CHANGE)
 
 ## gate-quality: the defaults and the change's Quality decisions are valid; the lanes (lanes.ini
 ## and the team's own in defaults.ini) keep the irremovable minimum and the change names a known
@@ -90,9 +110,9 @@ endif
 
 ## gate-task: end of a task (iteratively), of a wave (waves) or of build:code (at-once); no command target the
 ## quality decisions need is still a stub (gh_quality.py stubs; gate-verify adds mutate and the
-## approved stages' autotests / loadtests); lint, types, arch, test and mutate-incr (unless
+## approved stages' autotests / loadtests); gate-tamper; lint, types, arch, test and mutate-incr (unless
 ## GH_MUTATION = 0) run at the same time, except those in GH_SERIAL (gh-checks above)
-gate-task: gh-change gate-quality gate-contract
+gate-task: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --change $(CHANGE)
 	$(call gh-checks,lint types arch test $(gh-mutate-incr))
 	$(OPENSPEC) validate $(CHANGE) --strict
@@ -125,7 +145,7 @@ gate-traces:
 ## domain mutation in place of the incremental one (it covers the changed files) + every task
 ## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL.
 ## Trace, autotests and load are run by the check-* agents in parallel.
-gate-verify: gh-change gate-quality gate-contract
+gate-verify: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --verify --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
 	$(call gh-checks,lint types arch test $(gh-mutate))

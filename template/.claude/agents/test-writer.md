@@ -20,8 +20,8 @@ interfaces make a planned test impossible, stop and report.
 
 **Waves** (your brief names one task of a wave; other test-writers work beside you): write
 only the test files of your task's `Files:` line in tasks.md; the guard binds you to the task
-of your first write. Check RED with `make -f .claude/gh/gh.mk gate-fast GH_FILES="<your task's
-files>"`.
+of your first write. Check RED with `make -f .claude/gh/gh.mk gate-red TASK=<id> GH_FILES="<your
+task's files>"`.
 
 - **The test plan is the contract.** Write the rows of `test-plan.md` for your scenarios, at the
   level the plan gives; each row is one check (`AC-n.k`, a check the owner approved in
@@ -64,7 +64,12 @@ the scaffold's "not implemented" stub — not on import, compile or syntax error
 test must fail now**: the code it tests does not do the thing yet (for a bug, the test
 reproduces it on the unfixed code). A new test that passes at RED proves nothing — the
 behaviour already exists, or the test cannot fail: name it in the report, do not hand it over
-as RED. Save the run to `docs/build/<change>/red-<task>.log`.
+as RED. End RED with `make -f .claude/gh/gh.mk gate-red TASK=<task id>`: it saves the run to
+`docs/build/<change>/red-<task>.log`, passes only when the run failed with failing tests named
+in the log (not a crash or a compile error), and **seals the tests**: after it, a change to a
+test outside RED (or outside a test fix) fails gate-task. Report its last line. You never run
+`tamper_check.py seal`, `allow` or `base` yourself, and never skip, delete or weaken a test,
+add `|| true` or a lint or type ignore: the tamper check in gate-task finds it.
 
 | You think | Reality |
 |---|---|

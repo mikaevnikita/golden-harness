@@ -107,8 +107,14 @@ steps 2–3 run once per task:
    scenario and test-plan row of the task has a test carrying its scenario ID, and that the
    suite fails for the right reason (an assertion or the scaffold's failing stub, not import,
    compile or syntax errors). **Every new test fails**: a new test that passes at RED tests
-nothing new — back to `test-writer` to fix or drop it (dropping a plan row is T14). Save the
-run to a log. **UI components:** component tests, accessibility checks (axe on every screen
+nothing new — back to `test-writer` to fix or drop it (dropping a plan row is T14). The
+machine check: `test-writer` ends RED with `make -f .claude/gh/gh.mk gate-red TASK=<id>`
+(waves: plus `GH_FILES="<files>"`), which runs the tests into
+`docs/build/<change>/red-<id>.log`, passes only when the run failed with failing tests named in
+the log (not a crash or a compile error; output it cannot read passes with a note, then read
+the log's tail) and **seals the tests** (`docs/build/<change>/tests.seal.json`). From then on
+`gate-task` and `gate-verify` fail when a sealed test changed, was added or was deleted
+outside RED. **UI components:** component tests, accessibility checks (axe on every screen
 and state of the plan) and E2E of the flows are written here like any test and fail first.
 Visual-regression baselines are the one exception (WORKFLOW.md section 3): `test-writer`
 records them through `make` only for screens the owner approved (the G2 prototype or a
@@ -118,14 +124,23 @@ baseline of a screen that does not match the prototype yet.
    (minimum code for the failing tests — over-implementation is caught by review). If it
    reports a wrong test with proof (the spec, plan row or contract it contradicts) → **test fix
    in GREEN** (WORKFLOW.md section 3): `printf '<test path>\n' > .claude/test-fix`, run
-   `test-writer` with the defect and the proof, `rm .claude/test-fix`, a ruling line, then
-   `implementer` again; a report without proof, or one that would weaken an assertion → ask the
+   `test-writer` with the defect and the proof, then `python3 -I .claude/gh/scripts/tamper_check.py
+   seal --change <change>` (reseals only the listed test and refuses a fix that drops a test or
+   an assertion), `rm .claude/test-fix`, a ruling line, then `implementer` again; a report without proof, or one that would weaken an assertion → ask the
    owner; if an interface, the contract or
    the test plan must change → stop and ask the owner for **T14** (`/gh-design`).
 4. **Gate** — `make -f .claude/gh/gh.mk gate-task` (for UI components the project's `test` target includes visual
    regression at the agreed breakpoints, the axe checks and the performance budgets of the
    plan — bundle size, Web Vitals in a lab run, startup or frame time — as fixed with the
-   skeleton). Red → back to the agent that owns the failure. **Escalation:** after two red
+   skeleton). gate-task starts with `gate-tamper`: the change's diff against its base (recorded
+   by the guard when the stage first enters build, `docs/build/<change>/base.txt`) may not skip,
+   delete or weaken a test, add `|| true` / `exit 0` / `continue-on-error` to build or CI
+   files, lower a threshold or add a lint or type ignore, and the sealed tests are unchanged.
+   A finding goes back to the agent that made it; a finding the change really needs (a test
+   the plan drops after T14, a test moved and its old file removed) is accepted by a ruling:
+   `python3 -I .claude/gh/scripts/tamper_check.py allow --change <change> --id <id> --reason
+   "<why>"` (the main session only; listed on the G3 and G4 cards). Red → back to the agent
+   that owns the failure. **Escalation:** after two red
    gate-task runs in a row on the same task where the implementer owns the failure, run
    `implementer` once more on the stronger model — the Agent tool's `model` set to
    `python3 -I .claude/gh/scripts/gh_models.py get escalation` — and add one line to
@@ -143,8 +158,8 @@ alone in its wave). Per wave, its unfinished tasks only:
   test-writer and implementer write only the files of one task of the wave (bound at its first
   write), and no agent the shared files while two or more tasks run.
 - **RED** — `build:red`; start one `test-writer` per task **in one message** (parallel), each
-  brief naming its task and its files; each checks RED with `make -f .claude/gh/gh.mk gate-fast
-  GH_FILES="<files>"`. Then check step 2 for every task of the wave.
+  brief naming its task and its files; each checks RED with `make -f .claude/gh/gh.mk gate-red
+  TASK=<id> GH_FILES="<files>"`. Then check step 2 for every task of the wave.
 - **GREEN** — `build:green`; one `implementer` per task in one message, the same way; a test
   fix stops only that task's agent (step 3).
 - **Gate** — one `make -f .claude/gh/gh.mk gate-task` for the wave (step 4; integration tests
