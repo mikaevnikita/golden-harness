@@ -16,6 +16,12 @@ this workflow: spend it on decisions, not on reading what you did.
 - Plain words, short sentences. Talk in the chat language (`.claude/gh/defaults.ini` →
   `[owner] chat`; not set yet → the language the owner writes in). Code names, paths and
   commands stay as they are.
+- No workflow jargon on its own. The owner may not know the agents, gates, stages or lanes:
+  say what happens in plain words and add the internal name in brackets only when it helps
+  ("a second agent reads the specs as the developer would (plan-checker)", "approval of the
+  requirements (G1)"), never "plan-checker runs, then the G1 card".
+- While work runs in the background, say what it is doing, why, and what comes next for the
+  owner: "nothing to answer until then" or the question that will follow.
 - Every claim comes with its proof: "tests green" with the log path, "fixed" with the test
   that failed before and passes now. No proof → say it is not checked.
 - Full detail only for: errors, failing tests, security warnings, and confirmation of

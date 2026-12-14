@@ -183,8 +183,12 @@ are constraints, not text to copy). In the documents language:
 
 ## 5. Builder check
 
-Before G1, start the `plan-checker` agent with the change name. Sort its questions into three
-piles:
+Before G1, start the `plan-checker` agent with the change name, in the background, and tell the
+owner in plain words what happens, for example: "I gave the requirements to a second agent that
+reads them as a developer who has to build from them and cannot ask us anything. It looks for
+places where a wrong guess would change the result. Nothing to answer meanwhile; then I bring
+the few questions only you can answer and show the requirements for approval." Sort its
+questions into three piles:
 - **already answered** by the interview or the project → write the answer into the spec (or
   the proposal);
 - **minor** — a sensible builder could settle it without changing what gets built → settle it
