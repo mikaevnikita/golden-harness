@@ -35,6 +35,17 @@ Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/
                       `## Required tests` section. Run by gate-plan.
   done   --change C   every task in tasks.md is checked off (verify)
   ids    --change C   prints the delta scenario IDs, one per line
+  waves  --change C [--write N | --clear]
+                      builds the waves of tasks.md from each task's `blocked by:` and `Files:`
+                      (the code and test paths or globs it writes): a task goes into the first
+                      wave after all its blockers in which it shares no file with another task;
+                      a task with a shared file (.claude/shared-files.txt) or without `Files:`
+                      is built alone in its wave. Prints one line per wave (plan.md shows them
+                      as what runs in parallel). Fails on a dependency cycle or an unknown
+                      blocker, and, when the build mode is `waves`, on a task without `Files:`
+                      (gate-plan). --write N writes wave N to `.claude/wave` for the path guard
+                      (gh_wave.py); --clear removes it. Follow-up tasks (R-, S-, FIX-) are not
+                      in waves.
 
 A lane S change (`skip_specs: true` in its .openspec.yaml) has no acceptance.md and no plan.md:
 criteria and checks pass, and plan does not compare plan.md with tasks.md.
@@ -50,6 +61,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh_quality  # noqa: E402  (stdlib-only sibling module)
+import gh_wave  # noqa: E402
 
 ID_RE = re.compile(r"\b([a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*)\b")
 TEST_GROUPS = ("tests", "autotests", "loadtests")
@@ -472,10 +484,117 @@ def cmd_tests(root, change):
     return errors, f"{len(delta)} scenarios, {len(found)} IDs found in tests"
 
 
+BLOCKED_BY = re.compile(r"\bblocked\s+by\s*:\s*([^;\n]*)", re.I)
+FILES_LINE = re.compile(r"(?:^|;)\s*(?:[-*]\s+)?(?:\*\*)?files(?:\*\*)?\s*:(?:\*\*)?\s*([^;\n]*)",
+                        re.I | re.M)
+TASK_ID = re.compile(r"\b(?:\d+(?:\.\d+)+|(?:R|S|FIX)-\d+)\b")
+
+
+def task_blocks(tasks):
+    """[(task, block text)] of the planned tasks of tasks.md, in order (follow-ups left out)."""
+    starts = list(TASK_RE.finditer(tasks or ""))
+    out = []
+    for i, m in enumerate(starts):
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(tasks)
+        block = re.split(r"^\s*#", tasks[m.start():end], maxsplit=1, flags=re.M)[0]
+        if not FOLLOW_UP.match(m.group(1)):
+            out.append((m.group(1), block))
+    return out
+
+
+def task_graph(tasks):
+    """({task: [blockers]}, {task: [file patterns]}) from tasks.md."""
+    blockers, files = {}, {}
+    for task, block in task_blocks(uncomment(tasks)):
+        found = BLOCKED_BY.search(block)
+        blockers[task] = TASK_ID.findall(found.group(1)) if found else []
+        files[task] = [f.strip("`'\" ") for line in FILES_LINE.findall(block)
+                       for f in re.split(r"[,\s]+", line) if f.strip("`'\" ")]
+    return blockers, files
+
+
+def find_cycle(blockers):
+    """A dependency cycle as a list of tasks, or None."""
+    state = {}
+
+    def visit(task, path):
+        state[task] = 1
+        for b in blockers.get(task, []):
+            if state.get(b) == 1:
+                return path[path.index(b):] + [b] if b in path else [task, b]
+            if b in blockers and not state.get(b):
+                found = visit(b, path + [b])
+                if found:
+                    return found
+        state[task] = 2
+        return None
+
+    for task in blockers:
+        if not state.get(task):
+            found = visit(task, [task])
+            if found:
+                return found
+    return None
+
+
+def build_waves(blockers, files, shared=()):
+    """[[tasks]] in build order; None on a cycle. A task without files or with a shared file
+    is alone in its wave."""
+    if find_cycle(blockers):
+        return None
+    alone = {t for t, fs in files.items()
+             if not fs or any(gh_wave.overlap(f, s) for f in fs for s in shared)}
+    waves, placed, order, done = [], {}, [], set()
+    while len(order) < len(blockers):  # topological order, stable in the tasks.md order
+        for t in blockers:
+            if t not in done and all(b in done or b not in blockers for b in blockers[t]):
+                order.append(t)
+                done.add(t)
+                break
+    for t in order:
+        n = max([placed[b] + 1 for b in blockers[t] if b in placed] + [0])
+        while n < len(waves):
+            wave = waves[n]
+            if not (t in alone or any(o in alone for o in wave) or any(
+                    gh_wave.overlap(a, b) for o in wave for a in files[t] for b in files[o])):
+                break
+            n += 1
+        if n == len(waves):
+            waves.append([])
+        waves[n].append(t)
+        placed[t] = n
+    return waves
+
+
+def cmd_waves(root, change):
+    """(errors, summary, waves, files)."""
+    tasks = read(os.path.join(change_dir(root, change), "tasks.md"))
+    if tasks is None:
+        return ["tasks.md is missing"], "no tasks", [], {}
+    blockers, files = task_graph(tasks)
+    errors = [f"task {t} is blocked by unknown task {b}" for t, bs in blockers.items()
+              for b in bs if b not in blockers and not FOLLOW_UP.match(b)]
+    errors += [f"task {t} is blocked by itself" for t, bs in blockers.items() if t in bs]
+    mode = gh_quality.build_mode(root, change)
+    if mode == "waves":
+        errors += [f"task {t} has no `Files:` line (the code and test paths it writes; build "
+                   f"mode waves)" for t, fs in files.items() if not fs]
+    blockers = {t: [b for b in bs if b != t] for t, bs in blockers.items()}
+    cycle = find_cycle(blockers)
+    if cycle:
+        errors.append(f"dependency cycle: {' -> '.join(cycle)}")
+        return errors, "no waves", [], files
+    waves = build_waves(blockers, files, gh_wave.read_shared(root))
+    return errors, f"{len(blockers)} tasks in {len(waves)} waves; build mode {mode or '?'}", \
+        waves, files
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["criteria", "checks", "plan", "tests", "required",
-                                            "stages", "ids", "done"])
+                                            "stages", "ids", "done", "waves"])
+    parser.add_argument("--write", type=int, metavar="N")
+    parser.add_argument("--clear", action="store_true")
     parser.add_argument("--change", required=True)
     parser.add_argument("--root", default=".")
     args = parser.parse_args(argv)
@@ -494,6 +613,33 @@ def main(argv=None):
             print(f"FAIL open task: {t.strip()[:100]}")
         print(f"trace done: {'FAIL' if todo else 'PASS'} ({len(todo)} open)")
         return 1 if todo else 0
+    if args.command == "waves":
+        if args.clear:
+            gh_wave.clear(args.root)
+            print("trace waves: .claude/wave removed")
+            return 0
+        errors, summary, waves, files = cmd_waves(args.root, args.change)
+        errors = bad_names(args.root, args.change) + errors
+        shared = gh_wave.read_shared(args.root)
+        for i, wave in enumerate(waves, 1):
+            notes = [f"{t} alone: {'shared file' if files[t] else 'no Files: line'}"
+                     for t in wave if len(wave) == 1 and (not files[t] or any(
+                         gh_wave.overlap(f, s) for f in files[t] for s in shared))]
+            print(f"wave {i}: {', '.join(wave)}" + (f" ({'; '.join(notes)})" if notes else ""))
+        for e in errors:
+            print(f"FAIL {e}")
+        if args.write is not None and not errors:
+            if not 1 <= args.write <= len(waves):
+                errors.append(f"--write {args.write}: there are {len(waves)} waves")
+                print(f"FAIL {errors[-1]}")
+            else:
+                wave = waves[args.write - 1]
+                gh_wave.write_wave(args.root, args.change, args.write, len(waves),
+                                   {t: files[t] for t in wave})
+                print(f"wrote wave {args.write} of {len(waves)} to {gh_wave.WAVE_FILE}: "
+                      f"{', '.join(wave)}")
+        print(f"trace waves: {'FAIL' if errors else 'PASS'} ({summary})")
+        return 1 if errors else 0
     if args.command == "ids":
         bad = bad_names(args.root, args.change)
         for b in bad:

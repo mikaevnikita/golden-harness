@@ -55,7 +55,13 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    itself needs it. A Dockerfile copies named folders, not `COPY . .`, so `.dockerignore`
    needs no line for `.claude` (examples in the header of `commands.mk`). Set `GH_SERIAL` there
    for the chosen tools (the gates run the checks at the same time; a mutation tool that
-   changes the source in place, or tools sharing a build folder, run alone). Fill the table in
+   changes the source in place, or tools sharing a build folder, run alone). Make `test-fast`
+   ready for parallel agents (build mode `waves`): it narrows the run to the files in
+   `GH_FILES` when set, and integration tests on one database are kept apart — either a schema
+   per agent (`GH_TEST_SCHEMA` passed on as a product-named variable such as `TEST_DB_SCHEMA`,
+   which the test fixture uses to create and drop its own schema) or no integration tests in
+   `test-fast`, so they run one by one in the wave's gate-task; write the choice in
+   `.claude/gh/PROJECT.md` → *Commands*. Fill the table in
    `.claude/gh/PROJECT.md` → *Commands* as well. Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
    suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (G4 "Try it" is built from it; the

@@ -104,7 +104,8 @@ artifacts:
       tests.integration, stages.security, stages.autotests, stages.load. Start from the project
       defaults (.claude/gh/defaults.ini); a value looser than the default gets its reason here
       and is named to the owner at G2.
-      Build mode: iteratively (recommended) or at-once.
+      Build mode: iteratively, at-once or waves (the lane's build_mode recommends one; waves
+      needs `Files:` on every task of tasks.md).
     requires:
       - specs
       - design
@@ -117,7 +118,7 @@ artifacts:
       Write in the documents language, for a person who does not read code. One row per task
       in build order: the task number (`N.M`, as in tasks.md), what starts working after it
       (what a person can see or try), the tasks it waits for, what can run in parallel with
-      it, a rough time. Then the rough total. tasks.md is derived from this plan: the same
+      it (the tasks of its wave, `trace_check.py waves`), a rough time. Then the rough total. tasks.md is derived from this plan: the same
       task numbers, nothing more and nothing less (gate-plan checks both ways).
       End with `## Status` (G2 is recorded there).
     requires:

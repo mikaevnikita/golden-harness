@@ -19,9 +19,15 @@ values start from `python3 -I .claude/gh/scripts/gh_quality.py table --change <c
 
 Write, in the documents language (`gh_quality.py get owner.documents`):
 - `test-plan.md` — `## Quality decisions` (all nine rows, *Why* from this change's risk),
-  the rows built from `acceptance.md`, `## Required tests`, `## Build mode`;
+  the rows built from `acceptance.md`, `## Required tests`, `## Build mode` (`iteratively`,
+  `at-once` or `waves`; start from `gh_quality.py lane get build_mode`);
 - `plan.md` — written first; one row per task in build order, then the rough total;
-- `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task.
+- `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task, `blocked by:`
+  and a `Files:` line (the code and test paths or globs the task writes; required with build
+  mode `waves`). Run `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>`
+  and copy its waves into plan.md's "In parallel with" column. Tasks of one wave share no
+  file: split a shared file (router, dependency wiring) into the scaffold, or let the task that
+  needs it run alone in its wave.
 
 The stage is `design:plan` and stays so; never write state files. A value looser than the
 project default, a new tool a stage needs, or a choice only the owner can make is not yours:
@@ -34,7 +40,8 @@ lines only). Then run `python3 -I .claude/gh/scripts/gh_quality.py stubs --verif
 <change>` for the targets the approved stages still need.
 
 Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
-`BLOCKED`; the gate-plan line with its log path; tasks count and the rough total; tests per
+`BLOCKED`; the gate-plan line with its log path; tasks count and the rough total; the build
+mode and, for waves, the waves in one line; tests per
 level, and how many prove the owner's mandatory checks and how many are technical; the
 Quality decisions in one line, with each value looser than the project default named; the
 `make` targets still stubs; each decision or question for the owner in one line. No file

@@ -34,6 +34,15 @@
 # default), Infection. List as well targets that share a cache or build folder: two gradle,
 # maven or cargo commands of one project (build/, target/, their locks). Until the mutation
 # tool is chosen, mutation runs after the rest; an empty GH_SERIAL runs everything together.
+#
+# Build mode waves (several test-writers or implementers at once): `test-fast` gets the task's
+# files in GH_FILES (`pytest $(or $(filter tests/%,$(GH_FILES)),tests/unit)`). Integration tests
+# on one database must not see each other's rows. Either each agent gets its own schema: it
+# runs `GH_TEST_SCHEMA=t_<task id> make -f .claude/gh/gh.mk gate-fast ...` (`t_1_2`), test-fast
+# passes it on under a product name (`TEST_DB_SCHEMA=$(GH_TEST_SCHEMA) pytest ...`) and the
+# product's test fixture creates, uses and drops that schema when TEST_DB_SCHEMA is set. Or
+# test-fast leaves integration tests out (`-m "not integration"`) and the wave's single
+# gate-task runs them, one by one. skeleton.md says which the skeleton chose.
 
 GH_SERIAL = mutate-incr mutate
 
@@ -51,7 +60,7 @@ arch:         ## architecture (layer) contracts
 	$(gh-todo)
 test:         ## all tests; coverage per layer, domain 100 % line + branch
 	$(gh-todo)
-test-fast:    ## unit tests of the affected code
+test-fast:    ## unit tests of the affected code; GH_FILES (a wave's task files) narrows them
 	$(gh-todo)
 mutate:       ## mutation testing of the whole domain, score >= 60 %
 	$(gh-todo)

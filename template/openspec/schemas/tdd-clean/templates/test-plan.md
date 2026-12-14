@@ -41,7 +41,9 @@
 
 ## Build mode
 
-<!-- iteratively (recommended: one task through RED → GREEN → gate at a time) or at-once. -->
+<!-- iteratively (one task through RED → GREEN → gate at a time), at-once (RED all, GREEN all,
+one gate), or waves (tasks in parallel waves from `trace_check.py waves`; every task needs
+`Files:` in tasks.md). The lane's `build_mode` is the starting recommendation. -->
 
 ## Status
 <!-- Lane S only: accepted by owner, <date>, G2s. Other lanes record G2 in plan.md. -->

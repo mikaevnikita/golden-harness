@@ -176,6 +176,8 @@ The first `/gh-shape` asks which it is.
 │                             SubagentStart/Stop run gh_timing.py hook
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
 ├── timing.json               open timers of gh_timing.py (docs/build/<change>/timing.md)
+├── wave, wave-agents.json   the wave being built and its agents (build mode waves)
+├── shared-files.txt        shared files no agent writes in a parallel wave (router, wiring)
 └── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
 openspec/                     every project document: living specs, adr/, architecture.md,
                               security-model.md, glossary.md (when needed); changes/ (working
@@ -235,7 +237,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 | `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane, the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md` |
 | `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
 | (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton; shown on the G2 card |
-| `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:` per task |
+| `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode: iteratively, at-once or waves), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:`, `blocked by:` and `Files:` per task (`trace_check.py waves` groups them into parallel waves) |
 | `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task → review → security → autotests ∥ load tests, each step checked by a machine gate |
 | `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` |
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |

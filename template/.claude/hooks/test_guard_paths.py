@@ -634,5 +634,65 @@ class MainTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0)
 
 
+class WaveTests(unittest.TestCase):
+    """Build mode waves: each parallel subagent writes only the files of one task of the wave."""
+
+    setUp_main, tearDown, write, run_hook = (MainTests.setUp, MainTests.tearDown,
+                                             MainTests.write, MainTests.run_hook)
+
+    def setUp(self):
+        self.setUp_main()
+        self.write(".claude/gh/paths.ini", "[paths]\ncode =\n    src/*\ntests =\n    tests/*\n")
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/change", f"{CH}\n")
+        self.write(".claude/wave", json.dumps({"change": CH, "wave": 1, "waves": 2, "tasks": {
+            "1.1": ["src/money.py", "tests/test_money.py"],
+            "1.2": ["src/refunds/", "tests/test_refunds.py"]}}))
+
+    def hook(self, rel, agent="implementer", agent_id="a1"):
+        return self.run_hook(os.path.join(self.root, rel), agent=agent, agent_id=agent_id)
+
+    def test_a_file_of_no_task_is_refused(self):
+        res = self.hook("src/other.py")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("not a file of any task of wave 1", res.stderr)
+
+    def test_the_first_write_binds_the_agent_to_its_task(self):
+        self.assertEqual(self.hook("src/money.py").returncode, 0)
+        self.assertEqual(self.hook("src/money.py").returncode, 0)
+        res = self.hook("src/refunds/api.py")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("builds task 1.1", res.stderr)
+        self.assertEqual(self.hook("src/refunds/api.py", agent_id="a2").returncode, 0)
+
+    def test_a_task_has_one_agent_of_each_kind(self):
+        self.assertEqual(self.hook("src/money.py").returncode, 0)
+        res = self.hook("src/money.py", agent_id="a2")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("another implementer is building", res.stderr)
+
+    def test_a_stopped_agent_frees_its_task(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                                        "gh", "scripts"))
+        import gh_wave
+        self.assertEqual(self.hook("src/money.py").returncode, 0)
+        gh_wave.release(self.root, "a1")
+        self.assertEqual(self.hook("src/money.py", agent_id="a2").returncode, 0)
+
+    def test_shared_files_are_refused_while_tasks_run_in_parallel(self):
+        self.write(".claude/shared-files.txt", "# router\nsrc/refunds/router.py\n")
+        res = self.hook("src/refunds/router.py")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("shared file", res.stderr)
+
+    def test_wave_state_files_are_never_written_by_tools(self):
+        for rel in (".claude/wave", ".claude/wave-agents.json", ".claude/shared-files.txt"):
+            self.assertEqual(self.hook(rel).returncode, 2, rel)
+
+    def test_other_stages_and_changes_ignore_the_wave(self):
+        self.write(".claude/wave", json.dumps({"change": "other", "tasks": {"1.1": ["x"]}}))
+        self.assertEqual(self.hook("src/other.py").returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

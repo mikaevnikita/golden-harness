@@ -216,8 +216,10 @@ and *Approved stack* row after G2.
   mandatory groups (integration tests only when `tests.integration = yes`; unit tests of every
   module when `tests.scope = all`; the contract tests that check every response against
   `api/openapi.yaml`), `## Quality decisions` (above), and `## Build mode` (recommend
-  iteratively — always for a lane whose steps have `C1` (`lane get steps`; lane L), which then gets checkpoint C1 after the first task; at-once
-  suits a small change with stable interfaces). Observability gets rows too: every
+  iteratively — always for a lane whose steps have `C1` (`lane get steps`; lane L), which then gets checkpoint C1 after the first task (in waves: after the first wave); at-once
+  suits a small change with stable interfaces; waves suits many tasks that touch different
+  files — lane L starts with it, `lane get build_mode` — and needs a `Files:` line on every
+  task; `trace_check.py waves` prints the waves for `plan.md`). Observability gets rows too: every
   observability scenario of the specs by its ID, plus one test per `design.md` →
   `## Observability` item that a test can prove (a request's log line carries the request id;
   a rejected operation increments its error counter; no secret or personal field appears in

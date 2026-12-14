@@ -25,7 +25,9 @@ Commands (paths relative to --root, default the current directory):
 
   check   [--change C]   defaults.ini parses and its values are allowed; with C also the
                          change's table: every key present once, every value allowed
-  get KEY [--change C]   the effective value: the change's table, else the project default
+  get KEY [--change C]   the effective value: the change's table, else the project default;
+                         `get build.mode`: the change's `## Build mode`, else its lane's
+                         `build_mode`, else iteratively
   env     [--change C]   GH_* variables for make
   show    [--change C]   the effective values, one `key = value` per line
   stages   --change C    the verification stages to run (security autotests load)
@@ -47,7 +49,8 @@ Commands (paths relative to --root, default the current directory):
   lane get [KEY] [--change C]
                          the change's lane (C, else .claude/change; empty = not chosen yet);
                          with KEY one setting of it (steps, approvals, plan_checker, verify,
-                         shape_rounds, scenario_budget, time, fits, summary, or a quality key:
+                         shape_rounds, scenario_budget, build_mode, time, fits, summary, or a
+                         quality key:
                          its starting value); no lane yet = the settings of M
   lane set NAME [WHY…]   write NAME (and the reason) into the change's proposal.md ## Lane
   lane define NAME [from=S|Q|M|L] key=value…
@@ -55,6 +58,12 @@ Commands (paths relative to --root, default the current directory):
                          `from` (default M) with these keys changed. Refused when it drops a
                          step of the irremovable minimum (MINIMUM: G1, G4, red-green,
                          gate-task, review, branch-check)
+
+Build mode: the change's test-plan.md `## Build mode` names one of BUILD_MODES — `iteratively`
+(one task at a time through RED, GREEN and gate-task), `at-once` (RED all, GREEN all, one
+gate-task) or `waves` (tasks in waves from `trace_check.py waves`: in a wave all test-writers
+in parallel, then all implementers, one gate-task per wave). `check` fails on another word
+there; a lane starts it with its `build_mode` key.
 
 Rule packs: the packs enabled in `.claude/gh/PROJECT.md` -> `## Rule packs` (its `@rules/<pack>.md`
 import lines, also inside a code span) are read by `enabled_packs`. When any
@@ -112,6 +121,8 @@ BUILT_IN = {
     "stages.autotests": "yes",
     "stages.load": "no",
 }
+BUILD_MODES = ("iteratively", "at-once", "waves")
+BUILD_MODE_KEY = "build.mode"
 STAGES = {"security": "stages.security", "autotests": "stages.autotests",
           "load": "stages.load"}
 # Keys of defaults.ini are written as `section.key`, but [quality] holds the quality keys
@@ -231,6 +242,21 @@ def plan_text(root, change):
     return read(os.path.join(root, CHANGES, change, "test-plan.md")) or ""
 
 
+def build_mode_problem(text):
+    """A problem when the test plan's `## Build mode` has text but no known mode."""
+    body = section(text, "Build mode").strip()
+    if body and not re.search(r"\b(" + "|".join(BUILD_MODES) + r")\b", body):
+        return f"Build mode: one of {', '.join(BUILD_MODES)} expected, not {body.split()[0]!r}"
+    return None
+
+
+def build_mode(root, change):
+    """The change's build mode from test-plan.md `## Build mode`; None when not written."""
+    found = re.search(r"\b(" + "|".join(BUILD_MODES) + r")\b",
+                      section(plan_text(root, change), "Build mode"))
+    return found.group(1) if found else None
+
+
 def enabled_packs(root):
     """Pack paths under .claude/gh/rules/ without `.md` (e.g. `domain/fintech/payments`), sorted."""
     text = section(read(os.path.join(root, PROJECT_FILE)), "Rule packs")
@@ -289,6 +315,8 @@ def effective(root, change=None):
                          f"({defaults[key]}): {why or 'no reason given'}{hint}")
     if rows or plan_text(root, change):
         problems += [f"Quality decisions: {k} is missing" for k in QUALITY if k not in seen]
+        problem = build_mode_problem(plan_text(root, change))
+        problems += [problem] if problem else []
         if not problems:
             notes += floor_notes(root, values)
         if "stages.security" in seen:
@@ -407,7 +435,8 @@ MINIMUM = {
 }
 LANE_KEYS = {"summary": "text", "fits": "text", "time": "text", "steps": "steps",
              "plan_checker": ["on", "off"], "verify": ["full", "trace"],
-             "shape_rounds": "count", "scenario_budget": "count", "from": "lane"}
+             "shape_rounds": "count", "scenario_budget": "count",
+             "build_mode": list(BUILD_MODES), "from": "lane"}
 LANE_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
@@ -550,7 +579,8 @@ def lane_summary(root, name, lane, defaults):
              f"{lane.get('verify', 'full')}; shape rounds: "
              f"{lane.get('shape_rounds', '0') if lane.get('shape_rounds', '0') != '0' else 'as needed'}"
              f"; scenario budget: "
-             f"{lane.get('scenario_budget', '0') if lane.get('scenario_budget', '0') != '0' else 'none'}"]
+             f"{lane.get('scenario_budget', '0') if lane.get('scenario_budget', '0') != '0' else 'none'}"
+             f"; build mode: {lane.get('build_mode', 'iteratively')}"]
     if starts:
         lines.append("  starts with: " + ", ".join(f"{k} = {v}" for k, v in starts.items()))
     if name not in BUILT_IN_LANES:
@@ -682,7 +712,8 @@ def lane_command(root, args, change):
         if SHORT.get(key, key) in QUALITY:
             print(lane_starts(root, lane).get(SHORT.get(key, key), defaults[SHORT.get(key, key)]))
         else:
-            print(lane_value(lane, key, defaults) or {"plan_checker": "on", "verify": "full"}.get(key, ""))
+            print(lane_value(lane, key, defaults) or {"plan_checker": "on", "verify": "full",
+                                                      "build_mode": "iteratively"}.get(key, ""))
         return 0
     print(f"gh-quality: lane {sub}: one of list, get, set, define expected")
     return 2
@@ -720,6 +751,14 @@ def main(argv=None):
             print(f"gh-quality: note: {n}")
         return 1 if problems else 0
     if a.command == "get":
+        if a.args == [BUILD_MODE_KEY]:
+            mode = build_mode(a.root, a.change) if a.change else None
+            if not mode:
+                known = lanes(a.root)[0]
+                lane_name = change_lane(a.root, a.change, known) if a.change else None
+                mode = known.get(lane_name or DEFAULT_LANE, {}).get("build_mode")
+            print(mode or "iteratively")
+            return 0
         if len(a.args) != 1 or a.args[0] not in {**OWNER, **PROJECT, **QUALITY}:
             parser.error("get takes one known key")
         print(values.get(a.args[0], ""))

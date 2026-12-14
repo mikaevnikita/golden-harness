@@ -85,7 +85,9 @@ first unchecked task in `tasks.md`.
    `domain-scaffolder` for the whole change (every interface `design.md` names). Check its
    output against `design.md`; append the interface files it lists to
    `.claude/protected-interfaces.txt` through the shell. Skip when the change adds no interface
-   (lane S usually) and when it is already done (resume, or a fix round).
+   (lane S usually) and when it is already done (resume, or a fix round). Build mode
+   **waves**: also write the shared files it lists (router, dependency wiring) to
+   `.claude/shared-files.txt` through the shell.
 
 **Lookahead (drafts in the background).** Right after the scaffold, start `autotest-writer`
 and `loadtest-writer` with `run_in_background` (each only if its stage is approved), brief
@@ -94,7 +96,7 @@ and run nothing yet. The guard lets them write their paths in any build stage. D
 them; step 4 finishes and runs what they drafted. The same goes for any wait on the owner
 (T14 and similar): what does not depend on the answer runs meanwhile.
 
-Then per task (iteratively) or for all tasks at once (at-once). With TDD cycle **`test`**
+Then per task (iteratively), for all tasks at once (at-once), or per wave (waves, below). With TDD cycle **`test`**
 steps 2–3 run per test-plan row inside the task: `test-writer` gets one row (the guard
 refuses two tests in one write) → check it fails → `implementer` makes only that test pass
 (`make -f .claude/gh/gh.mk gate-fast`) → the next row; continue the same two agents with SendMessage between rows
@@ -133,8 +135,29 @@ baseline of a screen that does not match the prototype yet.
 Iteratively: one line per finished task (task, gate line, next task) and continue. At-once: one
 card after the single gate-task.
 
+**Waves** (build mode `waves`). `python3 -I .claude/gh/scripts/trace_check.py waves --change
+<change>` prints the waves (tasks of one wave share no file; a task touching a shared file is
+alone in its wave). Per wave, its unfinished tasks only:
+- `python3 -I .claude/gh/scripts/trace_check.py waves --change <change> --write <n>` writes
+  `.claude/wave` (the wave's tasks and their `Files:`). From then the guard lets each
+  test-writer and implementer write only the files of one task of the wave (bound at its first
+  write), and no agent the shared files while two or more tasks run.
+- **RED** — `build:red`; start one `test-writer` per task **in one message** (parallel), each
+  brief naming its task and its files; each checks RED with `make -f .claude/gh/gh.mk gate-fast
+  GH_FILES="<files>"`. Then check step 2 for every task of the wave.
+- **GREEN** — `build:green`; one `implementer` per task in one message, the same way; a test
+  fix stops only that task's agent (step 3).
+- **Gate** — one `make -f .claude/gh/gh.mk gate-task` for the wave (step 4; integration tests
+  on one database run here when the project keeps them out of `gate-fast`, `PROJECT.md` →
+  *Commands*). Red → back to the agents of the failing tasks only. Green → mark every task of
+  the wave `[x]` with the log path; one line (wave, tasks, gate line), then the next wave.
+- After the last wave: `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>
+  --clear`. A task that needs a file outside its `Files:` is not worked around: fix its
+  `Files:` line through T14 (`design:plan`) or build it alone after the wave.
+
 **Checkpoint C1 (a lane whose steps have `C1` — lane L; `python3 -I
-.claude/gh/scripts/gh_quality.py lane get steps` — iteratively, after the first task only).** Stop with a short card:
+.claude/gh/scripts/gh_quality.py lane get steps` — iteratively after the first task only, in
+waves after the first wave only).** Stop with a short card:
 what now works end to end, how to try it (one or two commands), what the next tasks add. UI
 components: screenshots of the new screens next to the prototype. **game**: the playtest
 checkpoint — a build the owner plays, with what to try and the open feel questions of

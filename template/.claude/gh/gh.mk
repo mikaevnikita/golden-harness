@@ -59,9 +59,11 @@ gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
 
-## gate-fast: unit tests of the affected code, after every edit
+## gate-fast: unit tests of the affected code, after every edit. In a wave each agent passes its
+## task's files: `make -f .claude/gh/gh.mk gate-fast GH_FILES="<its Files: paths>"` (exported;
+## commands.mk's test-fast narrows the run to them, else runs the affected tests as usual)
 gate-fast:
-	$(SUB) test-fast
+	$(SUB) test-fast $(if $(GH_FILES),GH_FILES="$(GH_FILES)")
 
 ## gate-quality: the defaults and the change's Quality decisions are valid; the lanes (lanes.ini
 ## and the team's own in defaults.ini) keep the irremovable minimum and the change names a known
@@ -78,7 +80,7 @@ ifneq ($(wildcard api/openapi.yaml),)
 	$(SUB) contract
 endif
 
-## gate-task: end of a task (iteratively) or of build:code (at-once); no command target the
+## gate-task: end of a task (iteratively), of a wave (waves) or of build:code (at-once); no command target the
 ## quality decisions need is still a stub (gh_quality.py stubs; gate-verify adds mutate and the
 ## approved stages' autotests / loadtests); lint, types, arch, test and mutate-incr (unless
 ## GH_MUTATION = 0) run at the same time, except those in GH_SERIAL (gh-checks above)
@@ -91,12 +93,14 @@ gate-task: gh-change gate-quality gate-contract
 ## test-plan row, every scenario has a test-plan row and a task, plan.md and tasks.md list the
 ## same tasks, every task has a Demo line, the Quality decisions table is complete and valid,
 ## every required test (RT:) of the enabled rule packs names its test in the plan or is marked
-## n/a with a reason, the contract lints (checked before G2)
+## n/a with a reason, the tasks form waves (no dependency cycle or unknown blocker; with build
+## mode waves every task names its `Files:`), the contract lints (checked before G2)
 gate-plan: gh-change gate-contract
 	$(PYTHON) .claude/gh/scripts/trace_check.py criteria --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py checks --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py plan --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py required --change $(CHANGE)
+	$(PYTHON) .claude/gh/scripts/trace_check.py waves --change $(CHANGE)
 
 ## gate-trace: every scenario has a test carrying its ID, no test carries an unknown ID or a
 ## required test ID (RT:), and every test the plan names for a required test exists

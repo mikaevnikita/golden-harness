@@ -1,5 +1,6 @@
 """Tests for trace_check.py. Run: python3 -I -m unittest discover -s scripts -p 'test_*.py'"""
 import io
+import json
 import os
 import sys
 import tempfile
@@ -462,6 +463,112 @@ RT:domain/fintech/payments/second — n/a: this change sends no webhooks
                 trace_check.main(["ids", "--change", "../x"])
             finally:
                 sys.stderr = saved
+
+
+WAVE_TASKS = """- [ ] 1.1 money — blocked by: none
+  Files: src/money.py, tests/test_money.py
+- [ ] 1.2 refund — blocked by: 1.1
+  Files: src/refunds/*, tests/test_refunds.py
+- [ ] 1.3 transfer — blocked by: 1.1
+  Files: src/transfers/, tests/test_transfers.py
+- [ ] 1.4 report — blocked by: none
+  Files: src/money.py, tests/test_report.py
+"""
+
+
+class WavesTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.mode("waves")
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        path = os.path.join(self.root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def mode(self, word):
+        self.write("openspec/changes/ch/test-plan.md", f"## Build mode\n{word}\n")
+
+    def run_cmd(self, *args):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = trace_check.main(["waves", *args, "--change", "ch", "--root", self.root])
+        return code, out.getvalue()
+
+    def test_waves_follow_blockers_and_keep_shared_files_apart(self):
+        code, out = self.run_cmd()
+        self.assertEqual(code, 0, out)
+        self.assertIn("wave 1: 1.1\n", out)  # 1.4 shares src/money.py with 1.1
+        self.assertIn("wave 2: 1.2, 1.3, 1.4\n", out)
+        self.assertIn("trace waves: PASS (4 tasks in 2 waves; build mode waves)", out)
+
+    def test_a_glob_and_a_folder_overlap_the_files_inside(self):
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
+            "src/money.py, tests/test_report.py", "src/transfers/report.py, tests/test_report.py"))
+        code, out = self.run_cmd()
+        self.assertIn("wave 1: 1.1, 1.4\n", out)
+        self.assertIn("wave 2: 1.2, 1.3\n", out)  # 1.4 shares the folder of 1.3: different waves
+
+    def test_a_dependency_cycle_fails(self):
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
+            "1.1 money — blocked by: none", "1.1 money — blocked by: 1.3"))
+        code, out = self.run_cmd()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"FAIL dependency cycle: 1\.\d -> 1\.\d -> 1\.\d")
+
+    def test_unknown_blocker_and_self_block_fail(self):
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
+            "blocked by: 1.1\n  Files: src/refunds", "blocked by: 9.9\n  Files: src/refunds")
+            .replace("1.3 transfer — blocked by: 1.1", "1.3 transfer — blocked by: 1.3"))
+        code, out = self.run_cmd()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL task 1.2 is blocked by unknown task 9.9", out)
+        self.assertIn("FAIL task 1.3 is blocked by itself", out)
+
+    def test_missing_files_fail_in_waves_mode_only(self):
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
+            "  Files: src/refunds/*, tests/test_refunds.py\n", ""))
+        code, out = self.run_cmd()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL task 1.2 has no `Files:` line", out)
+        self.mode("iteratively")
+        code, out = self.run_cmd()
+        self.assertEqual(code, 0, out)
+        self.assertIn("1.2 alone: no Files: line", out)
+
+    def test_a_task_with_a_shared_file_is_alone(self):
+        self.write(".claude/shared-files.txt", "# router\nsrc/transfers/\n")
+        code, out = self.run_cmd()
+        self.assertEqual(code, 0, out)
+        self.assertIn("wave 2: 1.2, 1.4\n", out)
+        self.assertIn("wave 3: 1.3 (1.3 alone: shared file)", out)
+
+    def test_inline_files_after_a_semicolon(self):
+        self.write("openspec/changes/ch/tasks.md",
+                   "- [ ] 1.1 a — blocked by: none; files: src/a.py tests/test_a.py\n"
+                   "- [ ] 1.2 b — blocked by: none; Files: src/b.py\n")
+        code, out = self.run_cmd()
+        self.assertIn("wave 1: 1.1, 1.2\n", out)
+
+    def test_write_and_clear_the_wave_file(self):
+        code, out = self.run_cmd("--write", "2")
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.root, ".claude/wave"), encoding="utf-8") as f:
+            wave = json.load(f)
+        self.assertEqual((wave["change"], wave["wave"], wave["waves"]), ("ch", 2, 2))
+        self.assertEqual(wave["tasks"]["1.2"], ["src/refunds/*", "tests/test_refunds.py"])
+        self.assertEqual(sorted(wave["tasks"]), ["1.2", "1.3", "1.4"])
+        code, out = self.run_cmd("--write", "3")
+        self.assertEqual(code, 1)
+        self.assertIn("there are 2 waves", out)
+        self.assertEqual(self.run_cmd("--clear")[0], 0)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude/wave")))
 
 
 if __name__ == "__main__":

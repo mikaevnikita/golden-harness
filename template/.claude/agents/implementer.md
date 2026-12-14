@@ -22,6 +22,15 @@ report instead of working around:
 Implement following WORKFLOW.md and the enabled rule packs, with approved libraries and their
 standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit.
 
+**Waves** (your brief names one task of a wave; other implementers work beside you): write
+only the files of your task's `Files:` line in tasks.md. The guard binds you to the task of
+your first write and refuses other tasks' files and the shared files
+(`.claude/shared-files.txt`); a file you need beyond your task's is a finding for the
+orchestrator, not a workaround. Run `make -f .claude/gh/gh.mk gate-fast GH_FILES="<your task's
+files>"` (with `GH_TEST_SCHEMA=t_<task id, dots as _>` in front when the project keeps a schema
+per agent, `.claude/gh/PROJECT.md` → *Commands*); the orchestrator runs gate-task once for the
+wave, so you report the gate-fast line instead.
+
 **GREEN is the minimum that makes the failing tests pass.** Functions, classes, branches,
 parameters, options or error cases that no failing test and no line of `design.md` requires
 are over-implementation: do not write them, even when "it will be needed later" — the later

@@ -339,6 +339,23 @@ class LaneTest(unittest.TestCase):
         self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
         self.assertEqual(self.run_cmd("lane", "get", "--change", "ch"), (0, "S"))
 
+    def test_build_mode_waves_is_valid_and_an_unknown_word_fails(self):
+        self.write("openspec/changes/ch/test-plan.md", FULL.replace("iteratively", "waves"))
+        self.assertEqual(gh_quality.effective(self.root, "ch")[1], [])
+        self.assertEqual(gh_quality.build_mode(self.root, "ch"), "waves")
+        self.write("openspec/changes/ch/test-plan.md", FULL.replace("iteratively", "parallel"))
+        self.assertIn("Build mode: one of iteratively, at-once, waves expected, not 'parallel'",
+                      gh_quality.effective(self.root, "ch")[1])
+
+    def test_get_build_mode_from_the_plan_else_the_lane(self):
+        self.assertEqual(self.run_cmd("get", "build.mode"), (0, "iteratively"))
+        self.proposal(PROPOSAL.replace("M - new behaviour", "L - a new project"))
+        self.assertEqual(self.run_cmd("lane", "get", "build_mode"), (0, "waves"))
+        self.assertEqual(self.run_cmd("get", "build.mode", "--change", "ch"), (0, "waves"))
+        self.write("openspec/changes/ch/test-plan.md", FULL.replace("iteratively", "at-once"))
+        self.assertEqual(self.run_cmd("get", "build.mode", "--change", "ch"), (0, "at-once"))
+        self.assertIn("build mode: waves", self.run_cmd("lane", "list")[1])
+
     def test_set_q_rewrites_the_lane_line_and_its_settings_follow(self):
         self.proposal()
         self.assertEqual(self.run_cmd("lane", "set", "Q", "a one-hour budget")[0], 0)

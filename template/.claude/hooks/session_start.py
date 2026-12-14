@@ -133,7 +133,7 @@ def summary():
         known = {}
     lane = gh_quality.change_lane(ROOT, change, known)
     mode = section_word(gh_quality.plan_text(ROOT, change), "Build mode",
-                        ["iteratively", "at-once"])
+                        list(gh_quality.BUILD_MODES))
     fix_round = (read(".claude/fix-round") or "0").strip()
     lines.append(f"Active change: {change}; lane: {lane or '?'}; build mode: {mode or '?'}; "
                  f"fix round: {fix_round}.")

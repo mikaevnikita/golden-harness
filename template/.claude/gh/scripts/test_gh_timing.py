@@ -95,6 +95,14 @@ class TimingTests(unittest.TestCase):
         self.assertIn("top agents: planner 8m 00s (2x), plan-checker 1m 00s (1x)", text)
         self.assertIn("nothing recorded", gh_timing.summary_text(self.root, "other", at(35)))
 
+    def test_a_stopped_subagent_leaves_its_wave_task(self):
+        self.write(".claude/wave-agents.json", json.dumps({
+            "a1": {"task": "1.1", "agent": "implementer"},
+            "a2": {"task": "1.2", "agent": "implementer"}}))
+        gh_timing.on_event(self.root, self.event("SubagentStop", "a1", "implementer"), at(1))
+        with open(os.path.join(self.root, ".claude/wave-agents.json"), encoding="utf-8") as f:
+            self.assertEqual(list(json.load(f)), ["a2"])
+
     def test_durations(self):
         self.assertEqual(gh_timing.duration_text(5), "5s")
         self.assertEqual(gh_timing.duration_text(65), "1m 05s")

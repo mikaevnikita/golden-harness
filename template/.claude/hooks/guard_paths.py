@@ -34,6 +34,12 @@ contain `test(` or `.only(` in rendered text is not counted as new tests or skip
 paths still belong to their test group (only the test's writer records them).
 Bash: `--no-verify`, `git commit -n` and `core.hooksPath` overrides are refused.
 
+Waves (`build.mode = waves`): while `.claude/wave` (written by `trace_check.py waves --write
+<n>`) names the active change, a subagent in build:red or build:green writes a code, build or
+test file only when it belongs to a task of the wave, and only the files of the task its first
+write bound it to (`agent_id`; `.claude/gh/scripts/gh_wave.py`). Shared files
+(`.claude/shared-files.txt`) are refused while the wave has two or more tasks.
+
 Amend window (`build:amend`, opened by `.claude/gh/scripts/gh_phase.py amend`): only the files
 named in `.claude/amend` (and tasks.md, rulings) are writable; `amend done` closes it.
 
@@ -64,6 +70,7 @@ try:
 except ImportError:  # pragma: no cover  (a project without the workflow scripts)
     gh_quality = None
 import gh_phase  # noqa: E402  (.claude/gh/scripts/gh_phase.py: stages, the amend window)
+import gh_wave  # noqa: E402  (.claude/gh/scripts/gh_wave.py: the wave's task files)
 try:
     import gh_timing  # .claude/gh/scripts/gh_timing.py: stage durations in timing.md
 except ImportError:  # pragma: no cover  (an older install without it)
@@ -209,6 +216,7 @@ ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_F
                   ".claude/timing.json",
                   gh_phase.AMEND_FILE, gh_phase.LOG_FILE,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
+                  gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE, gh_wave.SHARED_FILE,
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*"]
 CONTRACT = ["api/*"]
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -646,11 +654,15 @@ def main():
     window = ()
     if phase == gh_phase.AMEND_STAGE:
         window = tuple((gh_phase.read_window(root) or {}).get("files") or ())
+    test_fix = read_patterns(root, TEST_FIX_FILE)
     reason = decide(rel, phase, change,
                     read_patterns(root, ".claude/protected-interfaces.txt"),
                     read_patterns(root, ".claude/readonly-files.txt"),
-                    paths, subagent(event), read_patterns(root, TEST_FIX_FILE),
+                    paths, subagent(event), test_fix,
                     approved_drafts(root, change_ok), window)
+    if reason is None and change_ok and not matches(rel, list(test_fix)):
+        reason = gh_wave.check_write(root, rel, change_ok, phase, group_of(rel, paths),
+                                     subagent(event), str(event.get("agent_id") or ""))
     if reason is None:
         old, new = written_text(event.get("tool_name"), tool_input, path)
         reason = check_content(rel, phase, old, new, paths,

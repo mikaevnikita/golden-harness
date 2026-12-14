@@ -233,11 +233,11 @@ looser than the project default is the owner's call and is named as such on the 
 
 | Gate | When | Contents |
 |---|---|---|
-| `gate-fast` | after every edit | unit tests of the affected code |
+| `gate-fast` | after every edit | unit tests of the affected code (in a wave: of the agent's task files, `GH_FILES`) |
 | `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; every lane keeps the irremovable minimum and the change names a known lane; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
-| `gate-task` | end of a task (iteratively) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j -O`, GNU make 4+; older make: one by one), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
+| `gate-task` | end of a task (iteratively), of a wave (waves) or of build:code (at-once) | gate-quality, gate-contract, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j -O`, GNU make 4+; older make: one by one), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
 | `gate-contract` | design (before the skeleton and G2), inside gate-plan and gate-task | `api/openapi.yaml` is valid and passes the contract linter (`make -f .claude/gh/gh.mk contract`) |
-| `gate-plan` | end of design part 2 (before G2) | scenarios and acceptance criteria match both ways (`trace_check.py criteria`); every mandatory check of `acceptance.md` has a `test-plan.md` row with its scenario (`trace_check.py checks`); every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario or check; `plan.md` and `tasks.md` list the same tasks; every task has a `Demo:` line; the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
+| `gate-plan` | end of design part 2 (before G2) | scenarios and acceptance criteria match both ways (`trace_check.py criteria`); every mandatory check of `acceptance.md` has a `test-plan.md` row with its scenario (`trace_check.py checks`); every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario or check; `plan.md` and `tasks.md` list the same tasks; every task has a `Demo:` line; the tasks form waves (`trace_check.py waves`: no unknown blocker, no dependency cycle; with build mode waves every task names its `Files:`); the Quality decisions table is complete and valid; every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints |
 | `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists; no test carries an `RT:` ID; every test the plan names for a required test exists |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; trace, autotests and load are run by the check agents |
@@ -309,14 +309,23 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
 1. **build:code** = `build:scaffold` **once for the whole change** (domain-scaffolder: every
    interface design.md names, signatures, stub bodies that fail) → then per task `build:red`
    (test-writer) → `build:green` (implementer) → REFACTOR → `make -f .claude/gh/gh.mk gate-task`. Mode from the
-   test plan: **iteratively** (one task at a time through red → green → gate) or **at-once**
-   (RED all, GREEN all, one gate-task). TDD cycle `test` (G2): inside a task, RED → GREEN
+   test plan: **iteratively** (one task at a time through red → green → gate), **at-once**
+   (RED all, GREEN all, one gate-task) or **waves** (lane L by default: `trace_check.py
+   waves` groups the tasks by `blocked by:` and `Files:` of `tasks.md` into waves whose tasks
+   share no file; per wave all test-writers in parallel, then all implementers in parallel,
+   each running `gate-fast` on its task's files, then one gate-task for the wave). In a wave
+   `.claude/wave` (written by `trace_check.py waves --write <n>`) limits each agent to the
+   files of one task, bound at its first write and released when the agent stops; shared
+   files (router, dependency wiring), created by the scaffold and listed in
+   `.claude/shared-files.txt`, are written by no agent while tasks run in parallel, so a task
+   that needs one runs alone in its wave. Integration tests on one database get a schema per
+   agent or run one by one in the wave's gate-task (`.claude/gh/skeleton.md`). TDD cycle `test` (G2): inside a task, RED → GREEN
    one test-plan row at a time, the same two agents continued. Every subagent ends with a
    status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`); the orchestrator checks
    the claim against files and gates before marking a task. After two red gate-task runs in a
    row on one task by the implementer's fault, it reruns `implementer` once on the stronger
    model (`gh_models.py get escalation`) and records a ruling.
-2. **Checkpoint C1** (lane L, iteratively): after the first task, a card with what now works end
+2. **Checkpoint C1** (lane L, iteratively or waves): after the first task (waves: the first wave), a card with what now works end
    to end and how to try it; the owner says "continue" or redirects (T14 / T15). Not a gate:
    nothing is recorded, the owner does not review code. For a UI component the card shows the
    screens (screenshots); for a game it is the **playtest checkpoint**: the owner plays the
@@ -361,7 +370,7 @@ the condition.
 | T4a | design → design:skeleton / design:plan | auto | `design.md` complete (first change: the stack chosen with the owner, rule 5); `openspec validate <change> --strict`; the contract lints. To `design:skeleton` while `paths.ini` has no `code` paths |
 | T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, gate-traces, `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
 | T4b | design:plan → build:scaffold | G2: the design (domain model, interface signatures, the profile's topics, contract, observability, rollout and flag, threats, ADRs) and the plan (quality decisions, test plan, `plan.md` with order, parallel work and time, build mode) — one card, one batch of decisions, looser-than-default values named | `make -f .claude/gh/gh.mk gate-plan`; the builder check of the plan done and its owner questions answered in the same round (unless the lane turns it off); `Status` in `plan.md`; first change: `gh_quality.py record` writes the project defaults. A design decision changed at G2 → back to `design` for it, then `design:plan`, and the card again with what changed |
-| T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub; GREEN: gate-task green; lane L iteratively: checkpoint C1 after the first task |
+| T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub; GREEN: gate-task green; waves: one gate-task per wave; lane L: checkpoint C1 after the first task or wave |
 | T6 | build:code → build:review | auto | all tasks `[x]`, gate-task green |
 | T7 | build:review → build:code | auto | review findings → tasks `R-n` (one pass: the gates check the fixes, no second review) |
 | T8 | build:review → next | auto | review clean; next = first approved of security, e2e, verify |
@@ -385,7 +394,9 @@ security agents.
 - Stage: the single word in `.claude/phase` (`init | idle | shape | design | design:skeleton |
   design:plan | build:scaffold | build:red | build:green | build:review | build:security |
   build:e2e | build:amend | verify | release`).
-  Active change: `.claude/change` (one at a time). Fix rounds: `.claude/fix-round`. These
+  Active change: `.claude/change` (one at a time). Fix rounds: `.claude/fix-round`. The
+  running wave: `.claude/wave` (written and cleared by `trace_check.py waves`), its agents in
+  `.claude/wave-agents.json` (written by the guard, released by the `SubagentStop` hook). These
   files change only through the shell, by the main agent, after the gate. A stage **back** into
   shape or design (`shape`, `design`, `design:skeleton`, `design:plan`) from build, verify or
   release is

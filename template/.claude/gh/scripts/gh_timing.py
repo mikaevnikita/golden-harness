@@ -28,6 +28,12 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import gh_wave  # the wave's agent bindings, dropped when a subagent stops
+except ImportError:  # pragma: no cover
+    gh_wave = None
+
 PHASE_FILE = ".claude/phase"
 CHANGE_FILE = ".claude/change"
 STATE_FILE = ".claude/timing.json"
@@ -136,6 +142,8 @@ def on_event(root, event, when=None):
     """SubagentStart / SubagentStop: open or close the subagent's timer."""
     kind = event.get("hook_event_name")
     agent_id, name = str(event.get("agent_id") or ""), event.get("agent_type") or ""
+    if kind == "SubagentStop" and gh_wave is not None:
+        gh_wave.release(root, agent_id)  # its task of the wave is free again
     if not agent_id or not name or kind not in ("SubagentStart", "SubagentStop"):
         return None  # internal agents of Claude Code report no agent_type
     stamp = (when or now()).isoformat()
