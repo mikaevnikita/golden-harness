@@ -201,7 +201,9 @@ values the lane starts with (the rows `table --change <name>` marks `lane <X> st
 stay unless the risk says otherwise.
 **Later changes**: propose the project defaults (`python3 -I .claude/gh/scripts/gh_quality.py table
 --change <name>`: the lane's starting values replace them, e.g. lane Q starts with mutation 0
-and no security, autotests or load; a fintech or crypto pack keeps security on)
+and no security, autotests or load; a fintech or crypto pack keeps security on; a change that
+touches a `web`, `mobile` or `desktop` component starts with `stages.autotests = yes`, marked
+`UI E2E`, unless its lane sets it or the owner turned it off with `project.ui_autotests`)
 and change a value only for a reason this change gives. Write them into `test-plan.md` →
 `## Quality decisions`, all nine rows, the reason in *Why*. The keys are the same for every
 profile; **what each one means for a component is in its profile** (*Quality keys meaning*):
@@ -217,7 +219,7 @@ components, *Why* names what the value means for each.
 | `tests.coverage_other` | % | line coverage of the rest; 0 = not enforced (80 is usual with scope `all`) |
 | `tests.mutation` | % | mutation score of the domain; finds tests that run code without checking it, costs minutes per run; 0 = off |
 | `stages.security` | yes / no | the security review in build; yes for money, auth, personal data, input from outside — say which requirement or threat makes it yes |
-| `stages.autotests` | yes / no | black-box tests of the running service through its API; no for a library or CLI |
+| `stages.autotests` | yes / no | black-box tests of the running service through its API, or E2E through the UI for a UI component (on by default there: a test per scenario with a screenshot per step and runtime-health checks; a `no` is a note on the G2 card); no for a library or CLI |
 | `stages.load` | yes / no | load tests against several instances; yes only when an NFR has numbers to check |
 | `process.tdd_cycle` | task / test | tests are always written first; **task**: all tests of a task, then the code; **test**: one test, then its code, then the next — strictest, catches code nobody asked for early, noticeably slower; the guard enforces it |
 

@@ -200,8 +200,10 @@ One `AskUserQuestion`, one option per lane (S only when the request may be a bug
 recommendation first and marked " (Recommended)". Each option's description says, in plain
 words, what the owner gets: the steps in one line, the number of approvals, the rough time,
 when it fits, and what is lighter (Q: one round of questions, at most 8 scenarios, no builder
-check, verify only checks every scenario has a test; no mutation, security or load tests to
-start with). The question itself names the **reason for the recommendation from the task**:
+check, verify only checks every scenario has a test; no mutation, security, UI E2E or load
+tests to start with; S also starts without UI E2E). When the change touches a UI component,
+the M and L options say "UI E2E tests on: a test per scenario that clicks through the app and
+keeps a screenshot of every step". The question itself names the **reason for the recommendation from the task**:
 - a time budget in the task or the request ("in an hour", "by tonight", "quick") → **Q**,
   unless the change touches money, access or personal data (then M, and say why Q does not fit);
 - a defect or a refactor without behaviour change → **S**: stop and suggest `/gh-fix` instead;
@@ -236,6 +238,8 @@ are constraints, not text to copy). In the documents language:
 
 - `proposal.md` — why (with a `Ticket:` line when the owner named an issue link; ask once if
   the request reads like a ticket), what changes, capabilities (new and modified), **Lane**,
+  **Components** (the names from `.claude/gh/PROJECT.md` → *Components* the change touches, one
+  line each; a `web`, `mobile` or `desktop` one starts the change with UI E2E tests on),
   impact, `## Not needed`.
 - `acceptance.md` — **what the owner approves at G1**, for a reader who does not read specs:
   10–20 criteria `AC-n`, numbered across the change and grouped under one heading per thing
@@ -291,8 +295,9 @@ are constraints, not text to copy). In the documents language:
 components, the wireframes (`notes/wireframes/*.html`; in `terminal` the card lists them with
 `open <path>`) are behind it. Card: lane, the number of criteria and of mandatory checks per
 user action, the non-functional requirements with their numbers and the ones marked not
-needed, open risks, the rulings made so far; the decision "the mandatory checks as marked /
-change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
+needed, open risks, the rulings made so far; for a change touching a UI component one line
+"UI E2E tests: on" (or "off: lane S / Q" or "off: turned off for the project"; settled at G2);
+the decision "the mandatory checks as marked / change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
 **before** the builder check, so the owner reads while it runs.
 
 **Builder check, beside G1** (unless the change's lane turns it off: `python3 -I

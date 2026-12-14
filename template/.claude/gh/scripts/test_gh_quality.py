@@ -439,6 +439,88 @@ class LaneTest(unittest.TestCase):
         self.assertEqual(self.run_cmd("get", "tests.coverage_other")[1], "70")
 
 
+COMPONENTS = """## Components
+
+| Name | Path | Profile | Rule packs |
+|---|---|---|---|
+| api | `services/api/` | backend | common/* |
+| web | `web/` | web | web/a11y |
+"""
+
+
+class UiAutotestsTest(unittest.TestCase):
+    """UI E2E: a change touching a web, mobile or desktop component starts with autotests on."""
+    setUp = QualityTest.setUp
+    write = QualityTest.write
+    run_cmd = QualityTest.run_cmd
+    proposal = LaneTest.proposal
+
+    def setUp(self):
+        QualityTest.setUp(self)
+        # a recorded project default of no, as after a backend-only first change
+        self.assertIsNone(gh_quality.set_key(self.root, "stages.autotests", "no"))
+        self.write(gh_quality.PROJECT_FILE, COMPONENTS)
+
+    def row(self, *args):
+        out = self.run_cmd("table", "--change", "ch", *args)[1]
+        return [l for l in out.splitlines() if l.startswith("| stages.autotests |")][0]
+
+    def test_a_change_touching_a_ui_component_starts_with_autotests_on(self):
+        self.assertEqual(gh_quality.load(self.root)[0]["stages.autotests"], "no")
+        self.proposal(PROPOSAL + "\n## Components\n\n- web: the checkout screen\n")
+        self.assertEqual(self.row(), "| stages.autotests | yes | UI E2E: the change touches web |")
+
+    def test_a_backend_only_change_keeps_the_project_default(self):
+        self.proposal(PROPOSAL + "\n## Components\n\n- api\n")
+        self.assertEqual(self.row(), "| stages.autotests | no | project default |")
+
+    def test_without_a_components_section_every_component_counts(self):
+        self.proposal()
+        self.assertEqual(gh_quality.change_components(self.root, "ch"),
+                         [("api", "backend"), ("web", "web")])
+        self.assertIn("| yes | UI E2E", self.row())
+
+    def test_mobile_and_desktop_count_and_placeholder_rows_do_not(self):
+        self.write(gh_quality.PROJECT_FILE, COMPONENTS.replace("| web | `web/` | web |",
+                                                               "| app | `app/` | mobile |")
+                   + "| tool | `desk/` | desktop | |\n| <name> | <path> | <profile> | |\n")
+        self.proposal()
+        self.assertEqual(gh_quality.ui_components(self.root, "ch"), ["app", "tool"])
+
+    def test_lanes_s_and_q_start_with_autotests_off_and_l_on(self):
+        for lane, value in (("S", "no"), ("Q", "no"), ("L", "yes")):
+            self.proposal(PROPOSAL.replace("M - new", f"{lane} - new"))
+            self.assertEqual(self.row(), f"| stages.autotests | {value} | lane {lane} starting value |")
+
+    def test_the_owner_turns_it_off(self):
+        self.assertEqual(self.run_cmd("set", "project.ui_autotests", "off")[0], 0)
+        self.assertEqual(self.run_cmd("set", "project.ui_autotests", "maybe")[0], 1)
+        self.proposal()
+        self.assertEqual(self.row(), "| stages.autotests | no | project default |")
+        self.assertEqual(self.run_cmd("check"), (0, ""))
+
+    def test_deciding_no_on_a_ui_change_is_a_note_for_g2(self):
+        self.proposal()
+        self.write("openspec/changes/ch/test-plan.md", FULL.replace(
+            "| stages.autotests | yes | |", "| stages.autotests | no | a copy change only |"))
+        code, out = self.run_cmd("check", "--change", "ch")
+        self.assertEqual(code, 0, out)
+        self.assertIn("note: stages.autotests = no while the change touches UI component(s) web "
+                      "(UI E2E starts on): a copy change only", out)
+        self.proposal(PROPOSAL.replace("M - new", "Q - new"))
+        self.assertNotIn("UI component", self.run_cmd("check", "--change", "ch")[1])
+        self.proposal(PROPOSAL + "\n## Components\n\napi\n")
+        self.assertNotIn("UI component", self.run_cmd("check", "--change", "ch")[1])
+
+    def test_record_leaves_the_ui_starting_value_out(self):
+        self.proposal()
+        self.write("openspec/changes/ch/test-plan.md", FULL)
+        code, out = self.run_cmd("record", "--change", "ch")
+        self.assertEqual(code, 0, out)
+        self.assertIn("stages.autotests (UI E2E: the change touches web)", out)
+        self.assertEqual(self.run_cmd("get", "stages.autotests")[1], "no")
+
+
 class InstalledFilesTest(unittest.TestCase):
     """The tests pass in a project whose defaults.ini is recorded and commands.mk is filled."""
 

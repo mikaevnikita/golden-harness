@@ -20,6 +20,12 @@ Ticket: <!-- link to the issue (Jira, Linear, GitHub) if there is one; it goes t
 
 <!-- S | Q | M | L or the team's own lane (`gh_quality.py lane list`), with one line why. -->
 
+## Components
+
+<!-- The components this change touches, by their names in .claude/gh/PROJECT.md → Components,
+     one per line with what changes there. A web, mobile or desktop component here starts the
+     change with UI E2E tests on (`stages.autotests = yes`). -->
+
 ## Impact
 
 <!-- Affected users, APIs, data, other systems. -->

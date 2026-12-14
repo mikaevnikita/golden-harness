@@ -265,9 +265,9 @@ the review and security agents hold quality.
 
 | Lane | When | Path |
 |---|---|---|
-| S | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): a short plan at G2s, then the code at G4; steps in `.claude/skills/gh-fix/SKILL.md` |
+| S | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): a short plan at G2s, then the code at G4; starts with no autotests or load; steps in `.claude/skills/gh-fix/SKILL.md` |
 | Q | a small, low-risk feature with a time budget ("in an hour") | full order with three approvals (G1, G2, G4), but one round of questions, at most 8 scenarios, no builder check, verify only checks that every scenario has a test; starts with no mutation, security, autotests or load; about an hour |
-| M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 |
+| M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 (UI E2E starts on for a UI component) |
 | L | new project or large feature | full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed; checkpoint C1 after the first vertical slice |
 
 `/gh-shape` asks the lane first, with each lane's steps, approvals, rough time and when it
@@ -365,9 +365,15 @@ Tests, thresholds, verification stages and the TDD cycle are decided at **G2** o
 change, after the requirements and the architecture are known and before any code. They live
 in `test-plan.md` → `## Quality decisions` (nine keys). The first change's values become the
 project defaults in `.claude/gh/defaults.ini`; later changes start from them (with the
-starting values of their lane, e.g. Q turns mutation off), and lane S bugfixes use them as
-they are. A value looser than the project default (a lower threshold, a
+starting values of their lane, e.g. Q turns mutation off), and lane S bugfixes use them
+without autotests or load. A value looser than the project default (a lower threshold, a
 stage turned off) is named on the G2 card as your call; `make -f .claude/gh/gh.mk gate-quality` lists it.
+
+UI E2E tests are on by default: a change that touches a `web`, `mobile` or `desktop`
+component starts with `stages.autotests = yes` (agent-written Playwright or device-driver
+tests per scenario, a screenshot per step, runtime-health checks). Lanes S and Q start with
+them off. Turn them off for one change at G2, or for the project with
+`python3 -I .claude/gh/scripts/gh_quality.py set project.ui_autotests off`.
 
 TDD is always on. `tdd_cycle = task` (default) writes a task's tests, then its code;
 `tdd_cycle = test` goes one test at a time — slower, so you turn it on at G2.

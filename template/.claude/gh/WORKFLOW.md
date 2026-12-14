@@ -169,6 +169,15 @@ The first change's values become the project defaults; later changes start from 
 looser than the project default is the owner's call and is named as such on the G2 card
 (`make -f .claude/gh/gh.mk gate-quality` prints it as a note).
 
+**UI E2E is on by default.** A change that touches a UI component (profile `web`, `mobile` or
+`desktop`; the names in its `proposal.md` → `## Components`, else every component) starts with
+`stages.autotests = yes`, whatever the project default: `autotest-writer` writes E2E tests
+through the UI (Playwright for web, the profile's driver for mobile and desktop), each tied to
+a scenario ID, with a screenshot per step and the runtime-health checks. Lanes S and Q start
+with it off, L with it on. The owner turns it off for one change at G2 (named on the card as a
+note) or for the project with `gh_quality.py set project.ui_autotests off`. Not part of it: a
+model browsing the app as the test, or a tool that rewrites failing tests by itself.
+
 - **Adopted repositories** (existing code, `[project] kind = adopted`, `.claude/gh/adopt.md`):
   every threshold applies to the code a change writes or touches, measured against `GH_BASE`
   (diff coverage, incremental mutation, lint and types on changed files); old code is not
@@ -305,9 +314,9 @@ off (`plan_checker = off`, lane Q).
 
 | Lane | When | Path |
 |---|---|---|
-| **S** | defect, slow query or endpoint, small fix, refactor without behaviour change | `/gh-fix` — a bugfix change with a short plan at **G2s** and the code at G4; the steps are in `.claude/skills/gh-fix/SKILL.md` (section A) only |
+| **S** | defect, slow query or endpoint, small fix, refactor without behaviour change | `/gh-fix` — a bugfix change with a short plan at **G2s** and the code at G4; the steps are in `.claude/skills/gh-fix/SKILL.md` (section A) only; starts with no autotests or load |
 | **Q** | a small, low-risk feature or tweak with a time budget; about an hour | G1, G2, G4 as in M, but one round of questions in shape, at most 8 scenarios, no builder check, verify = `gate-trace` only; starts with mutation 0 and no security, autotests or load |
-| **M** | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 |
+| **M** | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 (UI E2E starts on for a UI component) |
 | **L** | new project or a large feature | full cycle (the first change of a new project also chooses the stack and builds the skeleton); all verification stages proposed by default; checkpoint C1 |
 
 Each lane is described in `.claude/gh/lanes.ini`: its steps (stages and gates), the quality

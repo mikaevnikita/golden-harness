@@ -146,6 +146,11 @@ new tests.
 - `stages.security`: the security step with `.claude/gh/rules/web/web-security.md` as the checklist.
 - `stages.autotests`: **black-box E2E through the UI** (Playwright) against the running app,
   written by `autotest-writer` from the specs, with axe checks on the screens it visits.
+  **On by default** for a change that touches this component (lanes S and Q: off; the owner
+  turns it off at G2 or with `project.ui_autotests = off`). The tests are Playwright code
+  written before the code they check; a model browsing the app is not the test, and
+  Playwright's healer agent (it rewrites failing tests by itself) is not used: a failing test
+  is fixed in the code, or by `autotest-writer` after a test-defect finding.
 - `stages.load`: **performance budgets**: bundle size per route, Core Web Vitals in Lighthouse
   CI on the key screens (`loadtest-writer` writes the budget checks;
   `.claude/gh/rules/web/performance.md`).

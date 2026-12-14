@@ -38,7 +38,12 @@ way to observe a result), stop and report it.
   once in a shared fixture or helper, not in every test. The evidence dir comes from
   `EVIDENCE_DIR`, default a folder the product already ignores (e.g. `test-results/evidence`);
   traces are kept on failure (`trace: 'retain-on-failure'`). Mobile and desktop: the same
-  folder and file through the project's driver (its screenshot command or test attachments).
+  folder and file through the project's driver (its screenshot command or test attachments;
+  Maestro flows as in `profiles/mobile.md`).
+- **Code, not a browsing model.** UI tests are test code (Playwright, Maestro flows, the
+  profile's driver) that runs the same way every time. Never make a model's live browsing the
+  test, and never let a tool rewrite a failing test by itself (e.g. Playwright's healer
+  agent): a failing test is a finding for the code, or a test defect you fix by hand.
 - **Runtime health** (UI profiles, `.claude/gh/rules/web/runtime-health.md` and its mobile and
   desktop packs): the shared fixture fails a scenario on a console error, an uncaught
   exception, a failed request or an unexpected 4xx/5xx (mobile and desktop: a crash or

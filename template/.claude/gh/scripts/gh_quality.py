@@ -7,6 +7,7 @@
 - `[project]` — `kind` (`new`: built from the skeleton; `adopted`: existing code the workflow
   was added to, quality measured on changed code only, `.claude/gh/adopt.md`) and `base` (the
   branch changes are measured against, e.g. `main`); set by the first /gh-shape.
+  `ui_autotests` (`on`, the default, or `off`): the owner's switch for UI E2E (below).
 - `[quality]` — the project defaults for the quality decisions, recorded from the first
   change's approved test plan (`record`). Empty until then: the built-in values below stand in.
 
@@ -32,7 +33,7 @@ Commands (paths relative to --root, default the current directory):
   show    [--change C]   the effective values, one `key = value` per line
   stages   --change C    the verification stages to run (security autotests load)
   table   [--change C]   the Quality decisions rows filled with the project defaults; with C
-                         the starting values of the change's lane replace them
+                         the change's starting values replace them (its lane's, then UI E2E)
   set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
   branch  C              the branch colleagues see for change C (`project.branch`, a pattern
@@ -65,6 +66,14 @@ gate-task) or `waves` (tasks in waves from `trace_check.py waves`: in a wave all
 in parallel, then all implementers, one gate-task per wave). `check` fails on another word
 there; a lane starts it with its `build_mode` key.
 
+UI E2E: a change that touches a UI component (profile web, mobile or desktop in
+`.claude/gh/PROJECT.md` -> `## Components`) starts with `stages.autotests = yes`: E2E tests
+through the UI, written by `autotest-writer`, tied to scenario IDs, with step screenshots and
+runtime-health checks. The change's components are the names in its proposal.md
+`## Components`; without that section every component counts. A lane that sets `autotests`
+wins (S and Q start with no, L with yes), and `project.ui_autotests = off` turns the rule off.
+A change that touches a UI component and still decides `no` gets a note for the G2 card.
+
 Rule packs: the packs enabled in `.claude/gh/PROJECT.md` -> `## Rule packs` (its `@rules/<pack>.md`
 import lines, also inside a code span) are read by `enabled_packs`. When any
 `.claude/gh/rules/domain/fintech/` or `.claude/gh/rules/domain/crypto/` pack is enabled, `stages.security` must be
@@ -90,7 +99,10 @@ CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 OWNER = {"owner.chat": "text", "owner.documents": "text", "owner.commits": "text",
          "owner.channel": ["plannotator", "terminal"]}
-PROJECT = {"project.kind": ["new", "adopted"], "project.base": "ref", "project.branch": "branch"}
+PROJECT = {"project.kind": ["new", "adopted"], "project.base": "ref", "project.branch": "branch",
+           "project.ui_autotests": ["on", "off"]}
+# Profiles of UI components: a change touching one starts with UI E2E autotests on.
+UI_PROFILES = ("web", "mobile", "desktop")
 DEFAULT_BRANCH = "feature/<name>"
 
 
@@ -276,6 +288,63 @@ def security_problem(root, values, where):
     return None
 
 
+def project_components(root):
+    """[(name, profile)] per filled row of .claude/gh/PROJECT.md -> ## Components."""
+    out = []
+    for line in section(read(os.path.join(root, PROJECT_FILE)), "Components").splitlines():
+        if not line.strip().startswith("|") or "<" in line:
+            continue
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if (len(cells) < 3 or not cells[0] or cells[0].lower() == "name"
+                or set(cells[0]) <= set("-: ")):
+            continue
+        out.append((cells[0], cells[2].lower()))
+    return out
+
+
+def change_components(root, change):
+    """The components the change touches: the known names in its proposal.md `## Components`;
+    every component of the project when the section names none."""
+    known = project_components(root)
+    text = section(read(os.path.join(root, CHANGES, change, "proposal.md")), "Components")
+    words = set(re.findall(r"[A-Za-z0-9][A-Za-z0-9_.-]*", text))
+    named = [(n, p) for n, p in known if n in words]
+    return named or known
+
+
+def ui_components(root, change):
+    """Names of the UI components (UI_PROFILES) the change touches."""
+    return [n for n, p in change_components(root, change) if p in UI_PROFILES]
+
+
+def change_starts(root, change, known, defaults):
+    """({key: value}, {key: why}): the starting values of the change's Quality decisions —
+    its lane's, then UI E2E (`stages.autotests = yes` when it touches a UI component, unless
+    the lane sets autotests or `project.ui_autotests` is off)."""
+    lane_name = change_lane(root, change, known) if change else None
+    starts = lane_starts(root, known[lane_name]) if lane_name in known else {}
+    why = {k: f"lane {lane_name} starting value" for k in starts}
+    ui = ui_components(root, change) if change else []
+    if (ui and "stages.autotests" not in starts
+            and defaults.get("project.ui_autotests", "on") != "off"):
+        starts["stages.autotests"] = "yes"
+        why["stages.autotests"] = f"UI E2E: the change touches {', '.join(ui)}"
+    return starts, why
+
+
+def ui_autotests_note(root, change, values, defaults, why):
+    """A note when the change touches a UI component and still decides autotests = no."""
+    ui = ui_components(root, change)
+    if (not ui or values["stages.autotests"] != "no"
+            or defaults.get("project.ui_autotests", "on") == "off"):
+        return None
+    lane_name = change_lane(root, change)
+    if lane_name and lanes(root)[0].get(lane_name, {}).get("autotests") == "no":
+        return None
+    return (f"stages.autotests = no while the change touches UI component(s) "
+            f"{', '.join(ui)} (UI E2E starts on): {why or 'no reason given'}")
+
+
 def effective(root, change=None):
     """(values, problems, notes): defaults with the change's decisions applied.
 
@@ -296,7 +365,7 @@ def effective(root, change=None):
     problems += [problem] if problem else []
     starts = lane_starts(root, known[lane_name]) if lane_name in known else {}
     rows = table(plan_text(root, change))
-    seen = set()
+    seen, reasons = set(), {}
     for key, value, why in rows:
         problem = validate(key, value)
         if key not in QUALITY:
@@ -309,6 +378,7 @@ def effective(root, change=None):
             problems.append(f"Quality decisions: {key} appears twice")
         seen.add(key)
         values[key] = value
+        reasons[key] = why
         if recorded and rank(key, value) < rank(key, defaults[key]):
             hint = f" (lane {lane_name} starts here)" if starts.get(key) == value else ""
             notes.append(f"{key} = {value} is looser than the project default "
@@ -319,6 +389,10 @@ def effective(root, change=None):
         problems += [problem] if problem else []
         if not problems:
             notes += floor_notes(root, values)
+            note = ui_autotests_note(root, change, values, defaults,
+                                     reasons.get("stages.autotests", ""))
+            if note and not any(n.startswith("stages.autotests = no") for n in notes):
+                notes.append(note)
         if "stages.security" in seen:
             problem = security_problem(root, values, "Quality decisions")
             problems += [problem] if problem else []
@@ -790,13 +864,11 @@ def main(argv=None):
         return 1 if found or problems else 0
     elif a.command == "table":
         defaults, _, recorded = load(a.root)
-        known = lanes(a.root)[0]
-        lane_name = change_lane(a.root, a.change, known) if a.change else None
-        starts = lane_starts(a.root, known[lane_name]) if lane_name in known else {}
+        starts, why = change_starts(a.root, a.change, lanes(a.root)[0], defaults)
         print("| Key | Value | Why |\n|---|---|---|")
         for key in QUALITY:
             if key in starts:
-                print(f"| {key} | {starts[key]} | lane {lane_name} starting value |")
+                print(f"| {key} | {starts[key]} | {why[key]} |")
                 continue
             print(f"| {key} | {defaults[key]} | "
                   f"{'project default' if recorded else 'built-in default'} |")
@@ -812,17 +884,15 @@ def main(argv=None):
             for p in problems:
                 print(f"gh-quality: {p}")
             return 1
-        known = lanes(a.root)[0]
-        lane_name = change_lane(a.root, a.change, known)
-        starts = lane_starts(a.root, known[lane_name]) if lane_name in known else {}
+        starts, why = change_starts(a.root, a.change, lanes(a.root)[0], load(a.root)[0])
         kept = [k for k in QUALITY if k in starts and values[k] == starts[k]]
         for key in QUALITY:
             if key not in kept:
                 set_key(a.root, key, values[key])
         print(f"recorded the quality decisions of {a.change} as the project defaults")
         if kept:
-            print(f"left out (lane {lane_name} starting values, not project defaults): "
-                  f"{', '.join(kept)}")
+            print("left out (the change's starting values, not project defaults): "
+                  + "; ".join(f"{k} ({why[k]})" for k in kept))
     return 1 if problems and a.command not in ("show", "table", "set") else 0
 
 

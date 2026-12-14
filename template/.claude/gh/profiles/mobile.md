@@ -85,7 +85,7 @@ Design part 1, topic 4:
 | unit | XCTest/Swift Testing, JUnit (+ Robolectric), Jest, `flutter test` on `domain` and `presentation` | `tests.coverage_domain`, `tests.mutation` (muter, PIT, Stryker, mutation_test) |
 | component | view tests of single screens with faked ports: ViewInspector or XCUITest on a screen host, Compose UI tests, React Native Testing Library, Flutter widget tests; behaviour, queried by accessibility label or role | per test plan; scenario IDs apply |
 | snapshot | swift-snapshot-testing, Paparazzi or Roborazzi, Flutter goldens; per screen, state, font scale and dark mode | baselines only after approval (below) |
-| E2E | Maestro, Detox, XCUITest, Espresso, Patrol on a simulator/emulator against the backend in Docker or a mock server | when `stages.autotests = yes`; scenario IDs apply |
+| E2E | Maestro (the default), or Detox, XCUITest, Espresso, Patrol, on a simulator/emulator against the backend in Docker or a mock server | when `stages.autotests = yes`; scenario IDs apply |
 | accessibility | the platform's accessibility audit in UI tests | no failures on key screens |
 | performance | startup time, frame drops on lists, app size, memory | when `stages.load = yes` |
 
@@ -94,6 +94,16 @@ step with the driver's own means (a screenshot command, test attachments, or `xc
 booted screenshot` / `adb exec-out screencap`) and writes the same `$EVIDENCE_DIR/<scenario-id>/`
 folder and `evidence.json` as web (`profiles/web.md`, *Test levels*); the app log of the run
 goes into its `console` and `network` lists (`.claude/gh/rules/mobile/runtime-health.md`).
+
+**Maestro** is the main driver unless design chose another one. A flow is a YAML file per
+scenario in the `autotests` paths (`appId` at the top, the scenario ID in a comment or a tag),
+the commands after `---`. After each WHEN and THEN step the flow runs `takeScreenshot` with the
+step's file name, e.g. `- takeScreenshot: 01-when-<what>`; Maestro writes the pictures into the
+run's artifact folder (`maestro test --test-output-dir=<dir>`), and `--format junit` gives a
+report. The app log is recorded beside the run by the `make autotests` recipe: `adb logcat` on Android and `xcrun simctl spawn booted log stream` on iOS, then a small
+script copies the screenshots into `$EVIDENCE_DIR/<scenario-id>/` and writes `evidence.json`
+with the crashes and errors found in the log. Another driver does the same with its own
+screenshot command and the same log sources.
 
 **Snapshot baselines are the exception to "every new test fails first"** (same rule as
 `web.md`): recorded only after the owner approved the screen (G2 prototype or a checkpoint),
@@ -108,8 +118,10 @@ does not count them as new tests.
   Docker (or a contract mock server), on the JVM or a simulator.
 - `stages.security`: the security step with `.claude/gh/rules/mobile/security.md` and
   `.claude/gh/rules/mobile/secure-storage.md`; MobSF static scan.
-- `stages.autotests`: **black-box E2E through the UI** on a simulator/emulator (Maestro,
-  Detox, XCUITest, Espresso), written by `autotest-writer` from the specs.
+- `stages.autotests`: **black-box E2E through the UI** on a simulator/emulator (Maestro by
+  default; Detox, XCUITest, Espresso, Patrol), written by `autotest-writer` from the specs.
+  **On by default** for a change that touches this component (lanes S and Q: off; the owner
+  turns it off at G2 or with `project.ui_autotests = off`).
 - `stages.load`: **performance budgets**: cold start time, frame time on the key lists
   (no janky frames above the budget), app download size, memory; measured with XCTest metrics
   / Macrobenchmark / Flutter DevTools on a reference device or emulator.

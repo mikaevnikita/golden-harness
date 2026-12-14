@@ -19,6 +19,8 @@ artifacts:
       Q (quick: a small low-risk change with a time budget), M (feature in an existing
       system), L (new project or large feature), or a team lane from
       `python3 -I .claude/gh/scripts/gh_quality.py lane list`.
+      Under `## Components`, name the components the change touches (names from
+      .claude/gh/PROJECT.md → Components); a web, mobile or desktop one starts UI E2E tests on.
       No technology names. Use the terms from openspec/glossary.md when it exists.
     requires: []
 
