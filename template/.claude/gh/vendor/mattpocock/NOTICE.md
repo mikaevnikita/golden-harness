@@ -10,13 +10,13 @@ notice are ours. Update by re-vendoring from a new pinned commit, never by editi
 
 | Here | Upstream | Use in the workflow |
 |---|---|---|
-| `plugins/mattpocock/skills/grilling/` | `skills/productivity/grilling/` | interview primitive (`/wf-shape`) |
-| `plugins/mattpocock/skills/grill-with-docs/` | `skills/engineering/grill-with-docs/` | main shape interview; `/wf-shape` loads `grilling` + `domain-modeling` directly |
+| `plugins/mattpocock/skills/grilling/` | `skills/productivity/grilling/` | interview primitive (`/gh-shape`) |
+| `plugins/mattpocock/skills/grill-with-docs/` | `skills/engineering/grill-with-docs/` | main shape interview; `/gh-shape` loads `grilling` + `domain-modeling` directly |
 | `plugins/mattpocock/skills/grill-me/` | `skills/productivity/grill-me/` | interview for decisions outside code |
 | `plugins/mattpocock/skills/domain-modeling/` | `skills/engineering/domain-modeling/` | `GLOSSARY.md`, ADR format |
 | `plugins/mattpocock/skills/diagnosing-bugs/` | `skills/engineering/diagnosing-bugs/` | lane S, triage of verify failures |
 | `plugins/mattpocock/skills/tdd/` | `skills/engineering/tdd/` | reference for `test-writer`, `implementer` |
-| `plugins/mattpocock/skills/codebase-design/` | `skills/engineering/codebase-design/` | reference for `/wf-design` |
+| `plugins/mattpocock/skills/codebase-design/` | `skills/engineering/codebase-design/` | reference for `/gh-design` |
 | `reference/code-review/` | `skills/engineering/code-review/` | not enabled; adapted into the `reviewer` agent (needs an issue tracker upstream) |
 | `reference/to-tickets/` | `skills/engineering/to-tickets/` | not enabled; its rules are in `openspec` `rules.tasks` |
 

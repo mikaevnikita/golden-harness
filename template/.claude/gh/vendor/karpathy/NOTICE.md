@@ -7,5 +7,6 @@
   (`"license": "MIT"`). The upstream repository has no separate LICENSE file at this commit.
 
 `SKILL.md` (from `skills/karpathy-guidelines/SKILL.md`) and `README.md` are copied unchanged.
-The skill is **not enabled** as a plugin: its four principles are merged into `CLAUDE.md`
-section 1 (see the mapping there). This copy is kept as the source for that text.
+The skill is **not enabled** as a plugin: its four principles are merged into rules 1-4 of
+`.claude/gh/WORKFLOW.md` section 1 (a comment there names the source). This copy is kept as
+the source for that text.

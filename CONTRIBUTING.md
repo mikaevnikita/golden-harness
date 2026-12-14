@@ -8,19 +8,47 @@ Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welc
   profiles, rule packs, skills, agents, hooks and scripts.
 - `skills/gh-setup/` and `bin/golden-harness` are installed once per machine by `install.sh`.
 - `template/.claude/gh/vendor/` holds third-party skills. Never edit them in place: re-vendor
-  from upstream and update the commit in their `NOTICE.md`. After re-vendoring, read the new
-  files, then refresh the manifest of their sha256 sums and check it from the repository root:
+  them from upstream (below).
 
-  ```bash
-  python3 template/.claude/gh/scripts/vendor_check.py write
-  python3 template/.claude/gh/scripts/vendor_check.py check
-  ```
+## Re-vendoring a third-party skill
 
-  CI runs `check`: it fails when a vendored file was added, removed or changed without
-  `MANIFEST.sha256`, and when vendored files or our own agents and skills hold invisible or bidi
-  Unicode, a download piped into a shell, a long base64 run, a `.mcp.json` or `hooks.json`
-  file, or a symbolic link. A match that is fine goes into `ALLOW` in the script, with its
-  reason.
+`template/.claude/gh/vendor/SOURCES.json` records, per vendor folder, the upstream, the paths
+it takes (`from` upstream, `to` in the folder, excluded globs) and the pinned commit of each.
+`vendor_update.py` does the update. It is for this repository only and refuses to run in a
+project the workflow is installed in. From the repository root:
+
+```bash
+# see what would change, write nothing
+python3 template/.claude/gh/scripts/vendor_update.py mattpocock https://github.com/mattpocock/skills <commit> --dry-run
+# do it
+python3 template/.claude/gh/scripts/vendor_update.py mattpocock https://github.com/mattpocock/skills <commit>
+```
+
+1. It fetches the upstream at `<commit>` into a temporary folder (a URL or a local clone).
+2. It prints the added, removed and changed files, and what was left out (excluded files,
+   symbolic links).
+3. It scans the old and the new copy with `vendor_check.py` and prints only the findings that
+   are new. When `skillspector` is on your `PATH`, it also runs `skillspector scan --no-llm` on
+   each skill folder, old and new, and prints its new findings. SkillSpector is never required.
+4. Without `--dry-run` it writes the files, puts the new commit in `SOURCES.json`, in the
+   vendor's `NOTICE.md` and in `template/.claude/THIRD_PARTY.md`, and rewrites
+   `MANIFEST.sha256`.
+
+A vendor pinned at more than one commit (Trail of Bits) is updated part by part:
+`--only plugins/sharp-edges plugins/fp-check`. Then:
+
+- read every added and changed file in full; a new finding is either fixed upstream, left out
+  with an `exclude` glob, or, when it is fine, added to `ALLOW` in `vendor_check.py` with its
+  reason;
+- check by hand what the script does not know: version numbers in `NOTICE.md` and
+  `THIRD_PARTY.md`, and the "how the workflow uses it" notes;
+- run `python3 template/.claude/gh/scripts/vendor_check.py check`.
+
+A new vendor folder, or a new path in one, is added to `SOURCES.json` by hand first. CI runs
+`vendor_check.py check`: it fails when a vendored file was added, removed or changed without
+`MANIFEST.sha256` (`vendor_check.py write` refreshes it), and when vendored files or our own
+agents and skills hold invisible or bidi Unicode, a download piped into a shell, a long base64
+run, a `.mcp.json` or `hooks.json` file, or a symbolic link.
 
 ## Trying a change
 

@@ -13,7 +13,7 @@ that three `references` symlinks (`skills/{securability-engineering,securability
 CI and examples were not vendored.
 
 **Not enabled as plugins.** The workflow reads these files as a method through the security
-kits (`.claude/wf/security-kits.md`); frontmatter tool grants and agent definitions here have
+kits (`.claude/gh/security-kits.md`); frontmatter tool grants and agent definitions here have
 no effect. Vetted before vendoring (2026-12-13): every file read; no hooks, MCP servers,
 scripts or hidden instructions. Active-testing sections (live requests, brute force, ZAP/Burp
 active scans, garak, prompt-injection runs), the OpenCRE web lookup and the `ssrf-protect`
@@ -21,4 +21,5 @@ install hint are not followed (rules in the kit catalogue). Known upstream defec
 `plays/code-review-security.md` and the PRD skill cite ASVS 4 chapter numbers against ASVS 5
 files — use the chapter titles, not the numbers.
 
-To update: copy the newer plugin folders, read them in full, update the commit above.
+To update: `vendor_update.py owasp <upstream> <commit>` in the golden-harness repository (see
+its CONTRIBUTING.md), then read the new files in full.
