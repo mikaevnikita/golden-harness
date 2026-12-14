@@ -67,10 +67,10 @@ repository, `golden-harness uninstall` on the machine.
 
 ```mermaid
 flowchart LR
-    T([idea or ticket]) --> S["<b>shape</b><br/>interview, edge cases,<br/>acceptance criteria and checks"]
+    T([idea or ticket]) --> S["<b>shape</b><br/>interview, edge cases,<br/>acceptance criteria<br/>and checks in plain words"]
     S -->|"you approve"| D["<b>design</b><br/>stack, architecture,<br/>contract, test plan,<br/>work plan"]
-    D -->|"you approve"| B["<b>build</b><br/>TDD per task · review<br/>security · autotests · load"]
-    B --> V["<b>verify</b><br/>acceptance · autotests<br/>performance"]
+    D -->|"you approve"| B["<b>build</b><br/>TDD in parallel waves<br/>review ∥ security<br/>autotests ∥ load"]
+    B --> V["<b>verify</b><br/>acceptance · autotests<br/>performance<br/>(release texts drafted meanwhile)"]
     V -->|"findings: you approve a fix plan"| B
     V --> R["<b>release</b><br/>living docs,<br/>one clean commit"]
     R -->|"you review the code"| P([pull request])
@@ -78,16 +78,22 @@ flowchart LR
 
 - **You decide, the agents do the work.** Three approvals per change: the acceptance criteria
   and their checks, then the design and the work plan on one card, then the whole diff, once. Everything in between runs on its own.
-- **Agents with narrow jobs.** 12 subagents: `test-writer` writes the tests, `implementer` makes
-  them pass and never touches tests, `reviewer` and `security-auditor` only write reports.
-- **Nothing waits that does not have to.** While you read a gate, agents draft the next stage
-  (design and test plan, the skeleton, the release texts); review and security run side by side.
+- **Agents with narrow jobs.** 14 subagents: `test-writer` writes the tests, `implementer` makes
+  them pass and never touches tests, `reviewer` and `security-auditor` only write reports,
+  `skeleton-builder` and `planner` write the skeleton and the plans so the main session keeps
+  its context for you.
+- **Nothing waits that does not have to.** Tasks that share no file are built in parallel
+  waves, each agent held to its own task's files. While you read a gate, agents draft the next
+  stage (design and test plan, the skeleton, the release texts); the gate's checks, review and
+  security, autotests and load all run side by side.
 - **Hooks and gates enforce the order.** A path guard lets each stage write only its own files.
   Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation, spec
   validation. "Done" means the gate is green.
-- **Size-aware.** A small fix does not get the full ceremony: `/gh-fix` takes a bug or a slow
-  query through a short lane with its own small plan, and lane Q builds a small feature in
-  about an hour; your own lanes go in `defaults.ini`.
+- **Size-aware.** Four lanes: **S** for a bug or a slow query (`/gh-fix`, a short plan), **Q**
+  for a small feature in about an hour (one round of questions, at most 8 scenarios, checked
+  by a script), **M** for new behaviour, **L** for a new project or a large feature (parallel
+  waves, a checkpoint after the first one). Your own lanes go in `defaults.ini`; none of them
+  can drop the minimum: your approvals, RED → GREEN, the gate, one review, a clean branch.
 
 ## Features
 
@@ -120,7 +126,7 @@ lint suppressions and `--no-verify`.
 
 ### 🚦 Machine gates
 Lint, types, architecture contracts, coverage per layer and mutation testing of the domain,
-run by `make` after every task.
+run by `make` after every task, all at the same time.
 
 </td>
 <td valign="top">
@@ -186,6 +192,29 @@ for chat, documents and commits, and optional [Plannotator](https://github.com/b
 </td>
 </tr>
 <tr>
+<td valign="top">
+
+### ✅ Acceptance in plain words
+You approve 10–20 acceptance criteria with their checks in plain language and mark the ones
+that must have tests. Gates map every check to a scenario, a test-plan row and a test.
+
+</td>
+<td valign="top">
+
+### ⚡ Parallel by default
+Tasks are grouped into waves that share no file; test-writers, then implementers, run at once.
+The path guard keeps each agent to its own task, even through the shell.
+
+</td>
+<td valign="top">
+
+### ⏱️ Where the time goes
+Every stage and every agent run is timed in `timing.md`; `/gh-status` shows the totals, so a
+slow step is visible after the first change.
+
+</td>
+</tr>
+<tr>
 <td colspan="3" valign="top">
 
 ### 🏆 Borrowed from the best, with credit
@@ -215,6 +244,7 @@ one-command update and removal.
 | Scenario → test traceability check | ✅ | — | — | — | — | — | — |
 | Security audit with verified findings | ✅ | — | — | — | — | — | — |
 | Autotests and load tests as stages | ✅ | — | — | ◐ | — | — | — |
+| Parallel agents held to their own files | ✅ | — | — | — | ◐ | — | — |
 | Clean PR without workflow files | ✅ | — | — | — | — | — | — |
 | Model chosen per step | ✅ | — | — | — | ◐ | — | — |
 | Profiles beyond backend, domain rule packs | ✅ | — | — | — | — | — | — |
@@ -227,21 +257,34 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
-## What's new in 2.0 (upgrading from 1.x)
+## What's new in 2.x (upgrading from 1.x)
 
-- **One way to install.** The workflow always stays on your machine: its files are listed in
-  `.git/info/exclude`, its hooks go to `settings.local.json`, and `.gitignore` is not touched.
-  The "for the whole team" mode and the workflow's own CI file are gone.
-- **Upgrading a team install.** Run `golden-harness update`, then `/gh-setup update` in the
-  repository. It moves the install to the local one; if workflow files are already in git, it
-  prints a `git rm -r --cached …` command. Nothing leaves git unless you agree; that runs as a
-  commit of its own.
-- **One branch per change**, from `/gh-shape` to the PR, named the team's way
-  (`feature/<change>` by default). No separate working branch or clean copy.
-- **Squash before the final approval.** `/gh-release` squashes the branch into one commit, and
-  you review that commit at G4. Push and PR come after.
-- **No workflow traces in the product.** No `GH_*` variables in your `Makefile`, no `RT:` IDs
-  in tests (the test plan maps them), ADRs written for colleagues; `gate-traces` checks it.
+**2.0: local only, one branch, a clean product.**
+- The workflow always stays on your machine: its files are listed in `.git/info/exclude`, its
+  hooks go to `settings.local.json`, `.gitignore` is not touched. The team mode and the
+  workflow's own CI file are gone. Upgrading a team install: `golden-harness update`, then
+  `/gh-setup update`; if workflow files are in git it prints a `git rm -r --cached …` command
+  and runs nothing without your yes.
+- One branch per change, from `/gh-shape` to the PR (`feature/<change>` by default). The agent
+  squashes it into one commit before your final review; push and PR come after.
+- No workflow traces in the product: no `GH_*` in your `Makefile`, no `RT:` IDs in tests, ADRs
+  written for colleagues; `gate-traces` checks it.
+
+**2.1: three approvals in plain words.**
+- `acceptance.md` at the first approval: criteria and their checks in plain language, the
+  mandatory ones marked by you. The test plan is built from them.
+- Three approvals per change: acceptance (G1), design and plan on one card (G2), the code (G4).
+- One review pass; the gates check the fixes. Legal document fixes during build through
+  `gh_phase.py amend`, so the agent no longer moves stages back by hand.
+- Lanes in `lanes.ini` with the new quick lane Q and lanes of your own.
+
+**2.2: parallel work.**
+- Gate checks run at the same time on any `make`.
+- Task waves: tasks that share no file run in parallel; the guard holds each agent to its task.
+- Review and security side by side with one fix round; drafts written while you read a gate;
+  the skeleton built as soon as the stack is chosen; release texts drafted during verify.
+- `skeleton-builder` and `planner` keep the main session small; the interview is saved to a file.
+- Every stage and agent run is timed.
 
 ## FAQ
 
@@ -276,7 +319,8 @@ for each ecosystem.
 <summary><b>Isn't this too heavy for a small fix?</b></summary>
 
 Every change gets a lane by size. A bug or a slow query goes through `/gh-fix`: a short plan,
-a test that fails on the current code, the fix, review. The full cycle is for new behaviour.
+a test that fails on the current code, the fix, review. A small feature takes lane Q, about an
+hour. The full cycle is for new behaviour.
 </details>
 
 <details>
@@ -291,6 +335,7 @@ overturn them. New libraries and tools need your "yes" first.
 <summary><b>How much does it cost in tokens?</b></summary>
 
 More than chatting with one agent, since review, security and verification are separate agents.
+Parallel waves save time, not tokens: each agent reads its own context.
 The `economy` preset puts Sonnet and Haiku on most steps and keeps context windows small
 (main session 200k, agents 100k); `max` uses the strongest models.
 Security, autotests and load tests are switched on per change, when you approve its test plan.
