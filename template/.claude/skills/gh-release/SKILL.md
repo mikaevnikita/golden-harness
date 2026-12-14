@@ -5,8 +5,16 @@ disable-model-invocation: true
 ---
 
 Precondition: `.claude/phase` is `release` and the latest `docs/verify/<name>/round-N/summary.md`
-is PASS (or the owner accepted what remains). Otherwise stop. Base branch: the one the PR goes
-to (ask if it is not `main`).
+is PASS (or the owner accepted what remains). Base branch: the one the PR goes to (ask if it
+is not `main`).
+
+**Verify has not run** (the stage is `verify` or a finished `build:*`, and there is no
+`docs/verify/<name>/round-N/`): never offer to skip it. Ask once with `AskUserQuestion`:
+"Full verify (Recommended)" — every approved checker and `gate-verify`, as `/gh-verify`
+describes; "Fast verify" — `make -f .claude/gh/gh.mk gate-trace` only (every scenario has a
+test), for an owner in a hurry. Then `printf 'verify\n' > .claude/phase`, do the
+`/gh-verify` steps in the chosen form and, on PASS, continue here. Any other stage: stop and
+say which stage we are in.
 
 Documents (living docs) are in the documents language (`owner.documents`); the commit, the PR
 title and description and CHANGELOG in the commits language (`owner.commits`, English when
@@ -37,8 +45,13 @@ written in (`.claude/gh/defaults.ini`).
    behaviour with the expected answer, stop); UI profiles — the start command and URL (or the
    build to install) plus **screenshots or a short video of each new flow**, saved in
    `docs/release/<name>/media/`; `game` — a build and what to try; `smart-contract` — the
-   commands on a local fork or testnet. Run them yourself first; put them in `pr.md` and the
-   card.
+   commands on a local fork or testnet. **The first command reproduces the spec's example
+   exactly**: pass the parameters that make it deterministic (a seed, a fixed clock, the
+   simulated failure rate set to 0 or to the example's value, the example's input), so the
+   owner sees the same numbers as the scenario in the delta spec — never the defaults when
+   they differ (e.g. 10 % random refusals). Other settings (the defaults, a bigger run) go on
+   a second line, saying what changes. Run them yourself first and check the output matches
+   the spec; put them in `pr.md` and the card.
 6. **Commit and PR text** — write `docs/release/<name>/pr.md`: "Try it" (for the owner only),
    then the **one commit** of the PR and the PR description, both in the commits language:
    - **Commit**: one Conventional Commit for the whole PR, so the history stays clean whatever

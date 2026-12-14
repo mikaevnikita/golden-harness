@@ -52,6 +52,13 @@ recommended answer) and `mattpocock:domain-modeling` (glossary and ADR formats).
 project: the glossary is `openspec/glossary.md`; decisions that come up are written as
 **drafts** in `openspec/changes/<name>/notes/adr-drafts.md` — they become ADRs in design.
 
+**Where shape notes go.** Everything you jot down in shape lives in the change's
+`openspec/changes/<name>/notes/` folder: `notes/task.md` (what the task says for this change,
+your summary of it), `notes/interview.md` (questions, answers, what the task already
+answered), `notes/for-design.md`, `notes/adr-drafts.md`. Never write notes into
+`.claude/gh/PROJECT.md`: its *Task* and *Domain notes* are filled only by
+`.claude/gh/bootstrap.md` on the first run, and the guard refuses that file in shape.
+
 **Shape asks only WHAT and WHY, never HOW.** Every question is about behaviour the owner or a
 user of the service can see: rules, limits, who may do what, what the user gets in each case.
 Never ask about tables, columns, the DB schema, indexes, locks, endpoints and their paths,
@@ -143,15 +150,17 @@ every question through `AskUserQuestion`:
 - **worker**, **smart-contract**: the profile's extra questions (delivery and retries as the
   business sees them; who may call what, what may never happen to funds).
 - **Domain packs**: when the task moves money or touches a chain, propose the matching packs
-  from `.claude/gh/rules/domain/` (`.claude/gh/rules/README.md`) in one `AskUserQuestion`; after "yes" add their
-  import lines to `.claude/gh/PROJECT.md` → *Rule packs* and run `python3 -I .claude/gh/scripts/gh_models.py apply`
-  (reviewer and security-auditor move to the domain model). Their rules turn into questions of the second
+  from `.claude/gh/rules/domain/` (`.claude/gh/rules/README.md`) in one `AskUserQuestion`; after "yes" write their
+  import lines to `notes/packs.md` (the guard keeps `.claude/gh/PROJECT.md` closed in shape; `/gh-design`
+  moves them into *Rule packs* first thing and runs `gh_models.py apply`, so reviewer and
+  security-auditor move to the domain model). Their rules turn into questions of the second
   pass (for example rounding, refunds, the moment a transfer is final).
 - **Security kits**: read `.claude/gh/security-kits.md` and match each kit's *Propose when*
   against the requirements, the components' profiles and the domain packs. Propose the matching
   kits not yet in `.claude/gh/PROJECT.md` → *Security kits* in one `AskUserQuestion` (`multiSelect`, each
   option: the kit, what it adds, why this task needs it; nothing matches → no question). After
-  "yes": one line per kit in *Security kits* and the kit's sources in *Approved stack* (rule 5).
+  "yes": one line per kit, and the kit's sources, in `notes/packs.md`; `/gh-design` moves them into
+  *Security kits* and *Approved stack* (rule 5).
   A kit whose tools are not installed (e.g. Slither) names them; they are approved in design
   with the stack. Kits only add methods to build:security; they never enable a plugin or a hook.
 

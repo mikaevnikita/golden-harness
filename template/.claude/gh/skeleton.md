@@ -42,7 +42,8 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    `GH_COVERAGE_DOMAIN ?= 100`, so it runs without the workflow too). Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
    suffix), the local start and how to try each component (G4 "Try it" is built from it; the
-   profile's *Try it / Demo*), for UI components the visual-regression, axe and performance
+   profile's *Try it / Demo*; keep the switches that make a run deterministic — seed, simulated
+   failure rate, fixed clock — so "Try it" can reproduce a spec example), for UI components the visual-regression, axe and performance
    budget checks inside `test` (or `loadtests` when `stages.load` holds the budgets),
    *Autotests* and *Load tests* (how the service starts in Docker from a clean state;
    topology) and *Release exclusions* (project-specific paths, the file size limit). A tool

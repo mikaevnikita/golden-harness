@@ -29,8 +29,33 @@ check it against the diff, the log and a gate you run yourself before marking an
 **Rulings.** Small calls you make without the owner — an ambiguity a sensible builder settles
 without changing what gets built, a refused review finding, an order of tasks — go one line
 each into `<change dir>/notes/rulings.md` (`R<k>: <date> <stage> — <the call> — <why>`) instead
-of a question. Anything that changes behaviour, the contract, the plan or a threshold is not a
-ruling: ask. The rulings are listed on the G3 and G4 cards so the owner can overturn them.
+of a question. Anything that changes behaviour, the contract, the plan, a threshold or the
+stack is not a ruling: ask. The rulings are listed on the G3 and G4 cards so the owner can
+overturn them.
+
+**A linter or type-checker rule that clashes with the design is a ruling, not an owner
+question** (never ask the owner about rule codes). Settle it, then record it:
+- *rename to satisfy the rule* when the name is not part of the contract — e.g. ruff N818
+  wants an `Error` suffix on an exception the design named `InsufficientFunds` → `InsufficientFundsError`
+  (update `design.md` notes only if a later reader would look for the old name);
+- *a rule exception for one folder* when the rule does not fit that code — e.g. S311 for a
+  seeded `random` in a simulator, S603 for `subprocess` in autotests: write an ADR
+  (`openspec/adr/`, why the rule does not apply there) and a line in
+  `.claude/gh/suppressions.txt` citing it (`sim/*   # ADR-0007: seeded random, not crypto`),
+  then the subagent adds the inline suppression in that folder. Suppressions still need an
+  ADR; there is no other way past the guard. If the guard refuses the ADR or the
+  `suppressions.txt` line in this stage, never work around it: put the ruling with the ADR
+  text in `notes/rulings.md` and tell the owner it is blocked (one line, plain words, no rule
+  codes);
+- *the same fix in a protected interface* (the name sits in `.claude/protected-interfaces.txt`):
+  the rename is still a ruling, but `implementer` may not make it — `printf
+  'build:scaffold\n' > .claude/phase`, `domain-scaffolder` makes the rename only, then back
+  to the stage you were in;
+- *a library already in the approved stack* (`.claude/gh/PROJECT.md` → *Approved stack*, or
+  already installed as a dependency of one) — e.g. reading YAML with the parser a test tool
+  already pulls in — instead of adding a new one.
+What changes behaviour, the contract (a renamed field or error code in `api/openapi.yaml`)
+or the stack (a new dependency) still goes to the owner.
 
 Resume from the stage in `.claude/phase`. `$ARGUMENTS` picks the task (iteratively), else the
 first unchecked task in `tasks.md`.
@@ -165,6 +190,11 @@ invariant check. No full run here — that is verify.
 
 ## Done (T11)
 
-`printf 'verify\n' > .claude/phase`. Card: tasks done, review and security verdicts with
-report paths, what e2e wrote, the rulings so far (count, file), next command `/gh-verify`. Lane S: what differs is in
-`/gh-fix` section A.
+`printf 'verify\n' > .claude/phase`. One line in chat (tasks done, review and security
+verdicts with report paths, what e2e wrote, the rulings so far: count, file), then **go
+straight on with verify**: read `.claude/skills/gh-verify/SKILL.md` and do its steps in this
+session. T11 and T12 are automatic: do not stop to ask the owner anything between the last
+approved build stage and the verify card, and never ask whether to commit first — nothing is
+committed mid-pipeline; the working branch is committed at release (`/gh-release` step 2).
+The owner's next stop is the verify card (PASS → `/gh-release`, or G3). Lane S: what differs
+is in `/gh-fix` section A.

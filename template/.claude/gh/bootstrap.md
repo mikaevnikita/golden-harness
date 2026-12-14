@@ -156,6 +156,9 @@ the mode: `local` — nothing of the workflow is committed, Claude Code settings
    is missing; for `.docx`, `pandoc -t gfm`), checked against the original for tables and
    numbers, and also listed read-only. `.claude/gh/PROJECT.md` → *Task* names both; every
    later stage and subagent reads `.claude/gh/task.md`, in parts, never the PDF again.
+   *Task* and *Domain notes* of `PROJECT.md` are written here, on the first run only (the
+   guard refuses `PROJECT.md` in shape): later notes about a task or a change go to
+   `openspec/changes/<name>/notes/` (`/gh-shape`).
 
 Then `printf 'idle\n' > .claude/phase` and go on with the `/gh-shape` start. The stack, layout,
 commands and CI are not decided here: the stack is chosen (new) or confirmed (adopted) in

@@ -42,7 +42,10 @@ asked as described in section 0 (`terminal`) or as `:::question` blocks in the d
 
 **G4 also has "Try it"**: 2–5 copy-pasteable commands from a clean checkout that show the
 change working (start the service, one request per new behaviour with the expected answer,
-stop), taken from `.claude/gh/PROJECT.md` → *Commands* and checked by you before the card. Other profiles
+stop), taken from `.claude/gh/PROJECT.md` → *Commands* and checked by you before the card.
+The first command reproduces the spec's example exactly (with the parameters that make it
+deterministic: seed, rates, inputs), so the numbers match the scenario; other settings
+follow on a second line. Other profiles
 show what their *Try it / Demo* says: for UI components the start command and URL (or the
 build) plus screenshots or a short video of each new flow; for a game a build to play; for a
 smart contract the commands on a local fork or testnet.

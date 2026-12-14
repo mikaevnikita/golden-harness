@@ -18,6 +18,10 @@ Preconditions, by the current stage:
   Uncheck the tasks the change reopens.
 - anything else: stop and say which stage we are in.
 
+**First, in part 1:** if shape left `notes/packs.md`, move its lines into `.claude/gh/PROJECT.md`
+(*Rule packs* import lines, *Security kits*, kit sources in *Approved stack*) and run
+`python3 -I .claude/gh/scripts/gh_models.py apply`.
+
 Read `WORKFLOW.md`, `.claude/gh/PROJECT.md`, **the profile of every component the change touches**
 (`.claude/gh/profiles/<profile>.md`), the enabled rule packs, the accepted proposal and delta
 specs, `notes/wireframes/` and `notes/gdd.md` when shape wrote them, `openspec/glossary.md`,

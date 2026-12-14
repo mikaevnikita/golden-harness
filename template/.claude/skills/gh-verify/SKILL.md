@@ -6,6 +6,10 @@ disable-model-invocation: true
 
 Precondition: `.claude/phase` is `verify` and every task in `tasks.md` is `[x]`. Otherwise stop.
 
+`/gh-build` runs these steps itself right after the last approved build stage (T11), so the
+owner normally never types `/gh-verify`; it is here for a resume or a rerun. Never ask the
+owner whether to commit before verifying: nothing is committed until release.
+
 1. N = the next free `docs/verify/<name>/round-N/`. Record the commit
    (`git rev-parse --short HEAD`, plus "dirty" if the tree has changes).
 2. Approved stages: `python3 -I .claude/gh/scripts/trace_check.py stages --change <name>`. Read the
@@ -20,6 +24,10 @@ Precondition: `.claude/phase` is `verify` and every task in `tasks.md` is `[x]`.
    - `check-autotests` → `autotests.md` (if `autotests` approved);
    - `check-perf` → `perf.md` (if `load` approved).
    For a stage not approved, write its file yourself: `skipped by owner, G2b`.
+   **Fast verify** (only when the owner chose it at `/gh-release`): no checkers and no
+   `gate-verify`; run `make -f .claude/gh/gh.mk gate-trace` (every scenario has a test) into
+   `trace.log`, write each other file as `skipped by owner, fast verify`, and say so on top of
+   `summary.md`.
    Autotests and load use separate Docker Compose project names so they do not collide. A
    perf target missed while autotests were running is rerun alone before it counts as FAIL.
 4. Meanwhile run the quality gate yourself: `make -f .claude/gh/gh.mk gate-verify` (gate-task + the full domain

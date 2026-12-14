@@ -4,13 +4,51 @@ import io
 import os
 import shutil
 import sys
+import re
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh_quality  # noqa: E402
 
-TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "defaults.ini")
+# The installed .claude/gh/ next to this script. In a project its defaults.ini is recorded at
+# G2b and its commands.mk is filled by the skeleton, so the tests never use their values.
+GH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+# The template's commands.mk as shipped (same targets, same `$(gh-todo)` stub).
+STUB_COMMANDS = """.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
+
+gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first G2a)"; exit 1
+
+build:        ## build the service image
+\t$(gh-todo)
+lint:         ## lint + format check
+\t$(gh-todo)
+types:        ## type check
+\t$(gh-todo)
+arch:         ## architecture (layer) contracts
+\t$(gh-todo)
+test:         ## all tests; coverage per layer, domain 100 % line + branch
+\t$(gh-todo)
+test-fast:    ## unit tests of the affected code
+\t$(gh-todo)
+mutate:       ## mutation testing of the whole domain, score >= 60 %
+\t$(gh-todo)
+mutate-incr:  ## mutation testing of changed domain files, score >= 60 %
+\t$(gh-todo)
+autotests:    ## service in Docker from a clean state + black-box autotests
+\t$(gh-todo)
+loadtests:    ## production-like topology + load scenarios + invariant check
+\t$(gh-todo)
+"""
+
+
+def pristine_defaults():
+    """The installed defaults.ini with every value emptied: its sections, keys and comments as
+    shipped, without what /gh-setup, the first /gh-shape and G2b have recorded since."""
+    with open(os.path.join(GH_DIR, "defaults.ini"), encoding="utf-8") as f:
+        text = f.read()
+    return re.sub(r"^([A-Za-z0-9_-]+\s*=)[^;\n]*", r"\1 ", text, flags=re.M)
 FULL = """## Quality decisions
 
 | Key | Value | Why |
@@ -35,7 +73,7 @@ class QualityTest(unittest.TestCase):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
         os.makedirs(os.path.join(self.root, ".claude/gh"))
-        shutil.copy(TEMPLATE, os.path.join(self.root, gh_quality.DEFAULTS_FILE))
+        self.write(gh_quality.DEFAULTS_FILE, pristine_defaults())
 
     def write(self, rel, text):
         path = os.path.join(self.root, rel)
@@ -233,11 +271,16 @@ loadtests:
         self.assertIn("make contract", self.run_cmd("stubs")[1])
 
     def test_template_commands_are_all_stubs(self):
-        shutil.copy(os.path.join(os.path.dirname(TEMPLATE), "commands.mk"),
-                    os.path.join(self.root, gh_quality.COMMANDS_FILE))
+        self.write(gh_quality.COMMANDS_FILE, STUB_COMMANDS)
         out = self.run_cmd("stubs")[1]
         for t in ("build", "lint", "types", "arch", "test", "test-fast", "mutate-incr"):
             self.assertIn(f"make {t} is", out)
+
+    def test_installed_commands_define_every_stub_target(self):
+        with open(os.path.join(GH_DIR, "commands.mk"), encoding="utf-8") as f:
+            installed = gh_quality.recipes(f.read())
+        targets = {t for t in gh_quality.recipes(STUB_COMMANDS) if not t.startswith(".")}
+        self.assertLessEqual(targets, set(installed))
 
     def test_fintech_values_below_built_in_are_noted_before_recording(self):
         self.write(".claude/gh/PROJECT.md", self.PACKS.format(extra="@rules/domain/fintech/money-ledger.md\n"))
@@ -256,6 +299,29 @@ loadtests:
         self.assertEqual(gh_quality.pr_branch({}, "add-pay"), "pr/add-pay")
         self.assertEqual(gh_quality.pr_branch({"project.branch": "feat/<name>"}, "add-pay"),
                          "feat/add-pay")
+
+
+class InstalledFilesTest(unittest.TestCase):
+    """The tests pass in a project whose defaults.ini is recorded and commands.mk is filled."""
+
+    def test_quality_tests_ignore_the_projects_filled_files(self):
+        gh = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, gh)
+        with open(os.path.join(GH_DIR, "defaults.ini"), encoding="utf-8") as f:
+            recorded = f.read()
+        for key, value in (("chat", "ru"), ("kind", "new"), ("mutation", "40"),
+                           ("security", "no"), ("load", "yes"), ("preset", "economy")):
+            recorded = re.sub(rf"^{key}\s*=", f"{key} = {value}", recorded, count=1, flags=re.M)
+        with open(os.path.join(gh, "defaults.ini"), "w", encoding="utf-8") as f:
+            f.write(recorded)
+        with open(os.path.join(gh, "commands.mk"), "w", encoding="utf-8") as f:
+            f.write(QualityTest.REAL.replace("$(gh-todo)", "pytest -q"))
+        result = unittest.TestResult()
+        with mock.patch(f"{__name__}.GH_DIR", gh):
+            unittest.defaultTestLoader.loadTestsFromTestCase(QualityTest).run(result)
+        self.assertEqual([str(t) for t, _ in result.failures + result.errors], [])
+        self.assertGreater(result.testsRun, 10)
+
 
 if __name__ == "__main__":
     unittest.main()

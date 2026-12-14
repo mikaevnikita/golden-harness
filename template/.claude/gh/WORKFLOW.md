@@ -226,7 +226,7 @@ stage.
 | `/gh-design` part 1 | `design` | the stack per component (first change: language, then each slice of the profile with options, pros and cons, asked interactively), domain model, interface signatures, the profile's topics (backend: DB schema, transactions, contract `api/openapi.yaml`; UI: design system, screens, a clickable prototype; …), observability, rollout and the feature flag (the owner accepts or rejects it), threats, ADRs — in `design.md` | G2a |
 | (skeleton) | `design:skeleton` | once, while there is none: `paths.ini`, layout, `make` commands, CI, a green skeleton (`.claude/gh/skeleton.md`); an existing repository is adopted instead: its own commands, a green baseline, quality on changed code (`.claude/gh/adopt.md`) | machine checks, shown at G2b |
 | `/gh-design` part 2 | `design:plan` | `test-plan.md` (Quality decisions: test scope, integration, thresholds, mutation, security / autotests / load, TDD cycle; tests per scenario; build mode), `tasks.md` with a `Demo:` per task | G2b |
-| `/gh-build [task]` | `build:*` | TDD code → review (+ `ui-reviewer` when a UI component changed) → security (if approved) → autotests ∥ load tests (if approved) | machine gates |
+| `/gh-build [task]` | `build:*` | TDD code → review (+ `ui-reviewer` when a UI component changed) → security (if approved) → autotests ∥ load tests (if approved), then straight into verify | machine gates |
 | `/gh-verify` | `verify` | check-acceptance ∥ check-autotests ∥ check-perf, report in `docs/verify/<change>/round-N/` | PASS, or G3 on findings |
 | `/gh-release` | `release` | README/CHANGELOG, living docs, the clean PR branch, "Try it", one commit and a short PR text; `openspec archive` after G4 | G4 |
 | `/gh-explain [question]` | any | a plain-language explanation of how something in the repository works, read-only; long ones in `docs/explain/` | — |
@@ -276,6 +276,12 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    the fix diff only**; no findings → straight on. Autotests and load do not start before
    security is closed.
 5. **build:e2e** — `autotest-writer` ∥ `loadtest-writer`, each only if its stage is approved.
+6. **Straight into verify** (T11, T12 auto): when the last approved build stage is done,
+   `/gh-build` switches to `verify` and does the `/gh-verify` steps in the same session —
+   no question to the owner in between, no commit (the working branch is committed at
+   release). The owner's next stop is the verify card. A verify that never ran is not
+   skipped at release: `/gh-release` offers the full verify or a fast one (`gate-trace`:
+   every scenario has a test), full recommended.
 
 ### Transitions
 
@@ -322,9 +328,16 @@ quality is held by the machine gates and the review and security agents.
 - **Rulings.** Small calls the agent makes without the owner (an ambiguity a sensible builder
   settles, a refused review finding) are one line each in `<change>/notes/rulings.md`, listed
   on the G1, G3 and G4 cards so the owner can overturn them. A call that changes behaviour,
-  the contract, the plan or a threshold is never a ruling: ask. For example: dropping, merging or
+  the contract, the plan, a threshold or the stack is never a ruling: ask. For example: dropping, merging or
   weakening a test-plan row; an HTTP status or error code the contract does not name; a limit,
-  timeout or retry count the specs do not give; lowering a coverage or mutation threshold.
+  timeout or retry count the specs do not give; lowering a coverage or mutation threshold; a
+  new dependency. A clash with a lint or type rule found in build **is** a ruling, never a
+  question about rule codes (details in `/gh-build`, *Rulings*): renaming to satisfy a rule
+  (ruff N818: `InsufficientFunds` → `InsufficientFundsError`) when the name is not in the
+  contract; a rule exception for one folder (S311 for a seeded random in a simulator, S603 for
+  `subprocess` in autotests) — still an ADR and a line in `.claude/gh/suppressions.txt`;
+  choosing among libraries already in the approved stack or already installed (reading YAML
+  with a parser a test tool already pulls in).
 - Progress lives in `openspec status --change <name> --json` and the checkboxes of
   `tasks.md`. A task is `[x]` only with gate evidence.
 - **Owner channel** (`owner.channel` in `.claude/gh/defaults.ini`, asked by `/gh-setup`):
@@ -357,7 +370,8 @@ quality is held by the machine gates and the review and security agents.
   working documents never) (exclusions in `.claude/gh/PROJECT.md` → *Release exclusions*).
 - Commits in the commits language (`owner.commits`; Conventional Commits, type and scope in
   English); commit only when the owner asks or approves a
-  gate. The PR branch is **one commit** with a short description
+  gate — never ask about committing in the middle of the pipeline (build → verify → release
+  runs through; the working branch is committed at release). The PR branch is **one commit** with a short description
   (`gh-release` step 6). No `Co-Authored-By` or "Generated with" lines (the installer turns
   Claude Code's attribution off). Push and open a PR only after G4.
 - Raw AI transcripts may be a deliverable. Never edit, trim or delete anything under
