@@ -172,4 +172,5 @@ applies and is true:
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
 `backend/http-api`, `backend/db-concurrency`. Add `common/external-integrations` when it calls
 third parties, `backend/queues-workers` when it publishes or consumes messages,
-`domain/fintech/money-ledger` when it moves money.
+`domain/fintech/money-ledger` when it moves money, the `llm-app/` packs when it calls a large
+language model.

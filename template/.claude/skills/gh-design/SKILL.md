@@ -99,6 +99,17 @@ recommendation (a new technology always counts). Everything else goes to the G2 
    step, save format; `smart-contract` — storage layout, access control, the ABI, upgrade and
    deploy. Every contract between components (WORKFLOW.md rule 7) is written here, before code
    on either side.
+   **With an `llm-app/` pack enabled**, also `design.md` → `## LLM`, per feature that calls a
+   model: the model and provider (exact version ID, the main alternative, the rough cost per
+   request at the expected load, the provider's data terms); where the prompts live and how
+   they are versioned; the untrusted inputs (a table: source, trust, what it may cause); the
+   tools the model can call (a table: tool, rights, can it be undone, needs the user's
+   confirmation); the limits (timeout, retries, token ceilings, rate per user, daily budget
+   and its alert); the fallback (what the user sees on a failure, a timeout or a refusal);
+   what is logged (metadata only, or masked text with a retention period); how it is tested
+   (the fake model client, recorded answers, the injection fixture). The packs' rules are the
+   checklist (`.claude/gh/rules/llm-app/`). The model choice and the fallback are one line
+   each on the G2 card.
 5. **Observability** — from the observability requirements of the specs,
    `.claude/gh/rules/common/observability.md` (when enabled) and the profile's *Observability*: the log
    format and the fields of every line (time, level, request or job or session id,
@@ -219,6 +230,9 @@ Recommendations that follow from the enabled packs:
   (`make -f .claude/gh/gh.mk gate-quality` fails otherwise);
 - a `domain/fintech` pack → recommend `tests.mutation` 80 (money rules are where a surviving
   mutant costs most); a lower value is the owner's call, named on the card;
+- an `llm-app/` pack → recommend `stages.security = yes` (untrusted text reaches the model)
+  and, if not listed yet, the `llm` security kit; `no` is the owner's call, named on the card.
+  No stage is forced;
 - the property-based and invariant tests the domain packs require are planned like any other
   required test (below).
 
