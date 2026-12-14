@@ -169,7 +169,9 @@ The first `/gh-shape` asks which it is.
 │   │                         gh_phase.py (stage moves back, the amend window),
 │   │                         gh_timing.py (time per stage and subagent),
 │   │                         vendor_check.py (vendor manifest and prompt scan),
-│   │                         evidence_index.py (UI test evidence page), with their tests
+│   │                         evidence_index.py (UI test evidence page),
+│   │                         harness_lint.py (static checks of the workflow's own files),
+│   │                         with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy; MANIFEST.sha256 (sums of every file)
 │   └── install.ini, installed.txt   what was installed (written by the installer)
