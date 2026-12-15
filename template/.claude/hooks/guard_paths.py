@@ -102,7 +102,7 @@ except ImportError:  # pragma: no cover  (a project without the workflow scripts
 import gh_phase  # noqa: E402  (.claude/gh/scripts/gh_phase.py: stages, the amend window)
 import gh_wave  # noqa: E402  (.claude/gh/scripts/gh_wave.py: the wave's task files)
 try:
-    import gh_timing  # .claude/gh/scripts/gh_timing.py: stage durations in timing.md
+    import gh_timing  # .claude/gh/scripts/gh_timing.py: the subagents that run now
 except ImportError:  # pragma: no cover  (an older install without it)
     gh_timing = None
 try:
@@ -627,14 +627,14 @@ def stack_state(root, paths):
 
 
 def others_running(root, agent_id=""):
-    """Subagents other than `agent_id` that run now (gh_timing's open timers): their own writes
+    """Subagents other than `agent_id` that run now (gh_timing's running list): their own writes
     land in the middle of this command, so its stack files are not compared."""
     if gh_timing is None:
         return False
     agents = gh_timing.read_state(root).get("agents")
     if not isinstance(agents, dict):
         return False
-    stale = time.time() - 6 * 3600  # a timer a crashed subagent never closed
+    stale = time.time() - 6 * 3600  # an entry a crashed subagent never closed
     for a, info in agents.items():
         try:
             start = datetime.datetime.fromisoformat(str((info or {}).get("start"))).timestamp()
@@ -814,16 +814,6 @@ def restore(root, snap, paths):
     return ok
 
 
-def record_stage(root):
-    """Time the stage in the change's timing.md when the command moved it (never fails)."""
-    if gh_timing is None:
-        return
-    try:
-        gh_timing.observe_stage(root)
-    except Exception:
-        pass
-
-
 def record_base(root):
     """Once the stage is in build, the change's base for tamper_check.py (never fails)."""
     change = read_word(root, ".claude/change") or ""
@@ -839,23 +829,20 @@ def record_base(root):
 
 def post(event):
     """PostToolUse on Bash: revert what the command changed against the rules, and say so;
-    then record a stage change for timing.md and, on the way into build, the change's base."""
+    then, on the way into build, record the change's base."""
     root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
     snap = load_snapshot(root, event)
     if snap is None:
         if os.path.isdir(os.path.join(root, ".claude")):
-            record_stage(root)
             record_base(root)
         return
     reasons = {}
     bad = check_shell_writes(root, snap, subagent(event), str(event.get("agent_id") or ""),
                              reasons)
     if not bad:
-        record_stage(root)
         record_base(root)
         return
     restored = restore(root, snap, bad)
-    record_stage(root)
     record_base(root)
     if reasons and set(reasons) == set(bad):
         print(f"Blocked by workflow guard: this shell command changed {', '.join(bad)}; "

@@ -22,8 +22,8 @@ One hook for four events (`.claude/settings.json`), told apart by `hook_event_na
 Each writer has its own record (a subagent by `agent_id`, the main session by `session_id`), so
 parallel subagents do not clear or block each other. Read-only agents (reviewers, checkers)
 are never dirty. Without an active change (`.claude/change`) the hook does nothing.
-On SubagentStop, once the subagent may stop, its record is dropped and `gh_timing.py` closes
-its timer and frees its wave task (that hook skips SubagentStop while this file exists, so a
+On SubagentStop, once the subagent may stop, its record is dropped and `gh_timing.py` drops
+it from the running subagents and frees its wave task (that hook skips SubagentStop while this file exists, so a
 subagent sent back to run its tests keeps its task). State: `.claude/done-gate.json` (temp
 file + rename, under `.claude/done-gate.lock`). Edits made by shell commands are not tracked.
 The hook never fails a tool call: on any error it lets the agent stop.
@@ -45,7 +45,7 @@ try:
 except ImportError:  # pragma: no cover
     gh_wave = None
 try:
-    import gh_timing  # closes a subagent's timer and frees its wave task when it stops
+    import gh_timing  # drops a stopped subagent from the running list, frees its wave task
 except ImportError:  # pragma: no cover
     gh_timing = None
 

@@ -209,13 +209,6 @@ Tasks are grouped into waves that share no file; test-writers, then implementers
 The path guard keeps each agent to its own task, even through the shell.
 
 </td>
-<td valign="top">
-
-### ⏱️ Where the time goes
-Every stage and every agent run is timed in `timing.md`; `/gh-status` shows the totals, so a
-slow step is visible after the first change.
-
-</td>
 </tr>
 <tr>
 <td colspan="3" valign="top">

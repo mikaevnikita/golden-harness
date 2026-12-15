@@ -522,11 +522,9 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   `docs/build/<change>/done-gate.md` and to the owner's screen. Each agent has its own
   record (`.claude/done-gate.json`, by `agent_id`, the main session by `session_id`);
   reviewers and checkers are never held, and nothing happens without an active change.
-- **Timing.** `.claude/gh/scripts/gh_timing.py` appends a row per stage and per subagent run
-  (start, end, duration) to `docs/build/<change>/timing.md`: the guard's after-command check
-  records every stage change, the `SubagentStart` hook and the done gate's `SubagentStop`
-  every subagent; its open timers live in `.claude/timing.json` (never edited by hand). `/gh-status` prints the
-  totals per stage and the top agents (`gh_timing.py summary`).
+- **Running subagents.** `.claude/gh/scripts/gh_timing.py` keeps the subagents that run now in
+  `.claude/timing.json` (never edited by hand): the `SubagentStart` hook adds one, the done
+  gate's `SubagentStop` drops it and frees its wave task. The guard reads the list.
 - Scope changes need the owner. `.claude/gh/vendor/` holds third-party skills unchanged; update them only
   by re-vendoring.
 

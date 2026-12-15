@@ -676,19 +676,6 @@ class MainTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.read(".claude/phase"), "design\n")
 
-    def test_stage_changes_in_the_shell_are_timed(self):
-        self.build_stage("build:red")
-        self.assertEqual(self.run_bash("echo hi").returncode, 0)
-        self.assertEqual(self.run_bash("printf 'build:green\\n' > .claude/phase").returncode, 0)
-        timing = self.read(f"docs/build/{CH}/timing.md") or ""
-        self.assertIn("| stage | build:red |", timing)
-        state = json.loads(self.read(".claude/timing.json"))
-        self.assertEqual(state["stage"]["name"], "build:green")
-        # a stage written back by hand is reverted and not timed as a move
-        self.assertEqual(self.run_bash("printf 'design\\n' > .claude/phase").returncode, 2)
-        self.assertEqual(json.loads(self.read(".claude/timing.json"))["stage"]["name"],
-                         "build:green")
-
     def test_post_without_snapshot_passes(self):
         self.write(".claude/phase", "build:green\n")
         res = subprocess.run([sys.executable, "-I", self.script, "post"], check=False,

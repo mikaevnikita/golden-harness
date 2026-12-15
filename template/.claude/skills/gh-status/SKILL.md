@@ -26,8 +26,6 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
    number of rulings in `notes/rulings.md`.
 4. Latest reports with verdicts: `docs/build/<name>/review-*.md`, `ui-review-*.md`, `security-*.md`,
    `docs/verify/<name>/round-*/summary.md`.
-   Time so far: `python3 -I .claude/gh/scripts/gh_timing.py summary` (the change's total, per
-   stage, the top agents; from `docs/build/<name>/timing.md`), as printed.
 5. The next command:
 
 | Stage | Next |

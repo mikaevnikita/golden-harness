@@ -167,7 +167,7 @@ The first `/gh-shape` asks which it is.
 │   │                         security_check.py, review_check.py (finding evidence and
 │   │                         outcomes), release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
-│   │                         gh_timing.py (time per stage and subagent),
+│   │                         gh_timing.py (the subagents that run now),
 │   │                         vendor_check.py (vendor manifest and prompt scan),
 │   │                         vendor_update.py (re-vendor from upstream; maintainers only),
 │   │                         evidence_index.py (UI test evidence page),
@@ -187,9 +187,9 @@ The first `/gh-shape` asks which it is.
 ├── skills/gh-*/              the /gh-* commands
 ├── hooks/                    guard_paths.py (writable paths per stage), session_start.py,
 │                             done_gate.py (no finish with untested edits); SubagentStart runs
-│                             gh_timing.py hook, the done gate closes the timer on SubagentStop
+│                             gh_timing.py hook, the done gate drops the subagent on SubagentStop
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
-├── timing.json               open timers of gh_timing.py (docs/build/<change>/timing.md)
+├── timing.json               the subagents that run now (gh_timing.py)
 ├── done-gate.json            who changed code or tests after their last test run
 ├── wave, wave-agents.json   the wave being built and its agents (build mode waves)
 ├── shared-files.txt        shared files no agent writes in a parallel wave (router, wiring)
