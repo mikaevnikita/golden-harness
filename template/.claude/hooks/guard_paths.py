@@ -9,7 +9,7 @@ governed. Blocking = exit code 2 + reason on stderr.
 
 Patterns are fnmatch globs relative to the project root; `*` also matches `/`. `{c}` stands
 for the active change directory `openspec/changes/<change>`. The stack's own paths (code,
-build files, tests, autotests, load tests) come from `.claude/gh/paths.ini`, filled when the
+build files, tests, autotests, load tests, security tests) come from `.claude/gh/paths.ini`, filled when the
 skeleton is built (`design:skeleton`), so the guard works for any language. A path matching a
 test group belongs to that group only: it is writable in the group's stage even when it also
 matches `code`.
@@ -69,7 +69,7 @@ are snapshotted (PreToolUse), after it they are compared. Reverted and reported:
   command changed against the wave rule (the same `gh_wave.check_write` as for Edit/Write, with
   the hook input's `agent_id`): `echo x > <another task's file>` is put back;
 - in `build:*` and `verify`, in every build mode, a stack file (code, build, tests, autotests,
-  load tests) that `decide` refuses to the one running the command in the stage before or after
+  load tests, security tests) that `decide` refuses to the one running the command in the stage before or after
   it: the main session's `sed -i` on code, an implementer's edit or `rm` of a test. The stack
   files are compared by their git blobs, taken through a temporary index (`tamper_check.
   worktree_tree`), and put back from git. Not compared: without git, files git ignores, build
@@ -114,8 +114,11 @@ C = "openspec/changes/{c}"
 SETUP = ("init", "design:skeleton")
 PATHS_FILE = ".claude/gh/paths.ini"
 SUPPRESSIONS_FILE = ".claude/gh/suppressions.txt"
-GROUPS = ("code", "build", "tests", "autotests", "loadtests", "config")
-TEST_GROUPS = ("tests", "autotests", "loadtests")
+GROUPS = ("code", "build", "tests", "autotests", "loadtests", "securitytests", "config")
+TEST_GROUPS = ("tests", "autotests", "loadtests", "securitytests")
+# Written only when the change turned them on: security tests need the owner's `yes` in the
+# change's test-plan.md -> ## Security tests (gh_quality.security_tests), never a lane default.
+OPT_IN = ("securitytests",)
 # Linter, formatter, type checker, architecture, mutation and CI configuration: SETUP only.
 CONFIG = [".golangci.*", ".eslintrc*", "eslint.config.*", ".prettierrc*", "prettier.config.*",
           "ruff.toml", ".ruff.toml", ".flake8", "mypy.ini", ".mypy.ini", ".pylintrc",
@@ -189,7 +192,8 @@ NO_VERIFY = re.compile(r"--no-verify\b|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-
                        r"|core\.hooksPath|\bHUSKY=0\b|\bSKIP=\S")
 # The stage that owns each test group: only it may write files of the group.
 # Autotests and load tests first: they may also match a broad `tests` glob such as *_test.go.
-TEST_OWNER = {"autotests": "build:e2e", "loadtests": "build:e2e", "tests": "build:red"}
+TEST_OWNER = {"autotests": "build:e2e", "loadtests": "build:e2e", "securitytests": "build:e2e",
+              "tests": "build:red"}
 # Visual regression and snapshot baselines (Playwright, Jest/Vitest, Storybook tools,
 # swift-snapshot-testing, Paparazzi/Roborazzi, Flutter goldens). Exempt from content rules only.
 BASELINES = ["*__screenshots__/*", "*-snapshots/*", "*__snapshots__/*", "*__Snapshots__/*",
@@ -235,13 +239,13 @@ STACK = {
     "build:scaffold": ("code", "build"),
     "build:red": ("tests",),
     "build:green": ("code", "build"),
-    "build:e2e": ("autotests", "loadtests"),
+    "build:e2e": ("autotests", "loadtests", "securitytests"),
 }
 # Who writes each stack group in build:* stages (rule 11): the hook input names the subagent in
 # `agent_type`; the main session has none.
 AGENT_GROUPS = {"domain-scaffolder": ("code", "build"), "implementer": ("code", "build"),
                 "test-writer": ("tests",), "autotest-writer": ("autotests",),
-                "loadtest-writer": ("loadtests",)}
+                "loadtest-writer": ("loadtests",), "securitytest-writer": ("securitytests",)}
 # The subagents that write a document stage's files for the main session (rule 11: it briefs
 # them with paths and reads back a short summary, so its own context stays small). The main
 # session may still write them itself (the fallback); any other subagent is refused.
@@ -303,7 +307,8 @@ def group_of(rel, paths):
 
 # Black-box writers draft ahead (lookahead): from the specs and the contract only, in any build
 # stage once their stage is approved, so build:e2e finishes and runs them instead of starting.
-DRAFT_WRITERS = {"autotests": "autotest-writer", "loadtests": "loadtest-writer"}
+DRAFT_WRITERS = {"autotests": "autotest-writer", "loadtests": "loadtest-writer",
+                 "securitytests": "securitytest-writer"}
 DRAFT_STAGES = {"autotests": "stages.autotests", "loadtests": "stages.load"}
 
 
@@ -322,7 +327,8 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
     `paths` maps each group of GROUPS to its globs (from paths.ini); missing groups are empty.
     `agent` is the hook input's `agent_type` ("" for the main session); None skips the check.
     `test_fix` lists the tests test-writer may fix in build:green; `drafts` the black-box groups
-    whose stage is approved, which their writer may draft in any build stage; `window` the
+    whose stage is approved, which their writer may draft in any build stage (an OPT_IN group
+    not in it is written by no one); `window` the
     files an open amend window (`build:amend`) lets the orchestrator write.
     """
     paths = paths or {}
@@ -382,6 +388,10 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
                 "An interface change goes back to design with the owner (T14).")
     for group, owner in TEST_OWNER.items():
         if matches(rel, paths.get(group, [])):
+            if group in OPT_IN and group not in drafts:
+                return (f"{rel} belongs to {group} ({PATHS_FILE}); the change has not turned "
+                        "them on: its test-plan.md ## Security tests needs the owner's "
+                        "`Decision: yes` from G2.")
             if phase in (owner, "design:skeleton"):
                 return None
             if (group in drafts and phase.startswith("build:") and agent
@@ -529,7 +539,12 @@ def tdd_cycle(root, change):
 
 def approved_drafts(root, change):
     values = quality(root, change)
-    return tuple(g for g, key in DRAFT_STAGES.items() if values.get(key) == "yes")
+    found = tuple(g for g, key in DRAFT_STAGES.items() if values.get(key) == "yes")
+    try:
+        on = gh_quality is not None and gh_quality.security_tests_on(root, change)
+    except Exception:
+        on = False
+    return found + (("securitytests",) if on else ())
 
 
 def subagent(event):
@@ -551,7 +566,7 @@ DOC_DIRS = [C, "api", "openspec/adr", "openspec/specs"]
 STATE = [gh_phase.PHASE_FILE, gh_phase.AMEND_FILE]
 WATCHED_STAGES = ("build:", "verify")
 MAX_SAVED = 1 << 20  # bigger files are compared by hash only and cannot be restored
-STACK_WATCHED = ("code", "build", "tests", "autotests", "loadtests")
+STACK_WATCHED = ("code", "build", "tests", "autotests", "loadtests", "securitytests")
 # Output of builds and test runs that may sit inside a stack glob when .gitignore misses it.
 GENERATED = ["*.pyc", "__pycache__/*", "*/__pycache__/*", ".pytest_cache/*", "*/.pytest_cache/*",
              "node_modules/*", "*/node_modules/*", "*.class", "*.o", ".coverage*", "*/.coverage*",

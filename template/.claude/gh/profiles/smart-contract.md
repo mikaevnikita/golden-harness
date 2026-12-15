@@ -119,6 +119,10 @@ integer edge cases, griefing and denial of service with gas.
    equals the deployed one. Without that confirmation the release may go to testnets only.
    This is a release requirement the owner confirms (`/gh-release` step 6); no gate code
    checks it.
+   Before it, `/gh-release` writes `docs/release/<change>/audit-package.md` for the auditors
+   (goals, scope, build steps, frozen commit, actors, assumptions, open points) from the
+   Trail of Bits `audit-prep-assistant` checklist (`.claude/gh/security-kits.md` →
+   `smart-contracts`); it changes no code.
 3. Mainnet deploy from the scripts, with keys in a hardware wallet, KMS or multisig. Source
    verification follows, then the deployments file is updated, and admin roles move to the
    multisig or timelock.

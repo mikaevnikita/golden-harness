@@ -61,7 +61,7 @@
 
 GH_SERIAL = mutate-incr mutate
 
-.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
+.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests securitytests
 
 gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first design)"; exit 1
 
@@ -84,4 +84,6 @@ mutate-incr:  ## mutation testing of changed domain files, score >= 60 %
 autotests:    ## service in Docker from a clean state + black-box autotests
 	$(gh-todo)
 loadtests:    ## production-like topology + load scenarios + invariant check
+	$(gh-todo)
+securitytests:  ## the app started locally + prompt-injection security tests (only when turned on)
 	$(gh-todo)

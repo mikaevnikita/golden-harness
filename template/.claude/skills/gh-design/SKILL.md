@@ -131,7 +131,9 @@ recommendation (a new technology always counts). Everything else goes to the G2 
    and the off path once rolled out. Without: one line why. Write `design.md` →
    `## Rollout and feature flags`.
 7. **Threats and decisions** — the threat-model delta (trust boundaries, what an attacker can
-   send; the profile's *Security*) and an ADR `openspec/adr/NNNN-title.md` for every
+   send; the profile's *Security*; when security is likely on, the design-time checklists of
+   `.claude/gh/security-kits.md` → *At design time*: FIASSE/ASVS securability requirements, and
+   with an LLM feature of two or more agents the MAESTRO threat model) and an ADR `openspec/adr/NNNN-title.md` for every
    significant decision (format:
    `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md` with
    our lines from `.claude/gh/adr-format.md`: every new ADR has `Status:`, `Covers:` (the code
@@ -235,6 +237,15 @@ Recommendations that follow from the enabled packs:
 - an `llm-app/` pack → recommend `stages.security = yes` (untrusted text reaches the model)
   and, if not listed yet, the `llm` security kit; `no` is the owner's call, named on the card.
   No stage is forced;
+- the `llm` kit or an `llm-app/` pack is on (and the lane has G2) → ask the owner **separately**
+  whether this change gets **security tests** (prompt-injection regression tests against the
+  app started locally, `securitytest-writer`, `.claude/gh/security-kits.md` → *Security
+  tests*). Off by default and never a lane's or the project's value: recommend yes only for a
+  reason the change gives (a new input surface that reaches the model, a tool the model can
+  call). Before G2 the plan says `Decision: no — off by default, asked at G2`; the answer goes to `test-plan.md` → `## Security tests` as `Decision: yes — <the
+  owner's words>` or `Decision: no — <the owner's words>`; `gate-plan` fails while it is
+  missing, has no words, or says yes with no kit or pack on. Without the yes the guard refuses
+  `securitytests/`;
 - the property-based and invariant tests the domain packs require are planned like any other
   required test (below).
 
@@ -323,7 +334,8 @@ and *Approved stack* row after G2.
 - `make -f .claude/gh/gh.mk gate-plan` passes (criteria and scenarios match both ways; every
   mandatory check has a test-plan row with its scenario; every scenario has a test-plan row
   and a task; no unknown IDs or checks; `plan.md` and `tasks.md` list the same tasks; every
-  task has a `Demo:` line; the Quality decisions table is complete and valid; every required
+  task has a `Demo:` line; the Quality decisions table is complete and valid; the security
+  tests decision is recorded when the `llm` kit or an `llm-app/` pack is on; every required
   test of the enabled packs is planned or `n/a` with a reason; the contract lints).
 - `openspec validate <name> --strict` passes; `openspec status --change <name> --json` shows
   every planning artifact done.
@@ -352,7 +364,8 @@ blocks in `plan.md` and `design.md` in `plannotator`), each with your recommenda
    really gate it: right / change …) — any answer but "right": the `planner` fixes `plan.md`
    and `tasks.md` and reruns `gate-plan`; show the list again; required tests (scope, integration), thresholds (coverage, mutation), the stages
    (security, autotests, load — each yes/no with the reason from the requirements), the TDD
-   cycle, the build mode; every value looser than the project default marked as such (what
+   cycle, the build mode; with the `llm` kit or an `llm-app/` pack on, **security tests**
+   (yes/no) as its own question, never folded into the stages; every value looser than the project default marked as such (what
    the default says, what you propose, why), and with a fintech or crypto pack every value
    below the built-in default (the `note:` lines of `gate-quality`); new tools for the stages.
 3. **Infrastructure**: everything the approved values will run, so nothing surprises the
@@ -376,7 +389,8 @@ join the same G2 round as decisions of the gate (`## Questions` in `plan.md`, or
 `AskUserQuestion` of the approval in `terminal`), never a separate round.
 
 After approval: write the answers in (continue the `planner` with them, or a new one with
-the answers and the change name), the final values into `## Quality decisions`,
+the answers and the change name), the final values into `## Quality decisions`, the security
+tests answer into `## Security tests` (when asked),
 `Status: accepted by owner, <date>, G2` in `## Status` of `plan.md`; **in the first change**
 record them as the project defaults:
 `python3 -I .claude/gh/scripts/gh_quality.py record --change <name>` (later changes leave the defaults

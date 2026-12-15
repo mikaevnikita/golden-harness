@@ -21,7 +21,7 @@ HEAD stay as they are), kept from gc by `refs/gh/base/<change>`; its id is writt
 used and only notes are printed for the seal.
 
 **Diff rules** (high fails the gate; low is a note). Test files (paths.ini `tests`, `autotests`,
-`loadtests`): a test file deleted, fewer tests, more skip / xfail / only markers, fewer
+`loadtests`, `securitytests`): a test file deleted, fewer tests, more skip / xfail / only markers, fewer
 assertions, a strong assertion replaced by a weak one, a trivial assertion (`assert True`,
 `expect(true).toBe(true)`). Code and tests: a new lint, type or coverage suppression outside
 `suppressions.txt`. Code: a branch on the test environment (`NODE_ENV === 'test'`,
@@ -71,7 +71,7 @@ RULINGS = "openspec/changes/{change}/notes/rulings.md"
 TEST_FIX_FILE = ".claude/test-fix"
 # Never part of the scan: the workflow's own files (git-excluded in a real project anyway).
 EXCLUDE = (".claude", "openspec", "docs/build", "docs/verify", "docs/release", "docs/explain")
-TEST_GROUPS = ("tests", "autotests", "loadtests")
+TEST_GROUPS = ("tests", "autotests", "loadtests", "securitytests")
 TASK_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 

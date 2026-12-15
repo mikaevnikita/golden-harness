@@ -73,7 +73,7 @@ AGENTS_DIR = ".claude/agents"
 # files in .claude/agents/.
 STEPS = ["plan-checker", "skeleton-builder", "planner", "domain-scaffolder", "test-writer", "implementer",
          "reviewer", "ui-reviewer", "security-auditor", "autotest-writer", "loadtest-writer",
-         "check-acceptance", "check-autotests", "check-perf", "explore"]
+         "securitytest-writer", "check-acceptance", "check-autotests", "check-perf", "explore"]
 NOT_AGENTS = ("explore",)
 BOOSTED = ("reviewer", "security-auditor")
 EXTRA = ["domain_boost", "escalation"]

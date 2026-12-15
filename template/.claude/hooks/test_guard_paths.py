@@ -350,6 +350,28 @@ class AgentTests(unittest.TestCase):
         self.assertIsNotNone(guard_paths.decide(rel, "design:plan", CH, paths=PY,
                                                 agent="autotest-writer", drafts=("autotests",)))
 
+    def test_security_tests_need_the_owners_yes(self):
+        paths = dict(PY, securitytests=["securitytests/*"])
+        rel = "securitytests/test_injection.py"
+        on = ("securitytests",)
+        # off by default: no stage and no subagent writes them, the skeleton neither
+        for phase, agent in (("build:e2e", "securitytest-writer"), ("design:skeleton", "")):
+            with self.subTest(phase=phase):
+                self.assertIn("Decision: yes", guard_paths.decide(rel, phase, CH, paths=paths,
+                                                                  agent=agent))
+        self.assertIsNone(guard_paths.decide(rel, "build:e2e", CH, paths=paths,
+                                             agent="securitytest-writer", drafts=on))
+        self.assertIsNone(guard_paths.decide(rel, "build:green", CH, paths=paths,
+                                             agent="securitytest-writer", drafts=on))
+        self.assertIn("not autotest-writer", guard_paths.decide(
+            rel, "build:e2e", CH, paths=paths, agent="autotest-writer", drafts=on))
+        self.assertIn("not securitytest-writer", guard_paths.decide(
+            "autotests/test_pay.py", "build:e2e", CH, paths=paths, agent="securitytest-writer",
+            drafts=on))
+        self.assertIn("only securitytest-writer", guard_paths.decide(
+            rel, "build:green", CH, paths=paths, agent="test-writer", drafts=on))
+        self.assertIsNotNone(guard_paths.decide(rel, "verify", CH, paths=paths, drafts=on))
+
     def test_document_stages_are_written_by_their_subagent_or_the_main_session(self):
         cases = [("design:skeleton", "src/app.py", "skeleton-builder"),
                  ("design:skeleton", ".claude/gh/paths.ini", "skeleton-builder"),
@@ -525,6 +547,23 @@ class MainTests(unittest.TestCase):
                             agent="test-writer")
         self.assertEqual(res.returncode, 2)
         self.assertIn("one test RED", res.stderr)
+
+    def test_security_tests_follow_the_change_decision(self):
+        os.makedirs(os.path.join(self.root, ".claude", "gh"))
+        self.write(".claude/gh/paths.ini", "[paths]\nsecuritytests = securitytests/*\n")
+        self.write(".claude/gh/PROJECT.md", "## Security kits\n\n- `llm` — owner, 2026-12-15\n")
+        self.write(".claude/phase", "build:e2e\n")
+        self.write(".claude/change", f"{CH}\n")
+        target = os.path.join(self.root, "securitytests/test_chat.py")
+        for decision, code in (("no — not now", 2), ("yes — test the chat, owner", 0)):
+            with self.subTest(decision=decision):
+                self.write(f"{C}/test-plan.md", f"## Security tests\n\nDecision: {decision}\n")
+                self.assertEqual(self.run_hook(target, "def test_a():\n    assert 1 == 1\n",
+                                               agent="securitytest-writer").returncode, code)
+        # yes without the llm kit or an llm-app pack turns nothing on
+        self.write(".claude/gh/PROJECT.md", "## Security kits\n")
+        self.assertEqual(self.run_hook(target, "x = 1\n", agent="securitytest-writer").returncode,
+                         2)
 
     def build_stage(self, phase):
         os.makedirs(os.path.join(self.root, ".claude", "gh"), exist_ok=True)

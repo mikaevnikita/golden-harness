@@ -349,6 +349,22 @@ class TraceCheckTests(unittest.TestCase):
                    .replace("| stages.security | yes |", "| stages.security | no |"))
         self.assertEqual(self.run_cmd("stages")[1].split(), ["autotests", "load"])
 
+    def test_plan_asks_the_owner_about_security_tests_when_llm_is_on(self):
+        self.write(".claude/gh/PROJECT.md", "## Rule packs\n\n@rules/llm-app/untrusted-input.md\n")
+        code, out = self.run_cmd("plan")
+        self.assertEqual(code, 1)
+        self.assertIn("Security tests is missing: llm-app/untrusted-input is on", out)
+        self.write("openspec/changes/ch/test-plan.md",
+                   PLAN + "\n## Security tests\n\nDecision: yes — chat and uploads, owner\n")
+        self.assertEqual(self.run_cmd("plan")[0], 0)
+        self.assertEqual(self.run_cmd("stages")[1].split(),
+                         ["security", "autotests", "securitytests"])
+        self.write(".claude/gh/PROJECT.md", "## Rule packs\n")
+        code, out = self.run_cmd("plan")
+        self.assertEqual(code, 1)
+        self.assertIn("yes, but neither", out)
+        self.assertNotIn("securitytests", self.run_cmd("stages")[1])
+
     def test_done_lists_open_tasks(self):
         self.write("openspec/changes/ch/tasks.md", "- [x] 1.1 a\n- [ ] 1.2 b\n")
         code, out = self.run_cmd("done")

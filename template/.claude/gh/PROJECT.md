@@ -113,6 +113,7 @@ variable and no workflow path (`make -f .claude/gh/gh.mk gate-traces`).
 | `mutate` / `mutate-incr` | <mutation testing of the domain / of changed domain files, >= `$GH_MUTATION` %; not called when it is 0> |
 | `autotests` | <system from a clean state + black-box autotests (API, or E2E through the UI per the profile)> |
 | `loadtests` | <load topology + scenarios + invariant check, or the profile's performance budgets> |
+| `securitytests` | <the app started locally in Docker + the prompt-injection security tests in `securitytests/`; only in a change whose owner said yes at G2> |
 
 Scenario ID marker in tests: <e.g. `@pytest.mark.scenario("cap/req/scn")`, a
 `// scenario: cap/req/scn` comment in Go, `it("… [cap/req/scn]")` in TypeScript>.
@@ -129,6 +130,11 @@ AUTOTEST_DB_URL (read-only).>
 ## Load tests
 <Filled when a G2 first turns load tests on: load tool, topology (instances, load balancer, limits), commands.
 Targets come from the perf requirements in the specs.>
+
+## Security tests
+<Filled when a G2 first turns security tests on (LLM features only, the owner's yes): runner,
+clean local start in Docker, BASE_URL, the local or stub model endpoint. Never an external or
+production host.>
 
 ## Release exclusions
 

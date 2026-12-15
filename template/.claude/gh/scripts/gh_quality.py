@@ -31,7 +31,8 @@ Commands (paths relative to --root, default the current directory):
                          `build_mode`, else iteratively
   env     [--change C]   GH_* variables for make
   show    [--change C]   the effective values, one `key = value` per line
-  stages   --change C    the verification stages to run (security autotests load)
+  stages   --change C    the verification stages to run (security autotests load, and
+                         securitytests when the change's `## Security tests` says yes)
   table   [--change C]   the Quality decisions rows filled with the project defaults; with C
                          the change's starting values replace them (its lane's, then UI E2E)
   set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
@@ -44,6 +45,7 @@ Commands (paths relative to --root, default the current directory):
                          or only `echo` without an ADR): build lint types arch test test-fast,
                          contract when api/openapi.yaml exists, mutate-incr when mutation is on;
                          with --verify also mutate and the approved stages' autotests / loadtests
+                         (and securitytests when the change turned them on)
 
   lane list              every lane (lanes.ini, then the team's own in defaults.ini) with its
                          steps, approvals, rough time, when it fits and its starting values
@@ -79,6 +81,19 @@ import lines, also inside a code span) are read by `enabled_packs`. When any
 `.claude/gh/rules/domain/fintech/` or `.claude/gh/rules/domain/crypto/` pack is enabled, `stages.security` must be
 `yes`: `check` (and `trace_check.py plan`) fails otherwise, for the defaults and for the change.
 
+Security tests: black-box prompt-injection tests in their own folder (paths.ini
+`securitytests`), written by `securitytest-writer` in build:e2e. They are offered only when the
+`llm` security kit (.claude/gh/PROJECT.md -> `## Security kits`) or an `llm-app/` pack is on,
+and are off unless the owner turns them on at G2: not a quality key, so no lane and no project
+default turns them on. The change's test-plan.md records the owner's answer:
+
+    ## Security tests
+    Decision: no — <the owner's words>
+
+`security_tests` reads it; `trace_check.py plan` (gate-plan) fails when the kit or pack is on
+and a lane with G2 has no decision, when the decision has no words, and on `yes` while neither
+is on. The path guard lets the folder be written only after `yes`.
+
 Standard library only.
 """
 import argparse
@@ -95,6 +110,11 @@ PROJECT_FILE = ".claude/gh/PROJECT.md"
 # same inside a code span (a pack loaded path-scoped from .claude/rules/, .claude/gh/rules/README.md).
 PACK_LINE = re.compile(r"^\s*`?@rules/([a-z0-9][a-z0-9/_-]*)\.md\b", re.M)
 SECURITY_PACKS = ("domain/fintech/", "domain/crypto/")
+KIT_LINE = re.compile(r"^\s*[-*]\s+`([a-z0-9][a-z0-9-]*)`", re.M)
+LLM_KIT, LLM_PACKS = "llm", "llm-app/"
+SECURITY_TESTS = "Security tests"
+DECISION_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?Decision(?:\*\*)?\s*:\s*(?:\*\*)?\s*"
+                           r"(yes|no)\b(?:\*\*)?(.*)$", re.M | re.I)
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 OWNER = {"owner.chat": "text", "owner.documents": "text", "owner.commits": "text",
@@ -275,6 +295,48 @@ def enabled_packs(root):
     return sorted(set(PACK_LINE.findall(text)))
 
 
+def enabled_kits(root):
+    """The security kit IDs listed in .claude/gh/PROJECT.md -> ## Security kits, sorted."""
+    text = section(read(os.path.join(root, PROJECT_FILE)), "Security kits")
+    return sorted(set(KIT_LINE.findall(text)))
+
+
+def llm_on(root):
+    """What makes security tests possible: the `llm` kit and the enabled `llm-app/` packs."""
+    why = [f"kit {LLM_KIT}"] if LLM_KIT in enabled_kits(root) else []
+    return why + [p for p in enabled_packs(root) if p.startswith(LLM_PACKS)]
+
+
+def security_tests(root, change):
+    """(decision, problems) of the change's test-plan.md `## Security tests`: decision True
+    (yes), False (no) or None (not written; it counts as no)."""
+    text = plan_text(root, change)
+    body = section(text, SECURITY_TESTS).strip()
+    found = DECISION_LINE.search(body)
+    decision = found.group(1).lower() == "yes" if found else None
+    problems, why = [], llm_on(root)
+    if body and not found:
+        problems.append(f"{SECURITY_TESTS}: a line `Decision: yes|no — <the owner's words>` "
+                        "expected")
+    if found and not found.group(2).strip(" *—–-:."):
+        problems.append(f"{SECURITY_TESTS}: the decision gives no owner's words")
+    if decision and not why:
+        problems.append(f"{SECURITY_TESTS}: yes, but neither the `{LLM_KIT}` security kit "
+                        f"nor an `{LLM_PACKS}` pack is on")
+    known = lanes(root)[0]
+    lane = known.get(change_lane(root, change, known) or DEFAULT_LANE, {})
+    if why and found is None and text and "G2" in lane.get("steps", "").split():
+        problems.append(f"{SECURITY_TESTS} is missing: {', '.join(why)} is on, so the owner "
+                        "decides at G2 whether prompt-injection security tests are written "
+                        "(`Decision: no — <their words>` when not)")
+    return decision, problems
+
+
+def security_tests_on(root, change):
+    """True when the change turned security tests on and they are still possible."""
+    return bool(change) and security_tests(root, change)[0] is True and bool(llm_on(root))
+
+
 def security_required_by(root):
     """The enabled packs that make `stages.security = yes` mandatory."""
     return [p for p in enabled_packs(root) if p.startswith(SECURITY_PACKS)]
@@ -423,7 +485,7 @@ def is_stub(lines):
     return all(STUB_LINE.match(l) and not re.search(r"\bADR\b|ADR-\d", l) for l in real)
 
 
-def needed_targets(root, values, verify=False):
+def needed_targets(root, values, verify=False, change=None):
     need = ["build", "lint", "types", "arch", "test", "test-fast"]
     if os.path.exists(os.path.join(root, "api/openapi.yaml")):
         need.append("contract")
@@ -433,12 +495,15 @@ def needed_targets(root, values, verify=False):
         need.append("autotests")
     if verify and values["stages.load"] == "yes":
         need.append("loadtests")
+    if verify and security_tests_on(root, change):
+        need.append("securitytests")
     return need
 
 
-def stubs(root, values, verify=False):
+def stubs(root, values, verify=False, change=None):
     have = recipes(read(os.path.join(root, COMMANDS_FILE)))
-    return [t for t in needed_targets(root, values, verify) if is_stub(have.get(t, []))]
+    return [t for t in needed_targets(root, values, verify, change)
+            if is_stub(have.get(t, []))]
 
 
 def floor_notes(root, values):
@@ -450,8 +515,9 @@ def floor_notes(root, values):
             if rank(k, values[k]) < rank(k, BUILT_IN[k])]
 
 
-def stages(values):
-    return [s for s, key in STAGES.items() if values[key] == "yes"]
+def stages(values, root=None, change=None):
+    found = [s for s, key in STAGES.items() if values[key] == "yes"]
+    return found + (["securitytests"] if root and security_tests_on(root, change) else [])
 
 
 def set_key(root, key, value):
@@ -854,9 +920,9 @@ def main(argv=None):
         for key in [*OWNER, *PROJECT, *QUALITY]:
             print(f"{key} = {values.get(key, '')}")
     elif a.command == "stages":
-        print(" ".join(stages(values)))
+        print(" ".join(stages(values, a.root, a.change)))
     elif a.command == "stubs":
-        found = stubs(a.root, values, a.verify)
+        found = stubs(a.root, values, a.verify, a.change)
         for t in found:
             print(f"gh-quality: make {t} is still a stub in {COMMANDS_FILE}; the approved "
                   "quality decisions need it (fill it with the approved command, or an echo "

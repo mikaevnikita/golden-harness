@@ -21,6 +21,9 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
 - `test-plan.md` — `## Quality decisions` (all nine rows, *Why* from this change's risk),
   the rows built from `acceptance.md`, `## Required tests`, `## Build mode` (`iteratively`,
   `at-once` or `waves`; start from `gh_quality.py lane get build_mode`);
+  with the `llm` security kit or an `llm-app/` pack on (lanes with G2), `## Security tests`:
+  `Decision: no — off by default, asked at G2` until the owner answers, then the owner's
+  `yes` or `no` with their words (`.claude/gh/security-kits.md` → *Security tests*);
 - `plan.md` — written first; one row per task in build order, then the rough total. Cut the
   tasks by the `to-tickets` rules in that part of the skill (from
   `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`, step 3; nothing is published

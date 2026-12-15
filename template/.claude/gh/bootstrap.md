@@ -81,8 +81,8 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    **Custom windows**: `AskUserQuestion` calls of four questions each, one question (tab) per
    step in pipeline order — `plan-checker`, `skeleton-builder`, `planner`,
    `domain-scaffolder`, `test-writer`, `implementer`, `reviewer`, `ui-reviewer`,
-   `security-auditor`, `autotest-writer`, `loadtest-writer`, `check-acceptance`,
-   `check-autotests`, `check-perf` (four calls, the last with two questions). Each question names the step and what it does in a few words;
+   `security-auditor`, `autotest-writer`, `loadtest-writer`, `securitytest-writer`, `check-acceptance`,
+   `check-autotests`, `check-perf` (four calls, the last with three questions). Each question names the step and what it does in a few words;
    options **100k**, **200k**, **300k**, **400k** in this order, the preset's value said in
    its option's description ("preset"); the owner's own value comes through "Other"
    (100k to 1m; outside that, say the range and ask that step again). An agent's window only

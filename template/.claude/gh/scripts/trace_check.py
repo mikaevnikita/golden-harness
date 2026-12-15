@@ -4,7 +4,7 @@
 Scenario ID = <capability>/<requirement-slug>/<scenario-slug>, slugs are lowercase ASCII words
 joined by "-". Names are English by rule; older Cyrillic names are transliterated
 ("Перевод отклонён" -> "perevod-otklonen") so existing specs keep working; a name that leaves no ASCII slug fails every check.
-Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/paths.ini
+Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytests` in .claude/gh/paths.ini
 (default: the directories of those names). Commands (exit 1 on a failed check):
 
   criteria --change C every scenario of the change's delta specs names its acceptance
@@ -18,13 +18,16 @@ Tests are found by the globs `tests`, `autotests` and `loadtests` in .claude/gh/
   plan   --change C   every scenario of the change's delta specs has a row in test-plan.md and
                       is cited in tasks.md; test-plan.md cites no unknown scenario; every task
                       has a `Demo:` line; plan.md and tasks.md list the same tasks; the
-                      Quality decisions table is complete and valid (gh_quality.py)
+                      Quality decisions table is complete and valid, and `## Security tests`
+                      holds the owner's yes/no when the llm kit or an llm-app pack is on
+                      (gh_quality.py)
   tests  --change C   every delta scenario has at least one test carrying its ID; no test
                       carries an unknown or removed ID of a known capability, or a required
                       test ID (`RT:` belongs in the plan, never in test code); every test the
                       plan names for a required test (`<path>::<test name>`) exists (G-trace)
   stages --change C   prints the verification stages to run (security, autotests, load),
-                      space-separated, from the plan's Quality decisions table
+                      space-separated, from the plan's Quality decisions table, plus
+                      securitytests when its `## Security tests` says yes
   required --change C every required test ID (`RT:<pack-path>/<slug>`) of every rule pack
                       enabled in .claude/gh/PROJECT.md appears in test-plan.md: on a line that
                       names its test, `RT:<id> → <path>::<test name>` (or a table row with
@@ -72,8 +75,8 @@ import gh_quality  # noqa: E402  (stdlib-only sibling module)
 import gh_wave  # noqa: E402
 
 ID_RE = re.compile(r"\b([a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*)\b")
-TEST_GROUPS = ("tests", "autotests", "loadtests")
-DEFAULT_TEST_GLOBS = ["tests/*", "autotests/*", "loadtests/*"]
+TEST_GROUPS = ("tests", "autotests", "loadtests", "securitytests")
+DEFAULT_TEST_GLOBS = ["tests/*", "autotests/*", "loadtests/*", "securitytests/*"]
 SKIP_DIRS = {".git", ".claude", "vendor", "openspec", "docs", "node_modules", "__pycache__"}
 # Source files that can carry a scenario ID, for every language a profile may use.
 TEXT_EXT = (".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue",
@@ -394,6 +397,7 @@ def cmd_plan(root, change):
     tasks = read(os.path.join(base, "tasks.md"))
     test_plan = read(os.path.join(base, "test-plan.md"))
     errors = [f"quality: {p}" for p in problems]
+    errors += [f"quality: {p}" for p in gh_quality.security_tests(root, change)[1]]
     if test_plan is None:
         errors.append("test-plan.md is missing")
     if tasks is None:
@@ -676,7 +680,8 @@ def main(argv=None):
         print(f"trace living: {word if warnings else 'PASS'} ({summary})")
         return 1 if warnings and args.strict else 0
     if args.command == "stages":
-        print(" ".join(gh_quality.stages(gh_quality.effective(args.root, args.change)[0])))
+        print(" ".join(gh_quality.stages(gh_quality.effective(args.root, args.change)[0],
+                                         args.root, args.change)))
         return 0
     if args.command == "done":
         tasks = read(os.path.join(change_dir(args.root, args.change), "tasks.md"))
