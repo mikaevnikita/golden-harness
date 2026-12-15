@@ -88,6 +88,16 @@ Restart Claude Code afterwards (hooks, agents and rules load at session start) a
 `.claude/gh/scripts/gh_install.py` (`plan | apply | update | doctor | uninstall`, standard
 library only) and can be run without the skill.
 
+### Upgrading from 2.x
+
+- A change paused in `build:security` must be moved to `build:review` before updating: 3.0
+  has no separate security stage (`printf 'build:review\n' > .claude/phase`).
+- 2.x set the main session's model (`"model"`, `"effortLevel"` in
+  `.claude/settings.local.json`). `/gh-setup update` removes the two keys when they still hold
+  what 2.x wrote, and says so; other values are yours and stay. From 3.0 the main session runs
+  on your own model (`/model`), and `/gh-shape` asks its context window at the start of every
+  change.
+
 ### What it changes in your repository
 
 Nothing of yours. The root `CLAUDE.md`, your `.gitignore`, your `Makefile` or other build
@@ -218,7 +228,7 @@ version. For the `plannotator` owner channel you also need
    prints `Workflow stage: init`.
 2. Put the task statement into the repository (for example `REQ.MD`), or describe it in chat.
 3. Run `/gh-shape`. There is no separate setup stage: the first run asks new project or
-   existing code, the languages, the owner channel, the models preset and the context
+   existing code, the languages, the owner channel, the models preset and the agents' context
    windows, checks or installs OpenSpec and the `tdd-clean` schema, and fills `.claude/gh/PROJECT.md` → *Components*
    (detected from the repository, or asked) with each profile's default rule packs. Then it
    proposes the scope and the name of the first change and goes straight to the requirements
@@ -249,7 +259,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 
 | Command | Stage | You do | Result |
 |---|---|---|---|
-| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane, the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md`; while you read, drafts of the design and the test plan in `notes/drafts/` (discarded if your answer changes their basis) |
+| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane and the main session's context window (200k, 400k or 1m), the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md`; while you read, drafts of the design and the test plan in `notes/drafts/` (discarded if your answer changes their basis) |
 | `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
 | (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton (built in the background as soon as the stack is chosen); shown on the G2 card |
 | `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode: iteratively, at-once or waves), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:`, `blocked by:` and `Files:` per task (`trace_check.py waves` groups them into parallel waves) |

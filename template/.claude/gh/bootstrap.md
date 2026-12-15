@@ -69,35 +69,36 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
       are raised (Fable; Opus in Economy), and that the implementer moves to a stronger model
       after two red gates on one task.
 
-   The second — **context windows** (`[windows]` in `defaults.ini`: the auto-compact window of
-   the main session and of each agent). Say in one line that a bigger window means fewer
-   compactions but weaker attention and a dearer turn, so above 400k it rarely pays. Options:
-      - **As the preset** (recommended) — Economy: main session 200k, agents 100k; Balanced
-        and Max: main session 400k, agents 200k;
-      - **Main 200k, agents 100k**;
-      - **Main 400k, agents 200k**;
-      - **Custom windows** — a window per step, asked next.
+   The second — **context windows of the agents** (`[windows]` in `defaults.ini`: the
+   auto-compact window of each agent; the main session's window is asked by `/gh-shape` at the
+   start of every change). Say in one line that a bigger window means fewer compactions but
+   weaker attention and a dearer turn, so above 400k it rarely pays. Options:
+      - **As the preset** (recommended) — Economy: agents 100k; Balanced and Max: agents 200k;
+      - **Agents 100k**;
+      - **Agents 200k**;
+      - **Custom windows** — a window per agent, asked next.
 
    **Custom windows**: `AskUserQuestion` calls of four questions each, one question (tab) per
-   step in pipeline order — `main`, `plan-checker`, `skeleton-builder`, `planner`,
+   step in pipeline order — `plan-checker`, `skeleton-builder`, `planner`,
    `domain-scaffolder`, `test-writer`, `implementer`, `reviewer`, `ui-reviewer`,
    `security-auditor`, `autotest-writer`, `loadtest-writer`, `check-acceptance`,
-   `check-autotests`, `check-perf` (four calls, the last with three questions). Each question names the step and what it does in a few words;
+   `check-autotests`, `check-perf` (four calls, the last with two questions). Each question names the step and what it does in a few words;
    options **100k**, **200k**, **300k**, **400k** in this order, the preset's value said in
    its option's description ("preset"); the owner's own value comes through "Other"
-   (100k to 1m; outside that, say the range and ask that step again). `main` is asked first
-   because an agent's window only makes it compact earlier than the session: for an agent,
-   an option above the chosen `main` says in its description "runs at main's <value>".
+   (100k to 1m; outside that, say the range and ask that step again). An agent's window only
+   makes it compact earlier than the main session: an option above the main session's window
+   (`window main` in `gh_models.py show`) says in its description "runs at main's <value>".
 
    Write the answers: `python3 -I .claude/gh/scripts/gh_quality.py set owner.chat <lang>`,
    `… set owner.documents <lang>`, `… set owner.commits <lang>`, `… set owner.channel <plannotator|terminal>`,
    `python3 -I .claude/gh/scripts/gh_models.py preset <balanced|max|economy>` (Custom: `preset balanced`,
    then one `set <step> <model>/<effort>` per change the owner names), then the windows:
-   nothing for "As the preset"; `gh_models.py window main <v>` and `… window agents <v>` for
-   the two fixed pairs; one `… window <step> <v>` per step for Custom windows. The preset is
+   nothing for "As the preset"; `gh_models.py window agents <v>` for Agents 100k or 200k;
+   one `… window <step> <v>` per step for Custom windows. The preset is
    written into `.claude/agents/*.md` (`model:`, `effort:`, `autoCompactWindow:`; Claude Code
    reloads agent files, so the next subagent already uses them) and the main session's window
-   into `.claude/settings.local.json` (`autoCompactWindow`). The main session's model is not
+   into `.claude/settings.local.json` (`autoCompactWindow`: the preset's until `/gh-shape`
+   asks it). The main session's model is not
    set by the workflow: the owner picks it with `/model`. **Never ask for a restart for
    this.** From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
