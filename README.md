@@ -22,7 +22,8 @@
   <a href="#features">Features</a> ·
   <a href="#how-it-compares">Comparison</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="REFERENCE.md">Docs</a>
+  <a href="REFERENCE.md">Docs</a> ·
+  <a href="PAPER.md">Goals</a>
 </p>
 
 ---
