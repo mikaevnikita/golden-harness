@@ -285,10 +285,30 @@ and *Approved stack* row after G2.
   (what a person can see or try), the tasks it waits for, what can run in parallel with it, a
   rough time — then the rough total. Write it first; `tasks.md` is derived from it.
 - `tasks.md` — the tasks of `plan.md`, the same numbers (`gate-plan` checks every task is in
-  both), as vertical slices, each with a **Demo** line: what a person can see or run when
-  the task is done, in one sentence, concrete (`Demo: POST /refunds for a paid order → 201,
-  the balance goes back up by the amount`). A task you cannot demo is not a vertical slice:
-  merge or re-cut it. Format:
+  both), cut by the rules of mattpocock `to-tickets` (step 3 of
+  `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`; its tracker publishing is not
+  used: `tasks.md` is the list). Cut the plan this way, so `plan.md` already has these tasks:
+  - **Tracer bullets.** Each task is a vertical slice: a narrow but complete path through
+    every layer it needs (schema, domain, API, UI, tests), not one layer of the whole feature.
+  - **Verifiable alone.** Each task has a **Demo** line: what a person can see or run when
+    the task is done, in one sentence, concrete (`Demo: POST /refunds for a paid order → 201,
+    the balance goes back up by the amount`). A task you cannot demo is not a vertical slice:
+    merge or re-cut it.
+  - **Prefactoring first.** A change to existing code that makes the new work easy ("make the
+    change easy, then make the easy change") is its own first task; its Demo is the old
+    behaviour, still green.
+  - **One fresh context window.** Each task is small enough for a fresh `test-writer` and a
+    fresh `implementer` to hold the task, its tests and the code it touches. Bigger → split.
+  - **Blocking edges.** `blocked by:` names only the tasks that really gate this one (it needs
+    their code or their data), not the ones that come earlier by habit; `none` → it can start
+    at once. These edges make the waves.
+  - **Wide refactor, the exception.** One mechanical change that breaks many call sites at
+    once (rename a column, retype a shared type) is not forced into a slice: expand (add the
+    new form beside the old), then migrate the callers in batches (per package or folder),
+    each blocked by the expand and green on its own, then contract (remove the old form),
+    blocked by every batch. Batches that cannot be green alone are one task.
+
+  Format:
 
   ```
   - [ ] N.M title — scenarios: …; tests: …; blocked by: …
@@ -322,13 +342,15 @@ blocks in `plan.md` and `design.md` in `plannotator`), each with your recommenda
    (log fields, metrics, spans — one line each); rollout (the flag or "no flag", why); in the
    first change the stack as chosen (one line per slice) and "skeleton: green" with the log
    paths; the design decisions, one line each (the recommendation, the ADR link).
-2. **Plan**: `plan.md` as a short list, one line per task in build order (`N.M what starts
-   working — after … — parallel with … — ~time`; more than 12 tasks → the first 12 and "+K
-   more in `plan.md`"), the total time; test counts per level, and how many tests prove the
-   owner's mandatory checks and how many are technical; the decisions: **the tasks** (order
-   and slicing fine / change the order / split or merge tasks / move a task out of this
-   change — any but the first: the `planner` fixes `plan.md` and `tasks.md` and reruns `gate-plan`; show the list
-   again), required tests (scope, integration), thresholds (coverage, mutation), the stages
+2. **Plan**: `plan.md` as a short list, one line per task in build order, in plain words
+   (`N.M what it delivers, what a person can see or try — blocked by … — parallel with … —
+   ~time`; more than 12 tasks → the first 12 and "+K more in `plan.md`"), the total time;
+   test counts per level, and how many tests prove the owner's mandatory checks and how many
+   are technical; the decisions: the two questions of `to-tickets` — **is the granularity
+   right?** (right / too coarse: split … / too fine: merge … / move a task out of this
+   change) and **are the blocking edges right?** (each task waits only for the tasks that
+   really gate it: right / change …) — any answer but "right": the `planner` fixes `plan.md`
+   and `tasks.md` and reruns `gate-plan`; show the list again; required tests (scope, integration), thresholds (coverage, mutation), the stages
    (security, autotests, load — each yes/no with the reason from the requirements), the TDD
    cycle, the build mode; every value looser than the project default marked as such (what
    the default says, what you propose, why), and with a fintech or crypto pack every value

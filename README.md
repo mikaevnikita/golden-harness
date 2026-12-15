@@ -216,7 +216,7 @@ The path guard keeps each agent to its own task, even through the shell.
 
 ### 🏆 Borrowed from the best, with credit
 - **[Karpathy guidelines](https://github.com/forrestchang/andrej-karpathy-skills):** think before coding, simplicity first, surgical changes, goal-driven execution are the first four rules every agent follows.
-- **[Matt Pocock's skills](https://github.com/mattpocock/skills):** `grilling` and `grill-with-docs` for the requirements interview, `tdd` for what makes a good test, `domain-modeling` for the glossary and ADRs, `codebase-design` for deep modules, `diagnosing-bugs` for bug hunts, `code-review` for the reviewer.
+- **[Matt Pocock's skills](https://github.com/mattpocock/skills):** `grilling` and `grill-with-docs` for the requirements interview, `tdd` for what makes a good test, `domain-modeling` for the glossary and ADRs, `codebase-design` for deep modules, `diagnosing-bugs` for bug hunts, `code-review` for the reviewer, `to-tickets` for cutting the plan into tracer-bullet tasks, `wait-what` for the style of `/gh-explain`.
 - **[superpowers](https://github.com/obra/superpowers):** red flags against excuses for skipping TDD, evidence before "done", how to receive a review, a check of the plan before code, clear report statuses.
 - **[OpenSpec](https://github.com/Fission-AI/OpenSpec)** for specs, **[Trail of Bits](https://github.com/trailofbits/skills)** and **[OWASP](https://github.com/OWASP/secure-agent-playbook)** for security.
 
@@ -407,7 +407,7 @@ Issues and PRs are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Before a PR,
 golden-harness is built on the work of others, each kept under its own licence:
 
 - [OpenSpec](https://github.com/Fission-AI/OpenSpec): the spec format and CLI.
-- [mattpocock/skills](https://github.com/mattpocock/skills): the grilling interview, TDD, domain modelling (vendored, MIT).
+- [mattpocock/skills](https://github.com/mattpocock/skills): the grilling interview, TDD, domain modelling, task slicing, plain explanations (vendored, MIT).
 - [Karpathy guidelines](https://github.com/forrestchang/andrej-karpathy-skills): the four coding principles (vendored, MIT).
 - [Trail of Bits skills](https://github.com/trailofbits/skills): security audit and the fp-check method (vendored, CC-BY-SA-4.0).
 - [OWASP Secure Agent Playbook](https://github.com/OWASP/secure-agent-playbook): security kits (vendored, CC-BY-4.0; bundled data under its own licences).

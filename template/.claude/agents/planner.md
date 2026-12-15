@@ -21,7 +21,13 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
 - `test-plan.md` — `## Quality decisions` (all nine rows, *Why* from this change's risk),
   the rows built from `acceptance.md`, `## Required tests`, `## Build mode` (`iteratively`,
   `at-once` or `waves`; start from `gh_quality.py lane get build_mode`);
-- `plan.md` — written first; one row per task in build order, then the rough total;
+- `plan.md` — written first; one row per task in build order, then the rough total. Cut the
+  tasks by the `to-tickets` rules in that part of the skill (from
+  `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`, step 3; nothing is published
+  to a tracker): tracer-bullet vertical slices through every layer they need, each verifiable
+  alone (its `Demo:`), prefactoring first, each small enough for one fresh context window,
+  `blocked by:` only for the tasks that really gate it, a wide refactor as expand → migrate in
+  batches → contract;
 - `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task, `blocked by:`
   and a `Files:` line (the code and test paths or globs the task writes; required with build
   mode `waves`). Run `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>`
@@ -52,5 +58,7 @@ Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CO
 mode and, for waves, the waves in one line; tests per
 level, and how many prove the owner's mandatory checks and how many are technical; the
 Quality decisions in one line, with each value looser than the project default named; the
-`make` targets still stubs; each decision or question for the owner in one line. No file
+`make` targets still stubs; each task you doubt (too big for one context window, not a whole
+path, an edge you are unsure of) in one line; each decision or question for the owner in one
+line. No file
 contents.

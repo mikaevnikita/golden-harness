@@ -137,9 +137,10 @@ artifacts:
       Tracer-bullet vertical slices: each task cuts a narrow but complete path through the
       layers it needs and is verifiable on its own; prefactoring first; each task fits one
       fresh context window. Each task lists the scenario IDs and test-plan rows it covers and
-      the tasks that block it. Each task has an indented "Demo:" line below it: what a person
-      can see or run when the task is done, concrete (a request and its answer, a command and
-      its output); a task with no demo is not a vertical slice. A wide mechanical refactor is
+      the tasks that block it (only those that really gate it). Each task has an indented
+      "Demo:" line below it: what a person can see or run when the task is done, concrete (a
+      request and its answer, a command and its output); a task with no demo is not a vertical
+      slice. A wide mechanical refactor is
       sequenced expand → migrate in batches → contract. Checkbox format "- [ ] N.M <title>"
       so progress is tracked. The tasks and their numbers are those of plan.md.
     requires:

@@ -3,6 +3,9 @@
 Unmodified copies of plugins from https://github.com/trailofbits/skills, licensed CC-BY-SA-4.0
 (see LICENSE). Copyright Trail of Bits and the authors named in each plugin.
 Only `.claude-plugin/marketplace.json` in this folder was written for vendoring.
+Left out: the upstream `tests/` folders of insecure-defaults, static-analysis and entry-point-analyzer
+(test harnesses and fixtures with deliberately insecure code and fake secrets, which would trip
+scanners in user projects; `SOURCES.json` excludes them).
 
 | Plugin | Version | Upstream commit | How the workflow uses it |
 |---|---|---|---|

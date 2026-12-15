@@ -2,49 +2,202 @@
   "_about": "What each vendored folder takes from its upstream, for vendor_update.py. 'from' is the upstream path at 'commit', 'to' the path inside the vendor folder; 'exclude' are globs relative to 'from' that are left out (symbolic links are always left out); 'notice_row' is the text of the NOTICE.md table row that carries this path's commit. 'ours' are the files we wrote, never touched by a re-vendor.",
   "karpathy": {
     "upstream": "https://github.com/forrestchang/andrej-karpathy-skills",
-    "ours": ["NOTICE.md"],
+    "ours": [
+      "NOTICE.md"
+    ],
     "paths": [
-      {"from": "skills/karpathy-guidelines/SKILL.md", "to": "SKILL.md", "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2"},
-      {"from": "README.md", "to": "README.md", "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2"}
+      {
+        "from": "skills/karpathy-guidelines/SKILL.md",
+        "to": "SKILL.md",
+        "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2"
+      },
+      {
+        "from": "README.md",
+        "to": "README.md",
+        "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2"
+      }
     ]
   },
   "mattpocock": {
     "upstream": "https://github.com/mattpocock/skills",
-    "ours": ["NOTICE.md", ".claude-plugin/marketplace.json", "plugins/mattpocock/.claude-plugin/plugin.json"],
+    "ours": [
+      "NOTICE.md",
+      ".claude-plugin/marketplace.json",
+      "plugins/mattpocock/.claude-plugin/plugin.json"
+    ],
     "paths": [
-      {"from": "LICENSE", "to": "LICENSE", "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/productivity/grilling", "to": "plugins/mattpocock/skills/grilling", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/grill-with-docs", "to": "plugins/mattpocock/skills/grill-with-docs", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/productivity/grill-me", "to": "plugins/mattpocock/skills/grill-me", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/domain-modeling", "to": "plugins/mattpocock/skills/domain-modeling", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/diagnosing-bugs", "to": "plugins/mattpocock/skills/diagnosing-bugs", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/tdd", "to": "plugins/mattpocock/skills/tdd", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/codebase-design", "to": "plugins/mattpocock/skills/codebase-design", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/code-review", "to": "reference/code-review", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"},
-      {"from": "skills/engineering/to-tickets", "to": "reference/to-tickets", "exclude": ["agents/openai.yaml"], "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"}
+      {
+        "from": "LICENSE",
+        "to": "LICENSE",
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/productivity/grilling",
+        "to": "plugins/mattpocock/skills/grilling",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/grill-with-docs",
+        "to": "plugins/mattpocock/skills/grill-with-docs",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/productivity/grill-me",
+        "to": "plugins/mattpocock/skills/grill-me",
+        "exclude": [
+          "*"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/domain-modeling",
+        "to": "plugins/mattpocock/skills/domain-modeling",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/diagnosing-bugs",
+        "to": "plugins/mattpocock/skills/diagnosing-bugs",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/tdd",
+        "to": "plugins/mattpocock/skills/tdd",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/codebase-design",
+        "to": "plugins/mattpocock/skills/codebase-design",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/code-review",
+        "to": "reference/code-review",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/engineering/to-tickets",
+        "to": "reference/to-tickets",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      },
+      {
+        "from": "skills/productivity/wait-what",
+        "to": "reference/wait-what",
+        "exclude": [
+          "agents/openai.yaml"
+        ],
+        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+      }
     ]
   },
   "owasp": {
     "upstream": "https://github.com/OWASP/secure-agent-playbook",
-    "ours": ["NOTICE.md"],
+    "ours": [
+      "NOTICE.md"
+    ],
     "paths": [
-      {"from": "LICENSE.md", "to": "LICENSE.md", "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"},
-      {"from": "THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md", "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"},
-      {"from": "plugins/code-security-skills", "to": "plugins/code-security-skills", "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"},
-      {"from": "plugins/ai-security-skills", "to": "plugins/ai-security-skills", "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"}
+      {
+        "from": "LICENSE.md",
+        "to": "LICENSE.md",
+        "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md",
+        "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"
+      },
+      {
+        "from": "plugins/code-security-skills",
+        "to": "plugins/code-security-skills",
+        "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"
+      },
+      {
+        "from": "plugins/ai-security-skills",
+        "to": "plugins/ai-security-skills",
+        "commit": "65d4efd2cd0b081d52101e9708792b944e4ddebb"
+      }
     ]
   },
   "trailofbits": {
     "upstream": "https://github.com/trailofbits/skills",
-    "ours": ["NOTICE.md", ".claude-plugin/marketplace.json"],
+    "ours": [
+      "NOTICE.md",
+      ".claude-plugin/marketplace.json"
+    ],
     "paths": [
-      {"from": "LICENSE", "to": "LICENSE", "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"},
-      {"from": "plugins/insecure-defaults", "to": "plugins/insecure-defaults", "notice_row": "| insecure-defaults |", "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"},
-      {"from": "plugins/sharp-edges", "to": "plugins/sharp-edges", "notice_row": "| sharp-edges |", "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"},
-      {"from": "plugins/static-analysis", "to": "plugins/static-analysis", "notice_row": "| static-analysis |", "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"},
-      {"from": "plugins/fp-check", "to": "plugins/fp-check", "notice_row": "| fp-check |", "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"},
-      {"from": "plugins/building-secure-contracts", "to": "plugins/building-secure-contracts", "notice_row": "| building-secure-contracts |", "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5"},
-      {"from": "plugins/entry-point-analyzer", "to": "plugins/entry-point-analyzer", "notice_row": "| entry-point-analyzer |", "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5"}
+      {
+        "from": "LICENSE",
+        "to": "LICENSE",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      {
+        "from": "plugins/insecure-defaults",
+        "to": "plugins/insecure-defaults",
+        "exclude": [
+          "tests/*"
+        ],
+        "notice_row": "| insecure-defaults |",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      {
+        "from": "plugins/sharp-edges",
+        "to": "plugins/sharp-edges",
+        "notice_row": "| sharp-edges |",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      {
+        "from": "plugins/static-analysis",
+        "to": "plugins/static-analysis",
+        "exclude": [
+          "tests/*"
+        ],
+        "notice_row": "| static-analysis |",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      {
+        "from": "plugins/fp-check",
+        "to": "plugins/fp-check",
+        "notice_row": "| fp-check |",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      {
+        "from": "plugins/building-secure-contracts",
+        "to": "plugins/building-secure-contracts",
+        "notice_row": "| building-secure-contracts |",
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5"
+      },
+      {
+        "from": "plugins/entry-point-analyzer",
+        "to": "plugins/entry-point-analyzer",
+        "exclude": [
+          "tests/*"
+        ],
+        "notice_row": "| entry-point-analyzer |",
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5"
+      }
     ]
   }
 }
