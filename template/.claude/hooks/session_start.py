@@ -143,9 +143,6 @@ def summary():
         lines.append("Amend window open (gh_phase.py amend): finish the named files, then "
                      "`python3 -I .claude/gh/scripts/gh_phase.py amend done`; "
                      "files in .claude/amend.")
-    if phase == "build:security":
-        lines.append("Stage build:security is the older word for the security step: it now runs "
-                     "in build:review beside the reviewer (/gh-build section 2); continue there.")
     if phase == "init":
         lines.append("Workflow not set up yet: run /gh-shape to describe the first change "
                      "(it sets OpenSpec up first).")

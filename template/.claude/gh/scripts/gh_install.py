@@ -32,10 +32,10 @@ files and WORK_FILES (the stage files, the change documents, the reports) are li
 .git/info/exclude; only code, tests and the lasting documents (living specs, ADRs,
 architecture, glossary) go to git. The project's .gitignore is never touched.
 
-An install of the old `shared` mode (before 2.0: committed, hooks in .claude/settings.json, a
-block in .gitignore) is moved to this one by `update`: the .gitignore block goes, the exclude
-block is written, the hooks move to settings.local.json. Workflow files already tracked by git
-are listed with the `git rm -r --cached` command that untracks them; the installer never runs it.
+`update` needs an install of 2.0 or newer: an older one (the `.claude/wf/` folder before 1.0,
+the `shared` mode before 2.0) is updated with a 2.x installer first. Workflow files that git
+tracks are listed with the `git rm -r --cached` command that untracks them; the installer never
+runs it.
 
 The root CLAUDE.md, the project's build files and CI are never touched: Claude Code loads the
 workflow from .claude/rules/golden-harness.md. Records: .claude/gh/install.ini (mode = local,
@@ -68,7 +68,7 @@ PROJECT_FILES = {
 SETTINGS_SOURCE = ".claude/settings.json"
 OUR_ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
 SETTINGS_FILE = ".claude/settings.local.json"
-WRITES = (".claude", "openspec")  # every path apply/update may change (+ .gitignore, migration)
+WRITES = (".claude", "openspec")  # every path apply/update may change
 NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
 STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix",
                ".claude/amend", ".claude/phase-log", ".claude/timing.json",
@@ -81,12 +81,8 @@ OPENSPEC_CONFIG = "openspec/config.yaml"
 WORK_FILES = STATE_FILES + [SETTINGS_FILE, "openspec/changes/", "openspec/schemas/tdd-clean/",
                             OPENSPEC_CONFIG, "docs/build/", "docs/verify/", "docs/release/",
                             "docs/explain/", ".scratch/"]
-# The old shared mode (before 2.0): hooks in the team's settings, a block in .gitignore, and the
-# workflow CI copied to .github/workflows/.
-SHARED_SETTINGS = ".claude/settings.json"
-SHARED_IGNORE_FILE = ".gitignore"
-SHARED_CI = ".github/workflows/gh.yml"
-MODEL_KEYS = ("model", "effortLevel", "autoCompactWindow")  # gh_models.py writes these
+LEGACY_DIR = ".claude/wf"  # the engine's folder before 1.0: refused, update with 2.x first
+OLDEST_UPDATE = (2, 0)  # update needs an install of this version or newer
 BLOCK_START = "# >>> golden-harness (managed by gh_install.py; do not edit inside)"
 BLOCK_END = "# <<< golden-harness"
 REQUIRED_HOOKS = (".claude/hooks/guard_paths.py", ".claude/hooks/session_start.py")
@@ -186,77 +182,6 @@ def load_installed(target):
     return out
 
 
-LEGACY_DIR = ".claude/wf"  # the engine's folder before 1.0
-LEGACY_RENAMES = [("/wf.mk", "/gh.mk"), ("/ci/wf.yml", "/ci/gh.yml")]
-
-
-def legacy_layout(target):
-    """True when the engine still lives in .claude/wf/ (an install from before 1.0)."""
-    return (os.path.isfile(os.path.join(target, LEGACY_DIR, "install.ini"))
-            and not os.path.exists(os.path.join(target, ".claude", "gh")))
-
-
-def legacy_rel(rel):
-    """A path of the old layout in the new one."""
-    if rel.startswith(LEGACY_DIR + "/"):
-        rel = ".claude/gh/" + rel[len(LEGACY_DIR) + 1:]
-        for old, new in LEGACY_RENAMES:
-            if rel == ".claude/gh" + old:
-                rel = ".claude/gh" + new
-    return rel
-
-
-def legacy_text(text):
-    """Old engine paths in a project file rewritten to the new ones."""
-    text = text.replace(".claude/wf/", ".claude/gh/").replace("wf.mk", "gh.mk")
-    text = text.replace("ci/wf.yml", "ci/gh.yml")
-    text = re.sub(r"\bWF_", "GH_", text)
-    text = re.sub(r"\bwf_(quality|install|models)\b", r"gh_\1", text)
-    return re.sub(r"\bwf-(todo|selftest|change|models|quality|install|gates|doctor)\b",
-                  r"gh-\1", text)
-
-
-def migrate_legacy(target):
-    """Move an old install from .claude/wf/ to .claude/gh/ in place; the file contents of the
-    engine stay as installed (the update that follows replaces them), the project files get
-    their engine paths rewritten. Returns notes for the card."""
-    target = os.path.abspath(target)
-    if not legacy_layout(target):
-        return []
-    old_root = os.path.join(target, LEGACY_DIR)
-    os.rename(old_root, os.path.join(target, ".claude", "gh"))
-    for old, new in LEGACY_RENAMES:
-        src = os.path.join(target, ".claude", "gh" + old)
-        if os.path.exists(src):
-            os.rename(src, os.path.join(target, ".claude", "gh" + new))
-    lines = []
-    for line in (read_text(os.path.join(target, INSTALLED_FILE)) or "").splitlines():
-        if line.strip() and not line.startswith("#"):
-            digest, rel = line.split(None, 1)
-            line = f"{digest}  {legacy_rel(rel.strip())}"
-        lines.append(line)
-    write_text(os.path.join(target, INSTALLED_FILE), "\n".join(lines) + "\n")
-    for rel in sorted(PROJECT_FILES):
-        path = os.path.join(target, rel)
-        text = read_text(path)
-        if text is not None and legacy_text(text) != text:
-            write_text(path, legacy_text(text))
-    for path in (exclude_file(target), os.path.join(target, SHARED_IGNORE_FILE)):
-        text = read_text(path)
-        if text and BLOCK_START in text:
-            head, _, rest = text.partition(BLOCK_START)
-            block, end, tail = rest.partition(BLOCK_END)
-            block = block.replace("/.claude/wf/", "/.claude/gh/").replace(".claude/wf/", ".claude/gh/")
-            write_text(path, head + BLOCK_START + block + end + tail)
-    notes = ["moved the engine from .claude/wf/ to .claude/gh/ (paths in the project files "
-             "rewritten)"]
-    out = git(target, "grep", "-l", "-F", ".claude/wf/", "--", ".", ":!.claude/", check=False)
-    for rel in out.split():
-        notes.append(f"{rel} still names .claude/wf/: change it to .claude/gh/ "
-                     "(the workflow's old CI file .github/workflows/gh.yml: delete it)")
-    return notes
-
-
 def exclude_file(target):
     path = git(target, "rev-parse", "--git-path", "info/exclude").strip()
     return path if os.path.isabs(path) else os.path.join(target, path)
@@ -332,10 +257,10 @@ def team_claude_files(target, ours):
     """Files of .claude/ that git tracks and that are not the workflow's (the team's own)."""
     ours = set(ours) | set(STATE_FILES) | {SETTINGS_FILE, INSTALL_FILE, INSTALLED_FILE}
     return [p for p in tracked(target, ".claude")
-            if p not in ours and not p.startswith((".claude/gh/", ".claude/wf/"))]
+            if p not in ours and not p.startswith(".claude/gh/")]
 
 
-def ignore_lines(ours, team_claude, config_ours, extra=()):
+def ignore_lines(ours, team_claude, config_ours):
     """What the exclude block lists: `.claude/` as one line when the team has nothing of its
     own there, else each of our files (folders that are wholly ours as one line); then the rest
     of WORK_FILES. Living specs, ADRs, architecture.md and the glossary stay visible."""
@@ -363,31 +288,31 @@ def ignore_lines(ours, team_claude, config_ours, extra=()):
     for rel in sorted(ours):  # other files of the template, outside .claude/ and our schema
         if not rel.startswith((".claude/", "openspec/schemas/tdd-clean/")):
             lines.append("/" + rel)
-    return lines + ["/" + rel for rel in extra]
+    return lines
 
 
 def tracked_work(target, ours, config_ours):
-    """Workflow files git tracks (left by the old shared mode): what `git rm -r --cached`
-    takes out of the index."""
+    """Workflow files git tracks (committed by mistake): what `git rm -r --cached` takes out
+    of the index."""
     paths = list(ours)
     paths += [w for w in WORK_FILES if w != OPENSPEC_CONFIG or config_ours]
-    paths += [".claude/gh/", SHARED_CI]
+    paths += [".claude/gh/"]
     out = set()
     for p in paths:
         out.update(tracked(target, p.rstrip("/")))
     return sorted(out)
 
 
-def untrack_command(target, files):
-    """The commands that take `files` out of git, with the settings and .gitignore the
-    migration changed, as one commit's worth of staging."""
-    if not files:
-        return ""
-    cmd = "git rm -r -q --cached -- " + " ".join(files)
-    also = [p for p in (SHARED_SETTINGS, SHARED_IGNORE_FILE) if tracked(target, p)]
-    if also:
-        cmd += " && git add -A -- " + " ".join(also)
-    return cmd
+def untrack_command(files):
+    """The command that takes `files` out of git (the files stay on disk)."""
+    return "git rm -r -q --cached -- " + " ".join(files) if files else ""
+
+
+def version_tuple(text):
+    try:
+        return tuple(int(x) for x in str(text).split(".")[:2])
+    except ValueError:
+        return (0, 0)
 
 
 # --------------------------------------------------------------------------------- detect
@@ -428,7 +353,7 @@ def detect(target):
 
 # ----------------------------------------------------------------------------------- plan
 
-def make_plan(target, source, action="apply", allow_dirty=False, legacy=False):
+def make_plan(target, source, action="apply", allow_dirty=False):
     target, source = os.path.abspath(target), os.path.abspath(source)
     problems, notes = [], []
     if not os.path.isdir(os.path.join(source, ".claude", "gh")):
@@ -438,20 +363,25 @@ def make_plan(target, source, action="apply", allow_dirty=False, legacy=False):
     top = os.path.realpath(git(target, "rev-parse", "--show-toplevel").strip())
     if top != os.path.realpath(target):
         raise Refused(f"run it on the repository root ({top}), not a sub-folder")
-    record = {} if legacy else load_install(target)
+    record = load_install(target)
+    if os.path.isfile(os.path.join(target, LEGACY_DIR, "install.ini")):
+        problems.append("an install from before 1.0 (.claude/wf/): update it with golden-harness "
+                        "2.x first, then with this one")
+    elif record is not None and (record.get("mode", "shared") != "local"
+                                 or version_tuple(record.get("version")) < OLDEST_UPDATE):
+        problems.append(f"an install of {record.get('version') or 'an old version'} "
+                        f"({record.get('mode', 'shared')} mode): update it with golden-harness "
+                        "2.x first, then with this one")
     if action == "apply" and record is not None:
         problems.append("the workflow is already installed: use update")
     if action == "update" and record is None:
         problems.append("the workflow is not installed: use apply")
     found = detect(target)
-    old_mode = (record or {}).get("mode")
-    migrate = old_mode == "shared"
-    writes = WRITES + ((SHARED_IGNORE_FILE,) if migrate else ())
     # only what the installer writes must be clean: other uncommitted work is never touched
-    dirty = git(target, "status", "--porcelain", "--", *writes).splitlines()
+    dirty = git(target, "status", "--porcelain", "--", *WRITES).splitlines()
     if dirty and not allow_dirty:
         problems.append(f"{len(dirty)} uncommitted change(s) in the paths the workflow writes "
-                        f"({', '.join(writes)}): commit or stash them first (or --allow-dirty)")
+                        f"({', '.join(WRITES)}): commit or stash them first (or --allow-dirty)")
     branch = git(target, "branch", "--show-current", check=False).strip()
     has_commits = git(target, "rev-parse", "--verify", "--quiet", "HEAD", check=False).strip() != ""
     installed = load_installed(target)
@@ -501,30 +431,25 @@ def make_plan(target, source, action="apply", allow_dirty=False, legacy=False):
     added = merge_settings(current, ours)[1]
     ours = shipped_engine + shipped_project
     team_claude = team_claude_files(target, ours)
-    # OpenSpec's config is ours unless the team tracks it; the old shared mode committed it too
-    config_ours = migrate or not tracked(target, OPENSPEC_CONFIG)
+    # OpenSpec's config is ours unless the team tracks it
+    config_ours = not tracked(target, OPENSPEC_CONFIG)
     tracked_files = tracked_work(target, ours, config_ours)
-    extra = [SHARED_CI] if SHARED_CI in tracked_files else []
-    lines = ignore_lines(ours, bool(team_claude), config_ours, extra)
-    if migrate:
-        notes.append("installed in the old shared mode: it moves to local (the .gitignore "
-                     "block is taken out, hooks move to .claude/settings.local.json, everything "
-                     "of the workflow goes to .git/info/exclude)")
+    lines = ignore_lines(ours, bool(team_claude), config_ours)
     if tracked_files:
         notes.append(f"{len(tracked_files)} workflow file(s) are tracked by git; untrack them "
-                     f"in one commit of their own: {untrack_command(target, tracked_files)}")
+                     f"in one commit of their own: {untrack_command(tracked_files)}")
     if team_claude:
         notes.append(".claude/ already has committed files of the team: they stay as they are")
     return {
         "action": action, "target": target, "source": source, "mode": "local",
-        "old_mode": old_mode, "version": version_of(source),
+        "version": version_of(source),
         "installed_version": (record or {}).get("version"), "branch": branch,
         "has_commits": has_commits, "branches": team_branches(target),
         "engine": engine, "project": project,
         "settings": {"file": settings_rel, "add": added},
         "ignore": {"file": os.path.relpath(exclude_file(target), target), "lines": lines},
         "tracked_workflow_files": tracked_files,
-        "untrack_command": untrack_command(target, tracked_files),
+        "untrack_command": untrack_command(tracked_files),
         "detect": found, "problems": problems, "notes": notes,
         "shipped_engine": shipped_engine,
     }
@@ -596,15 +521,12 @@ def write_settings(target, rel, data):
         os.remove(path)
 
 
-def take_out(target, settings_rel, ignore_path, models=False):
-    """Remove our settings (and, with `models`, the model keys) and our ignore block."""
+def take_out(target, settings_rel, ignore_path):
+    """Remove our settings and our ignore block."""
     text = read_text(os.path.join(target, settings_rel))
     if text:
         data = json.loads(text)
         new = unmerge_settings(data)
-        if models:
-            for key in MODEL_KEYS:
-                new.pop(key, None)
         if new != data:
             write_settings(target, settings_rel, new)
     text = read_text(ignore_path)
@@ -614,11 +536,6 @@ def take_out(target, settings_rel, ignore_path, models=False):
             write_text(ignore_path, new)
         else:
             os.remove(ignore_path)
-
-
-def take_out_shared(target):
-    """The old shared mode's hooks in .claude/settings.json and block in .gitignore."""
-    take_out(target, SHARED_SETTINGS, os.path.join(target, SHARED_IGNORE_FILE), models=True)
 
 
 def run_apply(plan):
@@ -638,8 +555,6 @@ def run_apply(plan):
     remove_empty_dirs(target, e["remove"])
     for rel in plan["project"]["create"]:
         copy(source, target, rel)
-    if plan["old_mode"] == "shared":
-        take_out_shared(target)
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
     rel = SETTINGS_FILE
     current = json.loads(read_text(os.path.join(target, rel)) or "{}")
@@ -654,7 +569,7 @@ def run_apply(plan):
                       "updated": now}
     os.makedirs(os.path.join(target, ".claude", "gh"), exist_ok=True)
     with open(os.path.join(target, INSTALL_FILE), "w", encoding="utf-8") as f:
-        f.write("# Written by gh_install.py. mode is always local (shared was removed in 2.0).\n")
+        f.write("# Written by gh_install.py. mode is always local.\n")
         cfg.write(f)
     models = os.path.join(target, ".claude", "gh", "scripts", "gh_models.py")
     out = ""
@@ -693,8 +608,8 @@ def doctor(target):
     if record is None:
         return [f"{INSTALL_FILE} is missing: the workflow is not installed here"], []
     if record.get("mode", "shared") != "local":
-        fails.append("installed in the old shared mode: run /gh-setup update to move it to "
-                     "local (everything of the workflow untracked, hooks in settings.local.json)")
+        fails.append("an install of the old shared mode (before 2.0): update it with "
+                     "golden-harness 2.x first, then with this one")
     installed = load_installed(target)
     for rel, digest in installed.items():
         path = os.path.join(target, rel)
@@ -718,13 +633,10 @@ def doctor(target):
             fails.append(f"{settings_rel} has no hook running {hook}")
     if BLOCK_START not in (read_text(exclude_file(target)) or ""):
         fails.append(".git/info/exclude has no golden-harness block (run /gh-setup update)")
-    if BLOCK_START in (read_text(os.path.join(target, SHARED_IGNORE_FILE)) or ""):
-        warns.append(".gitignore still has the golden-harness block of the old shared mode "
-                     "(run /gh-setup update)")
     leaked = tracked_work(target, list(installed) + sorted(PROJECT_FILES), False)
     if leaked:
         warns.append(f"{len(leaked)} workflow file(s) are tracked by git (e.g. {leaked[0]}): "
-                     f"untrack them in a commit of their own: {untrack_command(target, leaked)}")
+                     f"untrack them in a commit of their own: {untrack_command(leaked)}")
     for tool in ("make", "python3"):
         if shutil.which(tool) is None:
             fails.append(f"`{tool}` is not on PATH")
@@ -799,8 +711,6 @@ def uninstall(target, purge=False, force=False):
     if purge and os.path.isdir(os.path.join(target, BACKUP_DIR)):
         shutil.rmtree(os.path.join(target, BACKUP_DIR))
     take_out(target, SETTINGS_FILE, exclude_file(target))
-    if record.get("mode") == "shared":
-        take_out_shared(target)
     remove_empty_dirs(target, removed)
     if not purge:
         kept.append("project files (PROJECT.md, defaults.ini, ...) and the stage: --purge removes them")
@@ -822,20 +732,6 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true")
     a = parser.parse_args(argv)
     try:
-        if legacy_layout(os.path.abspath(a.target)):
-            if a.command in ("plan", "doctor"):
-                print("legacy layout: the engine is in .claude/wf/ (an install from before 1.0). "
-                      "`update` first moves it to .claude/gh/ (paths in PROJECT.md, "
-                      "commands.mk and the other project files are rewritten), then updates "
-                      "as usual; old /wf-* skills are removed by the update.")
-                return 0 if a.command == "plan" else 1
-            if a.command == "update":
-                plan = make_plan(a.target, a.source, "update", a.allow_dirty, legacy=True)
-                if plan["problems"]:
-                    raise Refused("; ".join(plan["problems"]))
-            for note in migrate_legacy(a.target):
-                print(f"note: {note}")
-            a.allow_dirty = True  # checked before the move; the move itself shows as changes
         if a.command in ("plan", "apply", "update"):
             action = a.command if a.command != "plan" else (
                 a.for_action or ("update" if load_install(a.target) else "apply"))

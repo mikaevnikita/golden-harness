@@ -220,8 +220,6 @@ ALLOWED = {
     "build:green": REPORTS,
     # Review and security run side by side in build:review (both write reports only).
     "build:review": REPORTS,
-    # The older word for the security step, kept so a change started before 2.2 resumes.
-    "build:security": REPORTS,
     "build:e2e": REPORTS,
     # The amend window: only the files gh_phase.py opened (.claude/amend).
     gh_phase.AMEND_STAGE: [],

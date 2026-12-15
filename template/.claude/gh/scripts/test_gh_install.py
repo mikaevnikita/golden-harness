@@ -1,6 +1,7 @@
 """Tests of gh_install.py: temporary git repositories and a small template tree."""
 import io
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -54,7 +55,7 @@ class InstallTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.src = os.path.join(self.tmp, "template")
         for rel, text in {
-            ".claude/gh/VERSION": "1.0.0\n",
+            ".claude/gh/VERSION": "3.0.0\n",
             ".claude/gh/WORKFLOW.md": "# workflow\n@PROJECT.md\n",
             ".claude/gh/PROJECT.md": "# project\n",
             ".claude/gh/defaults.ini": "[owner]\n",
@@ -99,33 +100,22 @@ class InstallTest(unittest.TestCase):
         self.assertIn("mode = local", read(self.repo, gh_install.INSTALL_FILE))
         self.assertEqual(self.cli("doctor")[0], 0)
 
-    def make_legacy(self):
-        """Turn a fresh install into the layout before 1.0: .claude/wf/ and /wf-* skills."""
-        self.assertEqual(self.cli("apply")[0], 0)
-        put(self.repo, ".claude/gh/PROJECT.md", "make -f .claude/wf/wf.mk gate-task $$WF_BASE\n")
-        os.rename(os.path.join(self.repo, ".claude/gh"), os.path.join(self.repo, ".claude/wf"))
-        os.rename(os.path.join(self.repo, ".claude/skills/gh-shape"),
-                  os.path.join(self.repo, ".claude/skills/wf-shape"))
-        for rel in (".claude/wf/installed.txt", ".git/info/exclude"):
-            text = read(self.repo, rel).replace(".claude/gh/", ".claude/wf/")
-            put(self.repo, rel, text.replace("skills/gh-shape", "skills/wf-shape"))
-        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+    def test_an_install_before_1_0_is_refused(self):
+        put(self.repo, ".claude/wf/install.ini", "[install]\nversion = 0.9.0\n")
+        code, out = self.cli("plan", "--for", "update")
+        self.assertEqual(code, 1, out)
+        self.assertIn("before 1.0", out)
 
-    def test_update_moves_a_legacy_install_to_the_gh_folder(self):
-        self.make_legacy()
-        code, out = self.cli("plan")
-        self.assertEqual(code, 0, out)
-        self.assertIn("legacy layout", out)
-        code, out = self.cli("update")
-        self.assertEqual(code, 0, out)
-        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/wf")))
-        self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/skills/wf-shape")))
-        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".claude/skills/gh-shape/SKILL.md")))
-        self.assertEqual(read(self.repo, ".claude/gh/PROJECT.md"),
-                         "make -f .claude/gh/gh.mk gate-task $$GH_BASE\n")
-        self.assertNotIn(".claude/wf/", read(self.repo, ".claude/gh/installed.txt"))
-        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
-        self.assertEqual(self.cli("doctor")[0], 0)
+    def test_an_install_before_2_0_or_in_shared_mode_is_refused(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        text = read(self.repo, gh_install.INSTALL_FILE)
+        for old in (re.sub(r"version = .*", "version = 1.4.0", text),
+                    text.replace("mode = local", "mode = shared")):
+            put(self.repo, gh_install.INSTALL_FILE, old)
+            code, out = self.cli("update")
+            self.assertEqual(code, 2, out)
+            self.assertIn("2.x first", out)
+        self.assertIn("2.x first", self.cli("doctor")[1])  # the shared one
 
     def test_local_mode_hides_change_documents_but_not_lasting_docs(self):
         self.assertEqual(self.cli("apply")[0], 0)
@@ -166,51 +156,25 @@ class InstallTest(unittest.TestCase):
             self.assertTrue(any(rel.startswith(g) if g.endswith("/") else rel == g
                                 for g in globs), f"{rel} is not in *Release exclusions*")
 
-    def make_shared(self):
-        """Turn a fresh install into one of the old shared mode, committed."""
+    def test_tracked_workflow_files_are_listed_and_never_untracked_by_the_installer(self):
         self.assertEqual(self.cli("apply")[0], 0)
-        local = json.loads(read(self.repo, ".claude/settings.local.json"))
-        os.remove(os.path.join(self.repo, ".claude/settings.local.json"))
-        team = json.loads(read(self.repo, ".claude/settings.json"))
-        team.update(local)
-        team["model"] = "opus"
-        put(self.repo, ".claude/settings.json", json.dumps(team))
-        put(self.repo, ".git/info/exclude", "")
-        put(self.repo, ".gitignore", "node_modules/\n\n" + "\n".join(
-            [gh_install.BLOCK_START, ".scratch/", "__pycache__/", gh_install.BLOCK_END]) + "\n")
-        put(self.repo, gh_install.INSTALL_FILE,
-            read(self.repo, gh_install.INSTALL_FILE).replace("mode = local", "mode = shared"))
-        put(self.repo, "openspec/config.yaml", "schema: tdd-clean\n")
+        git(self.repo, "add", "-f", ".claude/gh/WORKFLOW.md")
         put(self.repo, "openspec/changes/a/proposal.md", "p\n")
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "chore: add golden-harness workflow")
-
-    def test_update_moves_a_shared_install_to_local_and_never_untracks_by_itself(self):
-        self.make_shared()
-        self.assertEqual(self.cli("doctor")[0], 1)
+        git(self.repo, "add", "-f", "openspec/changes/a/proposal.md")
+        git(self.repo, "commit", "-qm", "chore: by mistake")
         code, out = self.cli("plan", "--json")
         self.assertEqual(code, 0, out)
         plan = json.loads(out)
-        self.assertEqual(plan["old_mode"], "shared")
         self.assertIn(".claude/gh/WORKFLOW.md", plan["tracked_workflow_files"])
         self.assertIn("openspec/changes/a/proposal.md", plan["tracked_workflow_files"])
-        self.assertIn("openspec/config.yaml", plan["tracked_workflow_files"])
-        self.assertNotIn(".claude/settings.json", plan["tracked_workflow_files"])
+        self.assertIn("tracked by git", self.cli("doctor")[1])
         code, out = self.cli("update")
         self.assertEqual(code, 0, out)
         self.assertIn("git rm -r -q --cached -- ", out)
-        self.assertEqual(read(self.repo, ".gitignore"), "node_modules/\n")
-        self.assertIn(gh_install.BLOCK_START, read(self.repo, ".git/info/exclude"))
-        team = json.loads(read(self.repo, ".claude/settings.json"))
-        self.assertEqual(team, {"permissions": {"allow": ["Bash(ls)"]}})
-        self.assertIn("hooks", json.loads(read(self.repo, ".claude/settings.local.json")))
-        self.assertIn("mode = local", read(self.repo, gh_install.INSTALL_FILE))
         self.assertIn(".claude/gh/WORKFLOW.md", git(self.repo, "ls-files"))  # not run
         subprocess.run(plan["untrack_command"], shell=True, cwd=self.repo, check=True)
         git(self.repo, "commit", "-qm", "chore: untrack the workflow files")
         self.assertEqual(git(self.repo, "status", "--porcelain"), "")
-        self.assertNotIn(".claude/gh/", git(self.repo, "ls-files"))
-        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".claude/gh/WORKFLOW.md")))
         code, out = self.cli("doctor")
         self.assertEqual(code, 0, out)
         self.assertNotIn("tracked by git", out)
@@ -266,18 +230,18 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.cli("apply")[0], 0)
         put(self.repo, ".claude/gh/scripts/tool.py", "print('mine')\n")
         put(self.repo, ".claude/gh/PROJECT.md", "# our project\n")
-        put(self.src, ".claude/gh/VERSION", "1.1.0\n")
+        put(self.src, ".claude/gh/VERSION", "3.1.0\n")
         os.remove(os.path.join(self.src, ".claude/skills/gh-shape/SKILL.md"))
         put(self.src, ".claude/gh/scripts/new.py", "print('new')\n")
         code, out = self.cli("update")
         self.assertEqual(code, 0, out)
         self.assertEqual(read(self.repo, ".claude/gh/scripts/tool.py"), "print('v1')\n")
-        self.assertEqual(read(self.repo, ".claude/gh/backup/1.0.0/.claude/gh/scripts/tool.py"),
+        self.assertEqual(read(self.repo, ".claude/gh/backup/3.0.0/.claude/gh/scripts/tool.py"),
                          "print('mine')\n")
         self.assertEqual(read(self.repo, ".claude/gh/PROJECT.md"), "# our project\n")
         self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude/skills/gh-shape")))
         self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/scripts/new.py")))
-        self.assertIn("version = 1.1.0", read(self.repo, gh_install.INSTALL_FILE))
+        self.assertIn("version = 3.1.0", read(self.repo, gh_install.INSTALL_FILE))
 
     def test_agent_model_lines_do_not_count_as_local_edits(self):
         self.assertEqual(self.cli("apply")[0], 0)

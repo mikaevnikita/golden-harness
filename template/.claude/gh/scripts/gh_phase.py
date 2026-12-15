@@ -35,8 +35,8 @@ AMEND_FILE = ".claude/amend"
 LOG_FILE = ".claude/phase-log"
 AMEND_STAGE = "build:amend"
 STAGES = ("init", "idle", "shape", "design", "design:skeleton", "design:plan",
-          "build:scaffold", "build:red", "build:green", "build:review", "build:security",
-          "build:e2e", AMEND_STAGE, "verify", "release")
+          "build:scaffold", "build:red", "build:green", "build:review", "build:e2e",
+          AMEND_STAGE, "verify", "release")
 # Stages that open the change's documents; going back into one is the owner's call.
 DOC_STAGES = ("shape", "design", "design:skeleton", "design:plan")
 RANK = {"init": 0, "idle": 0, "shape": 1, "design": 2, "design:skeleton": 3, "design:plan": 4,

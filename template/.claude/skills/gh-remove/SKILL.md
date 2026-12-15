@@ -15,7 +15,7 @@ in `.claude/gh/installed.txt`). Never delete anything by hand, never push, never
 
 - `git rev-parse --show-toplevel` is this folder and `.claude/gh/install.ini` exists; else say
   the workflow is not installed here and stop. `mode = shared` in `install.ini` (an install
-  from before 2.0) → say to run `/gh-setup update` first and stop.
+  from before 2.0) → say to update it with golden-harness 2.x first and stop.
 - The working tree is clean (`git status --porcelain` empty); else ask the owner to commit or
   stash first. Never stash or commit for them without asking.
 - Work in progress: the stage (`.claude/phase`) and the change (`.claude/change`). A stage

@@ -242,9 +242,8 @@ on the change, the gates check the fixes.
 
 ## 3. Security (in build:review, only if approved)
 
-Runs beside the reviewers (section 2); the stage stays `build:review` (a session resumed in
-the older stage `build:security` goes on here). Collect candidates `C-n` in
-`docs/build/<name>/security-candidates-<n>.md` from:
+Runs beside the reviewers (section 2); the stage stays `build:review`. Collect candidates
+`C-n` in `docs/build/<name>/security-candidates-<n>.md` from:
 1. `/insecure-defaults:audit` with the scope given as **paths**, never prose: the files of
    `git diff --name-only <base>...HEAD` under the code globs of `.claude/gh/paths.ini`;
 2. `/static-analysis:semgrep-scan` with `{"target": "<abs src path>", "mode": "important-only",

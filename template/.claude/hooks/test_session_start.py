@@ -58,10 +58,6 @@ class SessionStartTests(unittest.TestCase):
         self.write("docs/release/add-pay/drafts/pr.md", "x")
         self.assertIn("Release drafts: docs/release/add-pay/drafts/ (pr.md)", self.run_hook())
 
-    def test_older_security_stage_points_to_review(self):
-        self.write(".claude/phase", "build:security\n")
-        self.assertIn("runs in build:review", self.run_hook())
-
     def test_owner_settings_and_recorded_defaults_are_printed(self):
         self.write(".claude/gh/defaults.ini", "[owner]\nchat = ru  ; x\ndocuments = en\n"
                    "commits = ru\nchannel = terminal\n[quality]\ntdd_cycle = test\ncoverage_other = 80\n")

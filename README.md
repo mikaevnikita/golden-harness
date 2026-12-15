@@ -264,6 +264,10 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
+## Upgrading to 3.0
+
+3.0 updates only an install of 2.0 or newer; update an older one with a 2.x release first.
+
 ## What's new in 2.x (upgrading from 1.x)
 
 **2.0: local only, one branch, a clean product.**

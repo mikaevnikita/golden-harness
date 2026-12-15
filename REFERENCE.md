@@ -78,7 +78,7 @@ will `git init`), start Claude Code and run:
 | Command | What it does |
 |---|---|
 | `/gh-setup` | copies the workflow from the machine's version: one card with what will happen and one question (install, the team's branch names), then installs and checks; nothing is committed |
-| `/gh-setup update` | brings the repository to the machine's version (run `golden-harness update` first to get a newer one); your project files stay, files of the engine you changed are saved to `.claude/gh/backup/<old version>/` first. An install from before 2.0 that was committed for the team moves to the local one; workflow files still in git are listed with the `git rm -r --cached` command, which runs only as a separate commit on your yes |
+| `/gh-setup update` | brings the repository to the machine's version (run `golden-harness update` first to get a newer one); your project files stay, files of the engine you changed are saved to `.claude/gh/backup/<old version>/` first. It updates only an install of 2.0 or newer (an older one: update with 2.x first); workflow files still in git are listed with the `git rm -r --cached` command, which runs only as a separate commit on your yes |
 | `/gh-setup doctor` | checks the installation (files, hooks, settings, versions) |
 | `/gh-remove` (in the repository) | removes the workflow and its `/gh-*` skills after showing what goes; your code, specs in `openspec/` and `CLAUDE.md` stay. Restart Claude Code afterwards |
 

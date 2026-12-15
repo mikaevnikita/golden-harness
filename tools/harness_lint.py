@@ -53,7 +53,6 @@ RUNTIME = (
     ".claude/gh/traces-allow.txt", ".claude/gh/install.ini", ".claude/gh/installed.txt",
     ".claude/gh/backup", ".claude/skills/gh-setup",
     ".claude/gh/task.md",  # the text copy of a PDF task (PROJECT.md -> Task)
-    ".claude/wf",          # the engine folder of installs before 1.0, moved by `update`
 )
 # openspec/ holds the project's own documents (specs, changes, ADRs, architecture), written
 # while the workflow runs; only the schema ships with the template.

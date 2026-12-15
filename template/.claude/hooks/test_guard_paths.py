@@ -37,7 +37,6 @@ class StageMapTests(unittest.TestCase):
         "build:red": ("tests/domain/test_order.py", "src/domain/order.py"),
         "build:green": ("src/domain/order.py", "tests/test_order.py"),
         "build:review": (f"docs/build/{CH}/review.md", "src/domain/order.py"),
-        "build:security": (f"docs/build/{CH}/security.md", "src/domain/order.py"),
         "build:e2e": ("autotests/test_pay.py", "src/domain/order.py"),
         "build:amend": (f"{C}/tasks.md", f"{C}/design.md"),
         "verify": (f"docs/verify/{CH}/round-1/acceptance.md", "autotests/test_pay.py"),

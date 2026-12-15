@@ -31,8 +31,7 @@ properly and give the install line from its README. The version on the machine i
   one line of the install card below (an empty repository, nothing committed). A sub-folder of
   a repository → say to open Claude Code at its root and stop.
 - Uncommitted work is not a problem: the installer touches only `.claude/`, `openspec/` and
-  `.git/info/exclude` (never `.gitignore`, except taking its old block out on an update from
-  before 2.0), and refuses only when those have uncommitted changes (then ask the user to
+  `.git/info/exclude` (never `.gitignore`), and refuses only when those have uncommitted changes (then ask the user to
   commit or stash them; never do it for them).
 
 ## 2. `install` (the default)
@@ -97,22 +96,19 @@ on this machine (listed in `.git/info/exclude`); only code, tests and lasting do
 ## 3. `update`
 
 Brings the repository to the version installed on this machine; it never downloads anything.
-Compare `$T/.claude/gh/VERSION` with `version` in `.claude/gh/install.ini`. An install from before 1.0 has
-its engine in `.claude/wf/` instead (`plan` prints `legacy layout`): say that the update first
-moves it to `.claude/gh/` and removes the old `/wf-*` skills, then go on as below. The same → say so,
+Compare `$T/.claude/gh/VERSION` with `version` in `.claude/gh/install.ini`. An install from before
+2.0 (the old engine folder of 0.x, or `mode = shared`) is refused by `plan`: say to update it with
+golden-harness 2.x first, then with this one; stop. The same version → say so,
 and that `golden-harness update` in a terminal fetches a newer release for the machine (then
 run `/gh-setup update` again); stop. Else: the uncommitted-changes check of section 1,
-`gh_install.py plan --target . --for update` (add `--json` for `old_mode`,
+`gh_install.py plan --target . --for update` (add `--json` for
 `tracked_workflow_files` and `untrack_command`), show the card (what is
 updated, which locally changed engine files are saved to `.claude/gh/backup/<old version>/`
 before being replaced, what is removed), ask "Update?", then `gh_install.py update --target .`
 and `doctor`. Project files (`PROJECT.md`, `defaults.ini`, `paths.ini`, `commands.mk`, ...) are
 never replaced.
 
-**An install from before 2.0 committed for the whole team** (`old_mode: shared` in the plan)
-moves to the one way of 2.0: the update takes its block out of `.gitignore`, lists everything
-of the workflow in `.git/info/exclude` and moves the hooks from `.claude/settings.json` to
-`.claude/settings.local.json`. Say so on the card. When the plan's `tracked_workflow_files` is
+When the plan's `tracked_workflow_files` is
 not empty, those files are still in git (colleagues see them): name how many and a few, and
 add to the same `AskUserQuestion` one question — "Take these files out of git? They stay on
 disk; one commit of its own." — **Yes, one commit** (Recommended) / **No, leave them**. On yes,

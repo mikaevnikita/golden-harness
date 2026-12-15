@@ -443,8 +443,7 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
 ### State and invariants
 - Stage: the single word in `.claude/phase` (`init | idle | shape | design | design:skeleton |
   design:plan | build:scaffold | build:red | build:green | build:review | build:e2e |
-  build:amend | verify | release`; the older `build:security` still parses, as the security
-  step of build:review).
+  build:amend | verify | release`).
   Active change: `.claude/change` (one at a time). Fix rounds: `.claude/fix-round`. The
   running wave: `.claude/wave` (written and cleared by `trace_check.py waves`), its agents in
   `.claude/wave-agents.json` (written by the guard, released by the `SubagentStop` hook). These
