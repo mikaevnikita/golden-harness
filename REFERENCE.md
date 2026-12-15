@@ -108,7 +108,7 @@ files, your CI and your `.claude/settings.json` stay as they are. The workflow a
   `commands.mk`);
 - `.claude/rules/golden-harness.md` — one line that loads `.claude/gh/WORKFLOW.md` into every
   session (Claude Code reads `.claude/rules/` next to your own `CLAUDE.md`);
-- `.claude/agents/` (12 agents), `.claude/skills/gh-*` (the `/gh-*` commands),
+- `.claude/agents/` (15 agents), `.claude/skills/gh-*` (the `/gh-*` commands),
   `.claude/hooks/`, `.claude/output-styles/owner-brief.md`;
 - `openspec/schemas/tdd-clean/` — the OpenSpec schema of our changes.
 
@@ -294,58 +294,23 @@ review pass and the branch check before the PR (the command refuses such a lane)
 
 ### Bugs, slow queries and debugging
 
-`/gh-fix "<what is wrong>"` handles all three; it says which kind it took.
-
-- **Bug**: reproduce and find the root cause first (no code changes), a short plan at G2s, a
-  test that fails on the current code, the fix, review, G4.
-- **Slow query or endpoint** (`perf`): measure first on realistic data volume —
-  `EXPLAIN (ANALYZE, BUFFERS)`, the query count per request (N+1), a profiler — and write the
-  cause with numbers to `notes/diagnosis.md`. Then a guard test that fails now (the plan uses
-  the index, at most N queries, or a time budget), then the fix (an index, a migration, a
-  rewritten query, with its trade-off in `design.md`). The G4 card shows before and after.
-- **Only a question** ("why is this slow?"): the same measuring, a report in
-  `docs/explain/`, and it stops. Nothing changes until you ask for the fix.
+`/gh-fix "<what is wrong>"` handles a bug, a slow query or endpoint, or only a question; it
+says which kind it took. Each starts with the root cause or a measurement, then a short plan
+at G2s, a test that fails now, the fix, review and G4. Details:
+[guide/stages/fix.md](guide/stages/fix.md).
 
 ### What goes to the PR
 
-Code is the source of truth; the PR carries only documents that stay true after the change:
-
-| In the PR | Stays on your computer (never in git) |
-|---|---|
-| code and tests | `openspec/changes/<change>/`: proposal, design, test plan, tasks, notes, `Status:` lines |
-| living specs `openspec/specs/<capability>/spec.md` (requirements and scenarios; the change's deltas are merged into them) | `openspec/schemas/` (our schema and its templates) |
-| ADRs `openspec/adr/NNNN-*.md` (decisions that are hard to reverse) | `openspec/config.yaml` |
-| `openspec/architecture.md` (layers, layout), `openspec/security-model.md` | reports in `docs/build/`, `docs/verify/`, `docs/release/` |
-| `openspec/glossary.md` — only when the domain has terms that needed settling | `.claude/` (the workflow itself) |
-
-A change's `design.md` explains how *this change* is built; what lasts from it is merged into
-`architecture.md` and the ADRs at release, and the rest stays behind. After your approval
-`openspec archive` merges the change's specs into `openspec/specs/` in place and moves the
-change folder to `openspec/changes/archive/` (still not in git); the merged specs join the
-PR's one commit.
-
-The PR is **one commit** (the PR title as a Conventional Commit) with a short description
-from `.claude/gh/pr-template.md`: Context (ticket, why), What changed, Decisions and trade-offs
-(with ADR links), How to test (a line or two), Checklist (each profile adds its items: a backend
-— backward-compatible migrations, no N+1; web — checked widths and a11y; a game — tuned values
-old → new; a contract — storage layout and the audit). If your repository has its own
-`.github/pull_request_template.md`, that one is used instead. "Try it" is shown only to you at G4. Neither the commit nor the PR carries
-`Co-Authored-By: Claude` or "Generated with Claude Code": `/gh-setup` sets Claude Code's
-`attribution` setting off in the repository (yours, if you already set one, is kept). To turn
-it off everywhere, put `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` in
-`~/.claude/settings.json`.
+The PR is one commit with code, tests and the documents that stay true: living specs, ADRs,
+`openspec/architecture.md`, `openspec/security-model.md` and the glossary. The change's
+working documents, reports and `.claude/` stay on your computer. No AI attribution lines.
+Details: [guide/stages/release.md](guide/stages/release.md#what-goes-to-the-pr).
 
 ### Going back
 
-| Transition | When | How |
-|---|---|---|
-| T13 | verify found problems | `/gh-fix [IDs]` → triage → fix plan (G3) → `FIX-n` tasks through build → verify again |
-| T14 | an interface, the DB schema or the contract must change during build | the agent asks; you agree → `/gh-design`, G2 again for the changed part only |
-| T14 | only the test plan, the work plan, a stage, a threshold or the TDD cycle must change | → `/gh-design` part 2, G2 again for the changed part only |
-| T15 | a requirement is wrong or ambiguous | `/gh-shape` on the same change, G1 again for the changed criteria and specs |
-| T17 | drop the change | `/gh-status cancel` |
-
-The full table of transitions is in `.claude/gh/WORKFLOW.md` section 4.
+T13 (verify findings, `/gh-fix`), T14 (back to design or the plan during build), T15 (back to
+shape for a wrong requirement), T17 (`/gh-status cancel`). The table:
+[guide/README.md](guide/README.md#going-back); all transitions: `.claude/gh/WORKFLOW.md` §4.
 
 ### Owner channel
 
@@ -406,82 +371,23 @@ the requirement and scenario names, which give the scenario IDs
 
 ## Guardrails
 
-- **Stages and the path guard.** `.claude/phase` holds the stage, and `guard_paths.py` allows
-  only that stage's paths. The stack's paths (code, build files, tests, autotests, load tests)
-  come from `.claude/gh/paths.ini`, so any language works. Examples:
-  - in `build:red`, only the `tests` globs (also `*_test.go` next to the code);
-  - in `build:green`, code, but not tests, the contract or protected interfaces;
-  - review and security write only reports (both in `build:review`, side by side);
-  - in `design`, only `skeleton-builder` writes the skeleton's paths (built ahead once the
-    stack is chosen); in `verify`, the release drafts go to `docs/release/<change>/drafts/`.
+In short (details in [guide/guardrails.md](guide/guardrails.md) and
+[guide/gates.md](guide/gates.md)):
 
-  `openspec/specs/` and the archive change only through `openspec archive`. `.claude/gh/vendor/` and the
-  state files are never edited by tools. The guard also reads what is written: it refuses
-  skip markers in tests, lint and type suppressions (unless listed in
-  `.claude/gh/suppressions.txt`), linter and CI config outside the init and skeleton steps, more than one new test
-  per write with `tdd_cycle = test`, and shell commands that bypass git hooks
-  (`--no-verify`). In build files (Makefile, `*.mk`, `package.json`, `pyproject.toml`, CI
-  files, …) it refuses an ignored failure (`|| true`, `exit 0`, `continue-on-error`,
-  `set +e`; clean-up such as `rm -rf build || true` passes), a stubbed test script, excluded
-  tests, a lowered coverage or mutation threshold and weaker type or lint settings. Known gap:
-  two separate writes of one test each pass the one-test rule; review catches the rest.
-- **Shell writes and the amend window.** After every shell command the guard compares the
-  stage files and the change's documents with a snapshot taken before it and reverts a stage
-  written back into shape or design by hand, or a document changed by `sed -i`, `python3 -`
-  or a heredoc in build and verify. In build and verify, in every build mode, it also compares
-  the stack files (code, build files, tests) through git and puts back what the one who ran
-  the command may not write: the main session's `sed -i` on code, an implementer's change or
-  `rm` of a test. Not compared: without git, files git ignores, build output, and while
-  another subagent runs. A document fix a ruling needs during build goes through
-  `gh_phase.py amend design|spec --files … --reason …`: it opens only the named files, logs the
-  ruling and `amend done` returns to the stage; going back with your approval (T14, T15) is
-  `gh_phase.py set <stage> --reason …`.
-- **The agent cannot fake green.** `test-writer` ends RED with `gate-red`, which passes only
-  when the test run failed with failing tests named in the log, and **seals** the tests
-  (a hash per test file). `gate-tamper` (inside `gate-task` and `gate-verify`) reads the
-  change's diff against its base (recorded when build starts) and fails on a skipped,
-  deleted or weakened test, a removed assertion, an ignored failure in build or CI files, a
-  lowered threshold, a new lint or type ignore, or a sealed test changed outside RED or the
-  test-fix path. A finding the change really needs is accepted by a ruling
-  (`tamper_check.py allow`), listed on the G3 and G4 cards.
-- **Proof, not claims.** Agents end with a status (`DONE`, `DONE_WITH_CONCERNS`,
-  `NEEDS_CONTEXT`, `BLOCKED`) and pair each claim with its proof; every new test must fail
-  first; review rejects tautological tests and code no test asks for. Small calls the agent
-  made on its own are listed as **rulings** (`notes/rulings.md`) on the G1, G3 and G4 cards.
+- **Path guard.** Each stage, and each agent in it, writes only its own paths
+  (`guard_paths.py`, `.claude/gh/paths.ini`). It refuses skip markers, suppressions, weaker
+  build settings and `--no-verify`, and reverts shell writes that break these rules.
+- **No fake green.** RED ends with `gate-red`, which seals the tests; `gate-tamper` fails on a
+  weakened, skipped or changed sealed test, an ignored failure or a lowered threshold.
+- **Proof, not claims.** Agents end with a status and pair each claim with its proof; small
+  calls are rulings, shown on the G1, G3 and G4 cards.
 - **Done gate.** An agent cannot finish with code or tests changed after its last test run.
-  `.claude/hooks/done_gate.py` notes each Edit/Write to a `code` or `tests` path
-  (`paths.ini`) per agent, and clears it when a test command passes: `make … gate-fast`,
-  `gate-task`, `gate-verify`, `test`, `test-fast`, the project's test command or a common
-  runner (pytest, npm test, go test, …); in `build:red` a failing run counts too. A command
-  that hides the exit code (`| tail`, `|| true`, `; …`) does not count. On Stop or
-  SubagentStop it sends the agent back once or twice to run the tests; after two reminders it
-  lets the agent stop and writes a line to `docs/build/<change>/done-gate.md` for you.
-  Reviewers and checkers are never held, nothing happens without an active change, and
-  edits made through the shell are not tracked.
-- **Traceability.** Every scenario has an ID `<capability>/<requirement>/<scenario>`.
-  - `make -f .claude/gh/gh.mk gate-plan`: each ID has a test-plan row and a task.
-  - `make -f .claude/gh/gh.mk gate-trace`: each ID has a test carrying it, and tests carry no unknown IDs.
-  - `make -f .claude/gh/gh.mk gate-traces`: no workflow word (`.claude`, `GH_*`, `RT:`, gate
-    names, "owner") in the product's files; the product's `Makefile` and configs stay free of
-    the workflow, whose thresholds and switches live only in `.claude/gh/commands.mk`.
-  - `make -f .claude/gh/gh.mk gate-living` (inside `gate-release`): over all living specs, not
-    only the change, every scenario still has a test carrying its ID and no test carries a gone
-    ID; ADRs with a `Status:` line have a valid status, a `superseded by` that names an existing
-    ADR and, when accepted, `Covers:` paths that exist. Warnings only (one line on the G4
-    card); `STRICT=1` makes them fail.
-- **Quality bar.**
-  - Thresholds from the change's Quality decisions: domain coverage (built-in 100 % line and
-    branch), mutation score on the domain (built-in 60 %, 0 = off), coverage of the other
-    layers (built-in off).
-  - Lint, types and architecture contracts are clean.
-- **Clean PR.** `/gh-shape` cuts one branch per change from the base, named by the team's
-  pattern `project.branch` (asked by `/gh-setup`, `feature/<change>` when unset); the whole
-  change happens on it. Everything of the workflow is in `.git/info/exclude`, so commits hold
-  only product files. Before G4 `make -f .claude/gh/gh.mk gate-release` (`release_clean.py`)
-  checks the branch against its base — no workflow files, secrets, large files or workflow words
-  — and proves the project builds and passes its tests without the workflow (mutation,
-  autotests and load ran in verify on the same code and are not rerun); then `/gh-release`
-  squashes the branch into one commit, which you review at G4. Push and PR come after.
+- **Traceability.** Every scenario ID has a plan row, a task and a test (`gate-plan`,
+  `gate-trace`, `gate-living`); no workflow word in the product (`gate-traces`).
+- **Quality bar.** Coverage, mutation, lint, types and architecture per the change's quality
+  decisions.
+- **Clean PR.** One branch per change; `gate-release` checks it and the branch is squashed
+  into one commit you review at G4.
 - **New dependencies** need your explicit "yes" and a row in *Approved stack*.
 
 ## Customising
@@ -518,3 +424,5 @@ engine file are kept as local changes and saved to the backup on update.
 
 The workflow files are yours. Each `.claude/gh/vendor/` folder keeps the upstream `LICENSE` and a
 `NOTICE.md`; keep both when you redistribute. `.claude/gh/vendor/trailofbits/` is under CC-BY-SA-4.0.
+What each vendored unit is, where the workflow uses it and under which licence:
+[guide/borrowed.md](guide/borrowed.md).

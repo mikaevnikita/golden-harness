@@ -1,0 +1,179 @@
+# Machine gates
+
+Every gate is a `make` target in `template/.claude/gh/gh.mk`, run as
+`make -f .claude/gh/gh.mk <gate>`. The gates call the project's own commands from
+`.claude/gh/commands.mk` (filled from `PROJECT.md` → *Commands*) and pass them the change's
+quality decisions as `GH_*` variables. Sources: `template/.claude/gh/WORKFLOW.md` §3
+(*Machine gates*), `template/.claude/gh/gh.mk`, `template/.claude/skills/gh-build/SKILL.md`,
+`template/.claude/skills/gh-release/SKILL.md`.
+
+Output goes to a log file; read its tail and the failing lines only (`WORKFLOW.md` rule 10):
+`make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`.
+
+The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the stage pages
+(`guide/stages/`) and in `template/.claude/gh/owner-gate.md`.
+
+## Overview
+
+| Gate | When | Stage page |
+|---|---|---|
+| `gate-fast` | after every edit | build |
+| `gate-red` | end of RED (`TASK=<id>`) | build |
+| `gate-tamper` | inside gate-task and gate-verify | build, verify |
+| `gate-quality` | inside gate-task and gate-verify; any time | design, build |
+| `gate-contract` | design; inside gate-plan, gate-task, gate-verify | design, build |
+| `gate-task` | end of a task, a wave, or build:code | build |
+| `gate-plan` | end of design part 2, before G2 | design |
+| `gate-trace` | check-acceptance; fast verify | verify |
+| `gate-traces` | skeleton, adoption, inside gate-release; any time | design, release |
+| `gate-verify` | verify, by the orchestrator | verify |
+| `gate-security` | build:review, when security is approved | build |
+| `gate-review` | build:review, after the reviewers hand back | build |
+| `gate-living` | inside gate-release; any time | release |
+| `gate-release` | release, before the squash | release |
+| `gate-autotests`, `gate-loadtests`, `gate-securitytests` | verify, by the check agents | verify |
+| `gh-selftest` | skeleton (T4s); CI of this repository | design |
+
+## Each gate
+
+### gate-fast
+- **Checks:** unit tests of the affected code (`test-fast`). In a wave, only the agent's task
+  files (`GH_FILES`).
+- **Typical red:** the new code breaks a test; in RED, the expected failing tests.
+- **What to do:** the implementer fixes the code. Tests are never changed to pass.
+
+### gate-red
+- **Checks:** the tests run into `docs/build/<change>/red-<task>.log`. Passes only when the run
+  failed with failing tests named in the log; a crash or a compile error is not a pass. Output
+  it cannot read passes with a note. Then it seals the tests in `tests.seal.json`.
+- **Typical red:** the tests pass before the code exists (they test nothing new); a compile
+  error or an import error instead of an assertion failure.
+- **What to do:** `test-writer` makes each test fail on an assertion or on the scaffold stub.
+
+### gate-tamper
+- **Checks:** the change's diff against its base (`docs/build/<change>/base.txt`): no skipped,
+  deleted or weakened test; no removed assertion; no `|| true`, `exit 0` or
+  `continue-on-error` in build or CI files; no lowered threshold; no new lint or type ignore;
+  no sealed test changed outside RED or the test fix.
+- **Typical red:** an assertion made weaker; a test edited in GREEN; a suppression added.
+- **What to do:** undo the change. A test that is really wrong goes through the test-fix path
+  (`.claude/test-fix`, `test-writer`, `tamper_check.py seal`). A finding the change really
+  needs (a test the plan drops after T14) is a ruling:
+  `tamper_check.py allow --id <id> --reason …`, listed on the G3 and G4 cards.
+
+### gate-quality
+- **Checks:** `defaults.ini` and the change's *Quality decisions* parse and every value is
+  allowed; every lane keeps the irremovable minimum and the change names a known lane;
+  `stages.security = yes` while a fintech or crypto pack is on; the agents' models match
+  `[models]` (`gh_models.py check`). Values looser than the project default are printed as
+  notes.
+- **Typical red:** a hand-edited `defaults.ini`; security off with a fintech pack; an agent
+  file edited by hand.
+- **What to do:** set values only with `gh_quality.py set` and `gh_models.py`; run
+  `gh_models.py apply`.
+
+### gate-contract
+- **Checks:** `api/openapi.yaml` is valid and passes the contract linter (`contract` target).
+- **Typical red:** a schema error; a linter rule.
+- **What to do:** fix the contract in design. In build the contract is closed: go back (T14).
+
+### gate-task
+- **Checks:** gate-quality, gate-contract, gate-tamper; then lint, types, architecture, all
+  tests, coverage per layer, incremental domain mutation (unless `mutation = 0`),
+  `openspec validate <change> --strict`. Lint, types, arch, tests and mutation run at the
+  same time (`make -j`), each into its own log, printed in a fixed order. Targets in
+  `GH_SERIAL` of `commands.mk` run alone after them; `GH_PARALLEL=no` turns this off.
+- **Typical red:** a lint or type rule; a layer import the architecture tool refuses;
+  coverage or mutation below the threshold; a failing test.
+- **What to do:** the finding goes back to the agent of the step. A lint clash is a ruling
+  (rename, or a per-folder exception with an ADR and a `suppressions.txt` line). Missing
+  coverage gets technical tests from `test-writer`; the threshold is never lowered. After two
+  red runs by the implementer's fault, one rerun on the escalation model.
+
+### gate-plan
+- **Checks:** scenarios and criteria match both ways and fit the lane's `scenario_budget`
+  (`trace_check.py criteria`); every mandatory check has a `test-plan.md` row with its
+  scenario (`trace_check.py checks`); every scenario has a row and a task; no unknown
+  scenario or check is cited; `plan.md` and `tasks.md` list the same tasks; every task has a
+  `Demo:` line; the tasks form waves (no unknown blocker, no cycle; in waves mode every task
+  names `Files:`); the *Quality decisions* table is complete; the owner's yes or no on
+  security tests is recorded when the `llm` kit or an `llm-app/` pack is on; every `RT:`
+  required test names its test or is `n/a` with a reason (`trace_check.py required`); the
+  contract lints.
+- **Typical red:** a mandatory check without a row; a task without `Demo:`; a dependency cycle;
+  a missing `RT:` row after a pack was enabled.
+- **What to do:** `planner` fixes the plan before the G2 card.
+
+### gate-trace
+- **Checks:** every scenario of the change has a test with its ID; every ID in tests exists;
+  no test carries an `RT:` ID; every test the plan names for a required test exists.
+- **Typical red:** a test without its scenario marker; a renamed scenario.
+- **What to do:** a verify finding; the fix goes through `/gh-fix` (test defect → its writer).
+
+### gate-traces
+- **Checks:** no workflow word in the product's files (`product_traces.py`): `.claude`,
+  `GH_*`, `RT:`, gate names, "owner", "rule pack", and the like.
+- **Typical red:** a comment that names the plan or a gate; a `GH_*` variable in the product's
+  Makefile.
+- **What to do:** reword it; keep thresholds in `.claude/gh/commands.mk`. A false positive goes
+  in `.claude/gh/traces-allow.txt`.
+
+### gate-verify
+- **Checks:** gate-tamper, gate-task with the full domain mutation instead of the incremental
+  one (unless 0), and every task `[x]`. Writes `quality.log` in the verify round.
+- **Typical red:** a surviving mutant in untouched domain code; a task left open.
+- **What to do:** a verify finding `V-N-k`; `/gh-fix`.
+
+### gate-security
+- **Checks:** the latest `security-<n>.md` has, for every candidate, the fp-check parts: route,
+  verdict, sections, devil's-advocate answers, six gates, the 13-item checklist; severity,
+  location and fix for a true positive; depth deep while a fintech or crypto pack is on
+  (`security_check.py`).
+- **Typical red:** a candidate without a verdict; standard depth with a fintech pack; an
+  approved kit not named in the coverage (`PROJECT.md` → *Security kits*).
+- **What to do:** complete the verification of that candidate in the report.
+
+### gate-review
+- **Checks:** every finding of `review-<n>.md`, `ui-review-<n>.md` and
+  `security-auditor-<n>.md` has a severity, `file:line`, a verbatim quote, why and the fix
+  (`review_check.py`). A must-fix whose quote is not at its line (±3) or in the diff, or a UI
+  finding without its screenshot, is listed as **unproven** and does not block. Every finding
+  goes to `review-ledger.jsonl` with its outcome. Fails only on a report it cannot read.
+- **Typical red:** a malformed report.
+- **What to do:** rerun the reviewer for that report. Record outcomes with
+  `review_check.py outcome … fixed|rejected|wontfix`.
+
+### gate-living
+- **Checks:** over the whole repository, every scenario of `openspec/specs/` (with the change's
+  delta) has a test with its ID and no test carries a gone ID (`trace_check.py living`); every
+  ADR with `Status:` has a known status, a `superseded by` that exists and, when accepted,
+  `Covers:` paths that exist (`adr_check.py`). Warnings only; `STRICT=1` fails on any. Its two
+  summary lines go on the G4 card.
+- **Typical warning:** an old scenario without a test; an ADR that covers a moved path.
+- **What to do:** name it on the G4 card; fix it in this or a later change.
+
+### gate-release
+- **Checks:** gate-traces, gate-living (warnings), then `release_clean.py verify` on the
+  change's branch against the merge-base: no workflow file tracked or left unignored, no
+  secret, no oversize file, no workflow word in a changed file; then the tracked files, copied
+  clean, pass build, lint, types, arch, test and `openspec validate --all --strict`, one by one.
+  Mutation, autotests and load are not rerun.
+- **Typical red and fix** (`skills/gh-release/SKILL.md`): a tracked workflow file →
+  `git rm --cached` and `.git/info/exclude`; a workflow word → reword, or
+  `traces-allow.txt`; a secret → remove it; the clean copy fails → something in the product
+  depends on a workflow file.
+
+### gate-autotests, gate-loadtests, gate-securitytests
+- **Checks:** run the project's `autotests`, `loadtests` or `securitytests` target in its own
+  Docker Compose project (default `gh-<repo>-autotests` and so on, so they can run in
+  parallel). Always torn down after, pass or fail: logs to `$GH_COMPOSE_LOGS` first when set,
+  then `docker compose -p <name> down -v --remove-orphans`.
+- **Typical red:** a scenario fails; the service does not start; a threshold of the perf
+  requirements is missed; a prompt-injection test leaks a canary.
+- **What to do:** the check agent reports by scenario ID; the fix is a verify finding.
+
+### gh-selftest
+- **Checks:** the unit tests of the workflow's own hooks and scripts
+  (`.claude/hooks/test_*.py`, `.claude/gh/scripts/test_*.py`).
+- **Typical red:** a local change to a hook or script.
+- **What to do:** fix the script; run it again after changing `guard_paths.py`.

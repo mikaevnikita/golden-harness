@@ -44,19 +44,19 @@ Always on; not listed in `.claude/gh/PROJECT.md`.
   `owasp/plugins/code-security-skills/` (each with its play in `plays/`), then the fp-check
   verification. Output: one section each in `docs/build/<change>/kit-baseline-<n>.md`, its
   findings as candidates.
-  - `skills/secrets-scan/` — secrets in the change's files: the scanner only if approved
+  - `skills/secrets-scan/` with `plays/secrets-scan.md` — secrets in the change's files: the scanner only if approved
     (trufflehog with `--no-verification` and on the filesystem, gitleaks, detect-secrets;
     output under `docs/build/<change>/kit-baseline-<n>/`), else its manual patterns. Never
     print a secret value in a report (the first 4 characters and the location). Skip its
     preventive-controls advice that edits the repo (pre-commit hooks, CI, `.gitignore`), key
     rotation and history rewriting: they are recommendations in the report.
-  - `skills/sca-audit/` — known CVEs in the dependencies the change adds or bumps: the
+  - `skills/sca-audit/` with `plays/sca-audit.md` — known CVEs in the dependencies the change adds or bumps: the
     stack's dependency audit (*Approved stack* → *Dependency audit*, or osv-scanner if
     approved). A scanner that fetches an advisory database is network: it runs only when
     approved as such; otherwise a coverage gap, plus its manual *Dependency health* step
     (unmaintained, typosquatting, licence, pinning). Ignore its "ask the user to install"
     line (rule 2) and never run its upgrade commands.
-  - `skills/code-review-security/` — a static review of the diff by vulnerability class and
+  - `skills/code-review-security/` with `plays/code-review-security.md` — a static review of the diff by vulnerability class and
     framework (its *Diff-Specific Analysis*); skip its OpenCRE lookup and its "fixed code"
     part (the fix goes to the task `S-n`).
 - **CodeQL in place of Semgrep** (only when CodeQL is in *Approved stack*): item 2 of gh-build
@@ -150,8 +150,10 @@ of the test plan.
   enabled and the change touches on-chain code.
 - **Run in the security step:** first `entry-point-analyzer/skills/entry-point-analyzer/SKILL.md`
   (the attack surface: every state-changing entry point by access class); then the scanner of
-  the chain in `building-secure-contracts/skills/` (`solana-`, `cairo-`, `cosmos-`,
-  `substrate-`, `ton-`, `algorand-vulnerability-scanner`); `token-integration-analyzer` when the
+  the chain in `building-secure-contracts/skills/` (`solana-vulnerability-scanner`,
+  `cairo-vulnerability-scanner`, `cosmos-vulnerability-scanner`,
+  `substrate-vulnerability-scanner`, `ton-vulnerability-scanner`,
+  `algorand-vulnerability-scanner`); `token-integration-analyzer` when the
   change integrates or issues tokens (its on-chain queries are skipped, rule 3). EVM code
   without a matching scanner: entry points plus `guidelines-advisor`'s checks, Slither if
   approved. The cosmos scanner's subagents and output folder follow rule 1.

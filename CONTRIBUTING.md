@@ -87,6 +87,10 @@ run, a `.mcp.json` or `hooks.json` file, or a symbolic link.
 - New behaviour of a hook or a script comes with a test next to it (`test_*.py`).
 - A new rule pack follows `template/.claude/gh/rules/README.md`: the four sections *Rules*,
   *Required tests* (`RT:` IDs), *Tooling*, *Review checklist*.
+- A change to the workflow's behaviour (a stage, an agent, a gate, a guard, a vendored method)
+  updates [`guide/`](guide/README.md) in the same PR. A new or re-vendored unit must be used by a
+  template file or explained in `ALLOW` of `tools/vendor_usage.py`, and listed in
+  `guide/borrowed.md`; CI runs `python3 tools/vendor_usage.py`.
 - Keep the docs in plain English: short sentences, no marketing words.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 

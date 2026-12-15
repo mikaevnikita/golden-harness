@@ -84,17 +84,20 @@ jobs:
           grep -q -- "--ref v$v" install.sh || { echo "install.sh does not mention v$v"; exit 1; }
       - name: Vendored files match their manifest; no hidden content in prompts
         run: python3 tools/vendor_check.py check
+      - name: Every vendored unit is used or explained, and listed in guide/borrowed.md
+        run: python3 tools/vendor_usage.py
       - name: Local links in the docs resolve
         run: |
           python3 - <<'PY'
           import re, pathlib, sys
           bad = []
-          for doc in ["README.md", "REFERENCE.md", "CONTRIBUTING.md"]:
+          docs = ["README.md", "REFERENCE.md", "CONTRIBUTING.md"] + sorted(str(p) for p in pathlib.Path("guide").rglob("*.md"))
+          for doc in docs:
               text = pathlib.Path(doc).read_text()
               for target in re.findall(r'\]\(([^)#\s]+)', text) + re.findall(r'(?:src|href)="([^"#]+)"', text):
                   if "://" in target or target.startswith("mailto:"):
                       continue
-                  if not pathlib.Path(target).exists():
+                  if not (pathlib.Path(doc).parent / target).exists():
                       bad.append(f"{doc}: {target}")
           print("\n".join(bad) or "all local links resolve")
           sys.exit(1 if bad else 0)

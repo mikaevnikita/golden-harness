@@ -66,6 +66,8 @@ repository, `golden-harness uninstall` on the machine.
 
 ## How it works
 
+Stage by stage, with every agent, gate and borrowed method: [guide/](guide/README.md).
+
 ```mermaid
 flowchart LR
     T([idea or ticket]) --> S["<b>shape</b><br/>interview, edge cases,<br/>acceptance criteria<br/>and checks in plain words"]
@@ -79,7 +81,7 @@ flowchart LR
 
 - **You decide, the agents do the work.** Three approvals per change: the acceptance criteria
   and their checks, then the design and the work plan on one card, then the whole diff, once. Everything in between runs on its own.
-- **Agents with narrow jobs.** 14 subagents: `test-writer` writes the tests, `implementer` makes
+- **Agents with narrow jobs.** 15 subagents: `test-writer` writes the tests, `implementer` makes
   them pass and never touches tests, `reviewer` and `security-auditor` only write reports;
   every finding quotes the line it is about, a script checks the quote, and a must-fix without
   that evidence does not block,
@@ -391,6 +393,8 @@ No. golden-harness relies on Claude Code's hooks, subagents, skills and output s
 
 ## Docs
 
+- [guide/](guide/README.md): how it works, stage by stage; agents, gates, guardrails and what
+  we borrowed.
 - [REFERENCE.md](REFERENCE.md): install options, what is added to a repository, every command,
   lanes, the guardrails, customising.
 - [`WORKFLOW.md`](template/.claude/gh/WORKFLOW.md): the rules the agents follow, with stages,
