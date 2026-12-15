@@ -89,7 +89,11 @@ written in (`.claude/gh/defaults.ini`).
    **smart-contract, before a mainnet deployment:** the external audit is required
    (`profiles/smart-contract.md` → *Release*). Ask the owner with `AskUserQuestion` whether the
    audit is done, and record the audit report's path (and its findings' status) in `pr.md`;
-   without it the change ships to testnet only and the card says so.
+   without it the change ships to testnet only and the card says so. When the audit is not
+   done yet, prepare it: `docs/release/<change>/audit-package.md` for the auditors, from the
+   `audit-prep-assistant` checklist (`.claude/gh/security-kits.md` → `smart-contracts`, *At
+   release*), linked on the card; it only informs, any code change it calls for goes through
+   `/gh-fix`.
 
 5. **Squash** — the branch becomes the one commit of `pr.md`, with no other commit and nothing
    of the workflow in it:

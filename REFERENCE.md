@@ -144,7 +144,7 @@ The first `/gh-shape` asks which it is.
 │   ├── PROJECT.md            per project: task, components, rule packs, approved stack,
 │   │                         commands, autotests/load setup, release exclusions
 │   ├── commands.mk           project targets: build lint types arch test test-fast mutate
-│   │                         mutate-incr autotests loadtests (may call your own build)
+│   │                         mutate-incr autotests loadtests securitytests (may call your own build)
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
 │   │                         gate-red gate-tamper gate-living gate-release gate-security
@@ -175,7 +175,7 @@ The first `/gh-shape` asks which it is.
 │   │                         SOURCES.json (upstream paths and commits per vendor)
 │   └── install.ini, installed.txt   what was installed (written by the installer)
 ├── agents/                   domain-scaffolder, test-writer, implementer, reviewer, ui-reviewer,
-│                             security-auditor, autotest-writer, loadtest-writer,
+│                             security-auditor, autotest-writer, loadtest-writer, securitytest-writer,
 │                             check-acceptance, check-autotests, check-perf, plan-checker,
 │                             skeleton-builder, planner (they write design:skeleton and
 │                             design:plan so the main session keeps its context; the planner

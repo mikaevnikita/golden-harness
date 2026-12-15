@@ -1,6 +1,6 @@
 ---
 name: gh-verify
-description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones), ui-reviewer on the E2E evidence when a UI component changed, plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to /gh-fix (G3).
+description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones; check-autotests once more for security tests when the owner turned them on), ui-reviewer on the E2E evidence when a UI component changed, plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to /gh-fix (G3).
 disable-model-invocation: true
 ---
 
@@ -23,12 +23,15 @@ owner whether to commit before verifying: release squashes the change's branch i
    - `check-acceptance` → `acceptance.md` (always);
    - `check-autotests` → `autotests.md` (if `autotests` approved);
    - `check-perf` → `perf.md` (if `load` approved);
+   - `check-autotests`, brief `securitytests` → `securitytests.md` (when `stages` lists
+     `securitytests`: the change's `test-plan.md` → `## Security tests` says `Decision: yes`;
+     its own Docker Compose project name);
    - `ui-reviewer`, brief `verify`, the round directory → `ui-review.md` (when the change
      touches a UI component: `web`, `mobile`, `desktop`). With `autotests` approved it reads
      the E2E evidence that `check-autotests` writes to `<round>/evidence/`, so start it as soon
      as `check-autotests` hands back, not in this message; without autotests it starts here
      and takes the screenshots itself (its report says so).
-   For a stage not approved, write its file yourself: `skipped by owner, G2`.
+   For a stage not approved, write its file yourself: `skipped by owner, G2` (security tests: only when the change was asked about them, else no file).
    **Fast verify** (the change's lane has `verify = trace` — `python3 -I
    .claude/gh/scripts/gh_quality.py lane get verify`, lane Q — or the owner chose it at
    `/gh-release`): no checkers, no
@@ -36,7 +39,7 @@ owner whether to commit before verifying: release squashes the change's branch i
    `trace.log`, write each other file as `skipped by owner, fast verify` (lane Q: `skipped,
    lane Q verifies by trace`), and say so on top of `summary.md`. Every task `[x]` still holds
    (`trace_check.py done`).
-   Autotests and load use separate Docker Compose project names so they do not collide. A
+   Autotests, security tests and load use separate Docker Compose project names so they do not collide. A
    perf target missed while autotests were running is rerun alone before it counts as FAIL.
 4. **Release drafts, in the same message** (one more Agent call, `general-purpose` with
    `run_in_background`; skip it in lane S and for a fast verify). Brief it with paths: the

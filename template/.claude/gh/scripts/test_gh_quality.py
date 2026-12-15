@@ -16,7 +16,7 @@ import gh_quality  # noqa: E402
 # G2 and its commands.mk is filled by the skeleton, so the tests never use their values.
 GH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # The template's commands.mk as shipped (same targets, same `$(gh-todo)` stub).
-STUB_COMMANDS = """.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests
+STUB_COMMANDS = """.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests securitytests
 
 gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first design)"; exit 1
 
@@ -39,6 +39,8 @@ mutate-incr:  ## mutation testing of changed domain files, score >= 60 %
 autotests:    ## service in Docker from a clean state + black-box autotests
 \t$(gh-todo)
 loadtests:    ## production-like topology + load scenarios + invariant check
+\t$(gh-todo)
+securitytests:  ## the app started locally + prompt-injection security tests
 \t$(gh-todo)
 """
 
@@ -243,6 +245,8 @@ autotests:
 \t@echo "autotests: not used, ADR-0004"
 loadtests:
 \t$(gh-todo)
+securitytests:
+\t$(gh-todo)
 """
 
     def test_stubs_lists_needed_targets_that_do_nothing(self):
@@ -291,6 +295,47 @@ loadtests:
         self.assertIn("note: tests.mutation = 40 is below the built-in default (60)", out)
         self.assertNotIn("coverage_domain", out)
 
+
+    LLM_KIT = "## Security kits\n\n<!-- e.g. - `web-api` -->\n- `llm` — owner, 2026-12-15\n"
+
+    def test_security_tests_are_off_unless_the_owner_says_yes(self):
+        self.write(gh_quality.COMMANDS_FILE, STUB_COMMANDS)
+        self.plan(FULL)
+        # neither the llm kit nor an llm-app pack: no decision asked, nothing turned on
+        self.assertEqual(gh_quality.security_tests(self.root, "ch"), (None, []))
+        self.assertEqual(gh_quality.llm_on(self.root), [])
+        self.write(".claude/gh/PROJECT.md", self.LLM_KIT)
+        self.assertEqual(gh_quality.llm_on(self.root), ["kit llm"])
+        decision, problems = gh_quality.security_tests(self.root, "ch")
+        self.assertIsNone(decision)
+        self.assertIn("Security tests is missing: kit llm is on", problems[0])
+        self.plan(FULL + "\n## Security tests\n\nDecision: no — not in this change\n")
+        self.assertEqual(gh_quality.security_tests(self.root, "ch"), (False, []))
+        self.assertEqual(self.run_cmd("stages", "--change", "ch")[1], "autotests")
+        self.plan(FULL + "\n## Security tests\n\nDecision: **yes** — \"test the chat\", owner\n")
+        self.assertEqual(gh_quality.security_tests(self.root, "ch"), (True, []))
+        self.assertEqual(self.run_cmd("stages", "--change", "ch")[1], "autotests securitytests")
+        self.assertIn("make securitytests is still a stub",
+                      self.run_cmd("stubs", "--change", "ch", "--verify")[1])
+        self.assertNotIn("securitytests", self.run_cmd("stubs", "--change", "ch")[1])
+
+    def test_security_tests_decision_problems(self):
+        self.write(".claude/gh/PROJECT.md", "## Rule packs\n\n@rules/llm-app/untrusted-input.md\n")
+        self.assertEqual(gh_quality.llm_on(self.root), ["llm-app/untrusted-input"])
+        self.plan(FULL + "\n## Security tests\n\nDecision: yes\n")
+        self.assertIn("no owner's words", gh_quality.security_tests(self.root, "ch")[1][0])
+        self.plan(FULL + "\n## Security tests\n\nmaybe later\n")
+        self.assertIn("`Decision: yes|no", gh_quality.security_tests(self.root, "ch")[1][0])
+        # yes while neither the kit nor a pack is on is refused, and turns nothing on
+        self.write(".claude/gh/PROJECT.md", "## Rule packs\n")
+        self.plan(FULL + "\n## Security tests\n\nDecision: yes — owner, G2\n")
+        self.assertIn("neither the `llm` security kit", gh_quality.security_tests(self.root, "ch")[1][0])
+        self.assertFalse(gh_quality.security_tests_on(self.root, "ch"))
+        # a lane without G2 (S) is not asked: a missing decision counts as no
+        self.write(".claude/gh/PROJECT.md", self.LLM_KIT)
+        self.plan(FULL)
+        self.write("openspec/changes/ch/proposal.md", "## Lane\n\nS\n")
+        self.assertEqual(gh_quality.security_tests(self.root, "ch"), (None, []))
 
     def test_branch_pattern(self):
         self.assertIsNone(gh_quality.validate("project.branch", "feature/<name>"))

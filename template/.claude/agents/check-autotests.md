@@ -1,6 +1,6 @@
 ---
 name: check-autotests
-description: verify, if the autotests stage is approved. Starts the service in Docker from a clean state, runs the full autotest suite and reports failures by scenario ID. Changes nothing. Writes autotests.md in the verify round.
+description: verify, if the autotests stage is approved. Starts the service in Docker from a clean state, runs the full autotest suite and reports failures by scenario ID; with brief `securitytests`, the prompt-injection security tests the same way. Changes nothing. Writes autotests.md (or securitytests.md) in the verify round.
 tools: Read, Grep, Glob, Bash, Write
 model: inherit
 ---
@@ -23,6 +23,12 @@ The profile named in your brief says what the suite is (`.claude/gh/profiles/<pr
    defect: the evidence rule of `autotest-writer`), an unexpected console or network error or
    axe violations (service, unless the test lists the error wrongly). Link
    `evidence/index.md` in the report.
+
+**Brief `securitytests`** (the change's owner said yes at G2): the same steps with
+`gate-securitytests`, PROJECT.md *Security tests*, `securitytests/README.md`, the log
+`<round dir>/securitytests.log` and the report `securitytests.md` (no evidence step). Each
+failure is a defence that let an attack through: the surface, the attack (intent, technique),
+what leaked or happened. The app runs locally only; never point the tests at another host.
 
 Write `autotests.md`: verdict on line 1 (`PASS` or `FAIL`, passed/failed/skipped counts), then a
 row per failure (scenario ID, test, symptom, log reference, first guess: service / test /

@@ -26,7 +26,8 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    It stays **one file whose globs cover every component** (e.g. `code = services/api/src/*
    web/src/*`):
    `code` (incl. migrations), `build` (manifests, lock files, Dockerfile), `tests`,
-   `autotests`, `loadtests`, and `config` for linter / type checker / CI configuration the
+   `autotests`, `loadtests`, `securitytests` (prompt-injection tests, only after the owner's
+   yes at a G2; default `securitytests/*`), and `config` for linter / type checker / CI configuration the
    built-in list does not know (it becomes writable only in this stage). Visual and snapshot
    baselines of UI components go in the `tests` group next to their tests. The path guard lets
    each build stage write only its group and `gate-trace` looks for scenario IDs in the three
@@ -44,7 +45,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    no `GH_*` variable, no threshold switch, no `.claude` or `openspec` exclusion, no comment
    about gates or the test plan, no target that does nothing (`mutate`, `loadtests` stubs).
    `.claude/gh/commands.mk` is the workflow's: fill every target (build, lint, contract, types,
-   arch, test, test-fast, mutate, mutate-incr, autotests, loadtests) by calling the tools, or
+   arch, test, test-fast, mutate, mutate-incr, autotests, loadtests, securitytests) by calling the tools, or
    the product's target, with the workflow's options on the command line — the thresholds
    from the `GH_*` variables `.claude/gh/gh.mk` exports (`GH_COVERAGE_DOMAIN`,
    `GH_COVERAGE_OTHER`, `GH_MUTATION`, `GH_TEST_SCOPE`, `GH_INTEGRATION`; decided at G2 of

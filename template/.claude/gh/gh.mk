@@ -1,7 +1,7 @@
 # .claude/gh/gh.mk — machine gates of the golden-harness workflow (WORKFLOW.md section 3).
 # Engine file (.claude/gh/, local only: listed in .git/info/exclude, never committed). Run it as `make -f .claude/gh/gh.mk <gate>`.
 # It composes the project's command targets (build, lint, types, arch, test, test-fast, mutate,
-# mutate-incr, autotests, loadtests) from .claude/gh/commands.mk, filled when the skeleton is
+# mutate-incr, autotests, loadtests, securitytests) from .claude/gh/commands.mk, filled when the skeleton is
 # built (new project) or adopted from the repository's own build (existing project): a target
 # there may call the project's own Makefile, npm script, gradle task, ... The repository's own
 # build files are never changed by the workflow.
@@ -62,7 +62,7 @@ gh-log-%:
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-traces gate-living gate-red gate-tamper gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-securitytests gate-traces gate-living gate-red gate-tamper gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -110,7 +110,7 @@ endif
 
 ## gate-task: end of a task (iteratively), of a wave (waves) or of build:code (at-once); no command target the
 ## quality decisions need is still a stub (gh_quality.py stubs; gate-verify adds mutate and the
-## approved stages' autotests / loadtests); gate-tamper; lint, types, arch, test and mutate-incr (unless
+## approved stages' autotests / loadtests / securitytests); gate-tamper; lint, types, arch, test and mutate-incr (unless
 ## GH_MUTATION = 0) run at the same time, except those in GH_SERIAL (gh-checks above)
 gate-task: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --change $(CHANGE)
@@ -120,6 +120,7 @@ gate-task: gh-change gate-quality gate-contract gate-tamper
 ## gate-plan: scenarios and acceptance criteria match both ways, every mandatory check has a
 ## test-plan row, every scenario has a test-plan row and a task, plan.md and tasks.md list the
 ## same tasks, every task has a Demo line, the Quality decisions table is complete and valid,
+## the owner's yes/no on security tests is recorded when the llm kit or an llm-app pack is on,
 ## every required test (RT:) of the enabled rule packs names its test in the plan or is marked
 ## n/a with a reason, the tasks form waves (no dependency cycle or unknown blocker; with build
 ## mode waves every task names its `Files:`), the contract lints (checked before G2)
@@ -154,7 +155,7 @@ gate-living:
 ## gate-verify: the quality part of verify, run by the orchestrator: gate-task with the full
 ## domain mutation in place of the incremental one (it covers the changed files) + every task
 ## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL.
-## Trace, autotests and load are run by the check-* agents in parallel.
+## Trace, autotests, security tests and load are run by the check-* agents in parallel.
 gate-verify: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --verify --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
@@ -182,9 +183,9 @@ gate-review: gh-change
 gate-release: gh-change gate-traces gate-living
 	$(PYTHON) .claude/gh/scripts/release_clean.py verify $(if $(BASE),--base $(BASE))
 
-## gate-autotests / gate-loadtests: run the project's autotests / loadtests target under its own
-## Docker Compose project (COMPOSE_PROJECT_NAME, default gh-<repo>-autotests / -loadtests, so the
-## two can run in parallel) and always tear it down afterwards, pass or fail: the service logs go
+## gate-autotests / gate-loadtests / gate-securitytests: run the project's autotests / loadtests /
+## securitytests target under its own Docker Compose project (COMPOSE_PROJECT_NAME, default
+## gh-<repo>-autotests / -loadtests / -securitytests, so they can run in parallel) and always tear it down afterwards, pass or fail: the service logs go
 ## to $GH_COMPOSE_LOGS first (when set), then `docker compose -p <name> down -v --remove-orphans`.
 ## Nothing is left running after a failed or interrupted run.
 GH_COMPOSE_BASE := gh-$(shell basename "$(CURDIR)" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-')
@@ -198,6 +199,8 @@ gate-autotests:
 	$(call gh-compose-run,autotests)
 gate-loadtests:
 	$(call gh-compose-run,loadtests)
+gate-securitytests:
+	$(call gh-compose-run,securitytests)
 
 ## gh-selftest: tests of the workflow's own hooks and scripts
 gh-selftest:

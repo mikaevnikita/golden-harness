@@ -90,7 +90,8 @@ first unchecked task in `tasks.md`.
    `.claude/shared-files.txt` through the shell.
 
 **Lookahead (drafts in the background).** Right after the scaffold, start `autotest-writer`
-and `loadtest-writer` with `run_in_background` (each only if its stage is approved), brief
+and `loadtest-writer` with `run_in_background` (each only if its stage is approved), and
+`securitytest-writer` when `trace_check.py stages --change <name>` lists `securitytests`, brief
 `draft`: they write the scenarios from the delta specs and `api/openapi.yaml` only, black-box,
 and run nothing yet. The guard lets them write their paths in any build stage. Do not wait for
 them; step 4 finishes and runs what they drafted. The same goes for any wait on the owner
@@ -256,6 +257,8 @@ Runs beside the reviewers (section 2); the stage stays `build:review`. Collect c
    `.claude/gh/security-kits.md` on the change's scope, reading the vendored skill files as the
    method (never enabling them as plugins); their findings are candidates like any other.
    Name each kit in the report's scope and coverage.
+   The baseline kit (secrets, dependencies, a security code review; CodeQL in place of Semgrep
+   when CodeQL is in *Approved stack*) runs every time, also when no kit is listed.
 
 Verify every candidate with the **fp-check method**, read from the vendored files (the plugin
 itself is off: its global Stop hooks loop): `.claude/gh/vendor/trailofbits/plugins/fp-check/skills/fp-check/SKILL.md`,
@@ -277,13 +280,14 @@ fix round of section 2, together with the review's `R-n`.
 ## 4. build:e2e (only the approved writers)
 
 `printf 'build:e2e\n' > .claude/phase`. Run (or, if they drafted ahead, continue with
-SendMessage) `autotest-writer` and `loadtest-writer` **in
-parallel** (two Agent calls in one message), each only if its stage is approved, and each
+SendMessage) `autotest-writer`, `loadtest-writer` and `securitytest-writer` **in
+parallel** (one Agent call each, in one message), each only if its stage is approved
+(security tests: `trace_check.py stages` lists `securitytests`, the owner's yes at G2), and each
 reads the profile for what its stage means (`autotest-writer`: black-box through the API, or
 E2E through the UI for UI profiles; `loadtest-writer`: load scenarios, or the performance
 budgets for UI, game and smart-contract profiles). Then a smoke run: autotests collect and run
 against the running system; load scenarios run briefly with the
-invariant check. No full run here — that is verify.
+invariant check; security tests run against the app started locally. No full run here — that is verify.
 
 ## Done (T11)
 

@@ -48,7 +48,7 @@ does the steps itself only when the subagent cannot run.
      whole legacy tree;
    - `contract`: the linter on `api/openapi.yaml` once a change writes one (lint the existing
      spec if the repository has one; describing an undocumented API is a change of its own);
-   - `autotests`, `loadtests`: wait until a G2 turns them on.
+   - `autotests`, `loadtests`, `securitytests`: wait until a G2 turns them on.
    The gates run lint, types, arch, test and mutation at the same time: set `GH_SERIAL` in
    `commands.mk` (its header) to the targets that must run alone — a mutation tool that changes
    the source in place, two commands sharing one build folder (two `./gradlew` calls).
