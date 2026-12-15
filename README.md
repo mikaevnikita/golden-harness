@@ -268,9 +268,33 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
-## Upgrading to 3.0
+## What's new in 3.0
+
+**Less of what the harness already does, more of the best practices we vendor.** Goals and
+non-goals are in [PAPER.md](PAPER.md); how every stage works and where each borrowed piece is
+used is in [guide/](guide/README.md).
+- Every vendored skill is used somewhere or left out with a reason; CI checks it
+  (`tools/vendor_usage.py`). New in use: OWASP secrets scan, dependency audit and security
+  code review in the baseline kit; AISVS and the multi-agent threat model for LLM apps;
+  FIASSE securability as a design checklist; CodeQL when approved; Trail of Bits
+  secure-workflow checks and an audit package before mainnet for smart contracts.
+- **Security tests** against prompt injection (OWASP / Arcanum taxonomy) for LLM apps: their
+  own folder and agent, black-box against the app started locally, off unless you say yes at G2.
+- Tasks are cut as vertical slices (Matt Pocock's `to-tickets`); the G2 card asks whether the
+  size and the dependencies are right.
+- `/gh-explain` re-pitches in plain words (Matt Pocock's `wait-what`).
+- `/gh-shape` asks the main session's context window at the start of every change; the
+  agents keep their own narrow windows.
+- Removed: the timing report, the main session's model in settings (your `/model` rules),
+  migrations of installs before 2.0, the `build:security` stage name; maintainer scripts moved
+  out of the template to `tools/`.
+
+### Upgrading to 3.0
 
 3.0 updates only an install of 2.0 or newer; update an older one with a 2.x release first.
+Run `golden-harness update`, then `/gh-setup update`: it removes the `model` and
+`effortLevel` that 2.x wrote into `.claude/settings.local.json`. A change paused in
+`build:security` must be moved to `build:review` before updating.
 
 ## What's new in 2.x (upgrading from 1.x)
 
