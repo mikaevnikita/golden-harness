@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Re-vendor one third-party folder from a pinned upstream commit, and show what is new.
 
-For the golden-harness source repository only: it refuses to run anywhere else (a project
-the workflow is installed in has no `install.sh`, `skills/gh-setup/` or vendor manifest).
+For the golden-harness source repository only (`tools/` is never installed): it refuses to
+run on a folder without `install.sh`, `skills/gh-setup/` and the vendor manifest.
 
   vendor_update.py <vendor> <git-url-or-path> <commit> [--only TO ...] [--dry-run]
                    [--no-skillspector] [--root DIR]

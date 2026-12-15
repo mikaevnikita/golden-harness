@@ -168,10 +168,7 @@ The first `/gh-shape` asks which it is.
 │   │                         outcomes), release_clean.py, product_traces.py,
 │   │                         gh_phase.py (stage moves back, the amend window),
 │   │                         gh_timing.py (the subagents that run now),
-│   │                         vendor_check.py (vendor manifest and prompt scan),
-│   │                         vendor_update.py (re-vendor from upstream; maintainers only),
 │   │                         evidence_index.py (UI test evidence page),
-│   │                         harness_lint.py (static checks of the workflow's own files),
 │   │                         with their tests
 │   ├── vendor/               third-party skills, unchanged, with NOTICE files: trailofbits,
 │   │                         mattpocock, owasp, karpathy; MANIFEST.sha256 (sums of every file);
@@ -201,7 +198,10 @@ openspec/                     every project document: living specs, adr/, archit
 ```
 
 This repository holds the template in `template/`, the `/gh-setup` skill in
-`skills/gh-setup/`, the `golden-harness` command in `bin/` and `install.sh`.
+`skills/gh-setup/`, the `golden-harness` command in `bin/` and `install.sh`. `tools/` holds the
+maintainers' scripts, never installed: `vendor_check.py` (vendor manifest and prompt scan),
+`vendor_update.py` (re-vendor from upstream) and `harness_lint.py` (static checks of the
+template), with their tests.
 
 ## Requirements
 
@@ -496,7 +496,7 @@ engine file are kept as local changes and saved to the backup on update.
 - Artifacts and their templates: `openspec/schemas/tdd-clean/`. Run
   `openspec schema validate tdd-clean` afterwards.
 - Vendored skills: re-vendor from upstream and never edit them in place.
-  `python3 template/.claude/gh/scripts/vendor_update.py <vendor> <upstream> <commit>` in the
+  `python3 tools/vendor_update.py <vendor> <upstream> <commit>` in the
   golden-harness repository copies the paths `vendor/SOURCES.json` names, updates the commit in
   `NOTICE.md` and `THIRD_PARTY.md`, refreshes `vendor/MANIFEST.sha256` and prints only the scan
   findings that are new (`CONTRIBUTING.md`); CI's `check` fails on any

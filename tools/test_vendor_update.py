@@ -1,4 +1,4 @@
-"""Tests for vendor_update.py. Run: python3 -I -m unittest discover -s scripts
+"""Tests for vendor_update.py. Run: python3 -I -m unittest discover -s tools
 
 The upstream is a local git repository made by the test; nothing goes to the network.
 """

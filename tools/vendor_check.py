@@ -30,7 +30,7 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+DEFAULT_ROOT = os.path.normpath(os.path.join(HERE, ".."))
 VENDOR = "template/.claude/gh/vendor"
 MANIFEST = "MANIFEST.sha256"
 OWN = ("template/.claude/agents", "template/.claude/skills", "skills")
@@ -207,7 +207,7 @@ def cmd_check(root):
         print("vendor: " + p, file=sys.stderr)
     if problems:
         print("vendor: %d problem(s). After re-vendoring and reading the new files, run "
-              "`python3 template/.claude/gh/scripts/vendor_check.py write`; a fine match goes "
+              "`python3 tools/vendor_check.py write`; a fine match goes "
               "into ALLOW in vendor_check.py with its reason." % len(problems), file=sys.stderr)
         return 1
     print("vendor: manifest matches; no hidden content found")

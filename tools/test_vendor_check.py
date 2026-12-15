@@ -1,4 +1,4 @@
-"""Tests for vendor_check.py. Run: python3 -I -m unittest discover -s scripts"""
+"""Tests for vendor_check.py. Run: python3 -I -m unittest discover -s tools"""
 import io
 import os
 import sys

@@ -138,8 +138,6 @@ class HarnessLintTests(unittest.TestCase):
         self.assertIn("harness_lint: ok", out.getvalue())
 
 
-@unittest.skipIf(os.path.exists(os.path.join(harness_lint.TEMPLATE, ".claude/gh/install.ini")),
-                 "an installed project: the team may have its own agents and skills")
 class TemplateTests(unittest.TestCase):
     def test_the_template_passes_every_check(self):
         root = harness_lint.TEMPLATE

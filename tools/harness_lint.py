@@ -3,7 +3,7 @@
 
     harness_lint.py [--root DIR] [--extra-skills DIR]
 
---root is the folder that holds `.claude/` (default: the template this script lives in).
+--root is the folder that holds `.claude/` (default: `template/` of this repository).
 --extra-skills is a folder of more skills to check, one per subfolder (the global /gh-setup
 skill lives in `skills/` of a golden-harness checkout; it is used by default when present).
 
@@ -22,9 +22,9 @@ What it checks:
   *Review checklist* in this order, and its `RT:` IDs start with the pack's own path;
 - every `/gh-*` command the documents name is a skill.
 
-It checks the template (`make -f .claude/gh/gh.mk gh-selftest` runs it from
-test_harness_lint.py); in an installed project the test is skipped, since the team may add
-its own agents and skills. Prints one line per problem and exits 1 if there is any.
+It checks the template, for the maintainers of this repository only: it is not installed
+into projects. CI runs it from test_harness_lint.py (`python3 -m unittest discover -s tools`).
+Prints one line per problem and exits 1 if there is any.
 Standard library only.
 """
 import argparse
@@ -36,7 +36,7 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+TEMPLATE = os.path.abspath(os.path.join(HERE, "..", "template"))
 
 AGENT_KEYS = ("name", "description", "tools", "model")
 SKILL_KEYS = ("name", "description")

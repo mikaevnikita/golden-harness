@@ -7,6 +7,8 @@ Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welc
 - `template/` is what `/gh-setup` copies into a repository: the rules (`.claude/gh/WORKFLOW.md`),
   profiles, rule packs, skills, agents, hooks and scripts.
 - `skills/gh-setup/` and `bin/golden-harness` are installed once per machine by `install.sh`.
+- `tools/` holds scripts for maintainers only, never installed: `vendor_update.py`,
+  `vendor_check.py`, `harness_lint.py`, with their tests.
 - `template/.claude/gh/vendor/` holds third-party skills. Never edit them in place: re-vendor
   them from upstream (below).
 
@@ -19,9 +21,9 @@ project the workflow is installed in. From the repository root:
 
 ```bash
 # see what would change, write nothing
-python3 template/.claude/gh/scripts/vendor_update.py mattpocock https://github.com/mattpocock/skills <commit> --dry-run
+python3 tools/vendor_update.py mattpocock https://github.com/mattpocock/skills <commit> --dry-run
 # do it
-python3 template/.claude/gh/scripts/vendor_update.py mattpocock https://github.com/mattpocock/skills <commit>
+python3 tools/vendor_update.py mattpocock https://github.com/mattpocock/skills <commit>
 ```
 
 1. It fetches the upstream at `<commit>` into a temporary folder (a URL or a local clone).
@@ -42,7 +44,7 @@ A vendor pinned at more than one commit (Trail of Bits) is updated part by part:
   reason;
 - check by hand what the script does not know: version numbers in `NOTICE.md` and
   `THIRD_PARTY.md`, and the "how the workflow uses it" notes;
-- run `python3 template/.claude/gh/scripts/vendor_check.py check`.
+- run `python3 tools/vendor_check.py check`.
 
 A new vendor folder, or a new path in one, is added to `SOURCES.json` by hand first. CI runs
 `vendor_check.py check`: it fails when a vendored file was added, removed or changed without
@@ -62,12 +64,18 @@ run, a `.mcp.json` or `hooks.json` file, or a symbolic link.
 
    They use only Python 3.9+ and the standard library. They must never touch your real
    `~/.claude`; CI runs them with a throwaway `HOME`.
+   Then the maintainers' tools from the repository root:
+
+   ```bash
+   python3 -I -m unittest discover -s tools -p 'test_*.py'
+   ```
+
    They include `harness_lint.py`, a static check of the template itself: agent and skill
    frontmatter, `gh-*` skills at most 500 lines, every `.claude/...`, `openspec/...` and
    `vendor/...` path the documents name exists, every script that `settings.json` and
    `gh.mk` run exists, every agent named has a file and every file is named, and the rule
    packs keep their four sections. A file the workflow writes only while it runs goes to
-   `RUNTIME` in the script.
+   `RUNTIME` in `tools/harness_lint.py`.
 3. After changing the schema in `template/openspec/schemas/tdd-clean/`, run
    `openspec schema validate tdd-clean`.
 4. Before a major release, or after changing an agent's prompt or the default models, run the
