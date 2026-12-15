@@ -296,7 +296,7 @@ class InstallTest(unittest.TestCase):
     def test_apply_never_removes_a_model_key(self):
         put(self.repo, gh_install.SETTINGS_FILE,
             json.dumps({"model": "opus", "effortLevel": "high"}))
-        self.assertEqual(self.cli("apply")[0], 0)
+        self.assertEqual(self.cli("apply", "--allow-dirty")[0], 0)
         settings = json.loads(read(self.repo, gh_install.SETTINGS_FILE))
         self.assertEqual((settings["model"], settings["effortLevel"]), ("opus", "high"))
 
