@@ -105,9 +105,9 @@ class HarnessLintTests(unittest.TestCase):
 
     def test_agent_lists_in_scripts_and_defaults_match_the_files(self):
         self.write(".claude/gh/scripts/gh_models.py",
-                   'STEPS = ["main", "implementer", "reviewer", "planner"]\nNOT_AGENTS = ("main",)\n')
+                   'STEPS = ["implementer", "reviewer", "planner", "explore"]\nNOT_AGENTS = ("explore",)\n')
         self.write(".claude/hooks/guard_paths.py", 'AGENT_GROUPS = {"implementer": ("code",), "scaffolder": ()}\n')
-        self.write(".claude/gh/defaults.ini", "[models]\npreset =\nmain =\nimplementer =\nreviewer =\n")
+        self.write(".claude/gh/defaults.ini", "[models]\npreset =\nimplementer =\nreviewer =\n")
         problems = self.lint()
         self.assertEqual(sorted(problems), [
             "gh_models.py STEPS: agent `planner` has no file in .claude/agents/",

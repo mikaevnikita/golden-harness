@@ -156,7 +156,7 @@ def install_mode(root):
 
 
 def settings_file(root):
-    """The Claude Code settings file the workflow writes its hooks and models into."""
+    """The Claude Code settings file the workflow writes its hooks and the main window into."""
     return (".claude/settings.local.json" if install_mode(root) == "local"
             else ".claude/settings.json")
 

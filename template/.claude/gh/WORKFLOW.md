@@ -11,8 +11,9 @@ Everything specific to this project (the task, components, approved stack, comma
 rule packs) lives in `.claude/gh/PROJECT.md`; the owner's settings (languages, channel, models and context windows per step) and the project's **quality defaults**
 (tests, thresholds, stages, TDD cycle — decided at G2 of the first change) in
 `.claude/gh/defaults.ini`, written only through `.claude/gh/scripts/gh_quality.py` (models:
-`.claude/gh/scripts/gh_models.py`, which also writes them into `.claude/agents/*.md` and
-`.claude/settings.local.json`; everything of the workflow stays on this machine, listed in
+`.claude/gh/scripts/gh_models.py`, which also writes them into `.claude/agents/*.md` and the
+main session's window into `.claude/settings.local.json`; the main session's model is the
+owner's own; everything of the workflow stays on this machine, listed in
 `.git/info/exclude`) and printed at session start; the writable paths of the stack in `.claude/gh/paths.ini`:
 
 @PROJECT.md

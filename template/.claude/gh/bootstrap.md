@@ -57,8 +57,9 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
       can be switched later with `gh_quality.py set owner.channel plannotator`.
 
    Second call, two questions. The first — **models per step** (`.claude/gh/scripts/gh_models.py` →
-   presets), asked as cost against quality:
-      - **Balanced** (recommended) — thinking steps (main session, plan check, review,
+   presets; the agents only: the main session keeps the owner's own model), asked as cost
+   against quality:
+      - **Balanced** (recommended) — thinking steps (plan check, planning, review,
         security audit) on Opus, writing code and tests on Sonnet, running checks on Haiku;
       - **Max quality** — every step one tier up (Sonnet → Opus, Opus → Fable), about twice
         the cost;
@@ -95,11 +96,10 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    nothing for "As the preset"; `gh_models.py window main <v>` and `… window agents <v>` for
    the two fixed pairs; one `… window <step> <v>` per step for Custom windows. The preset is
    written into `.claude/agents/*.md` (`model:`, `effort:`, `autoCompactWindow:`; Claude Code
-   reloads agent files, so the next subagent already uses them) and `.claude/settings.local.json`
-   (`model`, `effortLevel`, `autoCompactWindow` of the main session; the model is read only
-   at session start). **Never ask for a restart for this:** when
-   the preset's main-session model differs from the current one, say in one line that it is
-   used from the next session and that `/model <name>` switches now. From here on talk in the chat language and run gates with
+   reloads agent files, so the next subagent already uses them) and the main session's window
+   into `.claude/settings.local.json` (`autoCompactWindow`). The main session's model is not
+   set by the workflow: the owner picks it with `/model`. **Never ask for a restart for
+   this.** From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
 2. **Output style** — set `"outputStyle": "owner-brief"` in `.claude/settings.local.json`. It applies
    from the owner's next message (Claude Code reloads this key); say nothing about it.

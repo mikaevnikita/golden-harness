@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Models per workflow step: `[models]` in `.claude/gh/defaults.ini`, applied to Claude Code.
 
-Each step (the main session and every agent of `.claude/agents/`) runs on `<model>/<effort>`:
+Each agent of `.claude/agents/` runs on `<model>/<effort>`:
 model `haiku | sonnet | opus | fable`, effort `low | medium | high | xhigh | max`. The owner
 picks a preset in /gh-setup (`.claude/gh/bootstrap.md`) and may change any step
-later. Presets:
+later. The main session's model is the owner's own (`/model`, their settings): it is never
+written here. Presets:
 
   balanced  thinking steps on Opus, writing steps on Sonnet, test runs on Haiku (default)
   max       every model one tier up: Haiku -> Sonnet, Sonnet -> Opus, Opus -> Fable
@@ -17,7 +18,7 @@ Two extra keys:
 - `escalation` — the model alias /gh-build passes to `implementer` after two red gate-task
   runs in a row on the same task (balanced, economy: opus; max: fable).
 
-Context windows: `[windows]` in defaults.ini, one key per step (not `explore`), the
+Context windows: `[windows]` in defaults.ini, one key per step and `main` (not `explore`), the
 auto-compact window in tokens: `100k`, `200k`, `300k`, `400k` or any value from 100k to 1m.
 Empty = the window of the models preset (a `custom` preset: balanced):
 
@@ -33,13 +34,10 @@ writes every window out; `window default` clears them back to the preset.
 Claude Code reads models from its own files, so `apply` writes them there:
 - `model:`, `effort:` and `autoCompactWindow:` in the frontmatter of each `.claude/agents/<agent>.md` (Claude Code
   reloads agent files, so the next subagent uses them without a restart);
-- `"model"`, `"effortLevel"` and `"autoCompactWindow"` (the main session) in `.claude/settings.json`
-  (`.claude/settings.local.json` when the workflow is installed in `local` mode); Claude Code
-  reads `model` only at session start: it takes effect from the next session (or `/model`
-  now), never a reason to ask for a restart. `effortLevel` has no `max`. The project's
-  `autoCompactWindow` wins over the owner's `~/.claude/settings.json` (also its
-  `modelSettings`); only the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable wins over it, and the
-  summary names it when it is set.
+- `"autoCompactWindow"` (the main session's window) in `.claude/settings.local.json`. It wins
+  over the owner's `~/.claude/settings.json` (also its `modelSettings`); only the
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable wins over it, and the summary names it when it
+  is set.
 The built-in Explore agent (/gh-explain) has no file: the skill passes `get explore` as the
 Agent tool's `model`.
 
@@ -53,8 +51,9 @@ Commands (paths relative to --root, default the current directory):
   window STEP VALUE    change one step's context window (every window written out), apply;
                        STEP `agents` = every step but main
   window default       clear [windows]: every step back to the preset's window, apply
-  apply                write the effective values into the agents and settings.json
-  check                [models] parses and the agents and settings.json match it
+  apply                write the effective values into the agents and the main window into
+                       settings.local.json
+  check                [models] parses and the agents and settings.local.json match it
 
 Standard library only.
 """
@@ -69,24 +68,25 @@ import gh_quality  # noqa: E402  (same folder; reads defaults.ini and the enable
 
 MODELS = ["haiku", "sonnet", "opus", "fable"]  # weakest to strongest
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
-SETTINGS_EFFORTS = ["low", "medium", "high", "xhigh"]  # settings.json effortLevel
 AGENTS_DIR = ".claude/agents"
-SETTINGS = ".claude/settings.json"
-# Steps in pipeline order. `main` = the main session (shape, design, release, orchestration);
-# `explore` = the built-in Explore agent of /gh-explain; the rest are files in .claude/agents/.
-STEPS = ["main", "plan-checker", "skeleton-builder", "planner", "domain-scaffolder", "test-writer", "implementer",
+# Steps in pipeline order. `explore` = the built-in Explore agent of /gh-explain; the rest are
+# files in .claude/agents/.
+STEPS = ["plan-checker", "skeleton-builder", "planner", "domain-scaffolder", "test-writer", "implementer",
          "reviewer", "ui-reviewer", "security-auditor", "autotest-writer", "loadtest-writer",
          "check-acceptance", "check-autotests", "check-perf", "explore"]
-NOT_AGENTS = ("main", "explore")
+NOT_AGENTS = ("explore",)
 BOOSTED = ("reviewer", "security-auditor")
 EXTRA = ["domain_boost", "escalation"]
-WINDOW_STEPS = [s for s in STEPS if s != "explore"]  # explore is built in: no file to write
+# `main` = the main session (shape, design, release, orchestration): only its window is ours.
+# explore is built in: no file to write.
+WINDOW_STEPS = ["main", *(s for s in STEPS if s != "explore")]
+OLD_KEYS = ("main",)  # [models] keys written before 3.0, now ignored
 WINDOW_MIN, WINDOW_MAX = 100_000, 1_000_000
 ENV_WINDOW = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 
 BALANCED = {
     **{s: "sonnet/medium" for s in STEPS},
-    "main": "opus/high", "plan-checker": "opus/high", "planner": "opus/high",
+    "plan-checker": "opus/high", "planner": "opus/high",
     "skeleton-builder": "sonnet/high", "reviewer": "opus/high", "security-auditor": "opus/high",
     "check-autotests": "haiku/medium", "check-perf": "haiku/medium",
     "domain_boost": "fable/high", "escalation": "opus",
@@ -104,7 +104,7 @@ PRESETS = {
             "domain_boost": "fable/high", "escalation": "fable"},
     "economy": {
         **{s: "sonnet/medium" for s in STEPS},
-        "main": "sonnet/high", "plan-checker": "sonnet/high", "planner": "sonnet/high",
+        "plan-checker": "sonnet/high", "planner": "sonnet/high",
         "skeleton-builder": "sonnet/high", "reviewer": "sonnet/high",
         "security-auditor": "sonnet/high",
         "check-acceptance": "haiku/medium", "check-autotests": "haiku/medium",
@@ -160,8 +160,6 @@ def validate(key, value):
     if len(parts) != 2 or parts[0] not in MODELS or parts[1] not in EFFORTS:
         return (f"{key} = {value!r}: <model>/<effort> expected, model one of "
                 f"{', '.join(MODELS)}, effort one of {', '.join(EFFORTS)}")
-    if key == "main" and parts[1] not in SETTINGS_EFFORTS:
-        return f"main = {value!r}: the main session's effort is low, medium, high or xhigh"
     return None
 
 
@@ -206,7 +204,7 @@ def load(root):
         preset = None
     values = dict(PRESETS.get(preset, BALANCED))
     for key, value in raw.items():
-        if not value:
+        if not value or key in OLD_KEYS:
             continue
         problem = validate(key, value)
         if problem:
@@ -304,17 +302,15 @@ def apply(root):
                 f.write(new)
     path = os.path.join(root, gh_quality.settings_file(root))
     settings = json.loads(gh_quality.read(path) or "{}")
-    model, effort = values["main"].split("/")
-    want = {"model": model, "effortLevel": effort, "autoCompactWindow": windows["main"]}
-    if any(settings.get(k) != v for k, v in want.items()):
-        settings.update(want)
+    if settings.get("autoCompactWindow") != windows["main"]:
+        settings["autoCompactWindow"] = windows["main"]
         with open(path, "w", encoding="utf-8") as f:
             f.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return problems
 
 
 def check(root):
-    """Problems: [models] invalid, or an agent / settings.json not matching it."""
+    """Problems: [models] invalid, or an agent / the main window not matching it."""
     values, preset, _, problems = effective(root)
     windows, window_problems = effective_windows(root)
     problems += window_problems
@@ -337,10 +333,6 @@ def check(root):
                             f"(run `gh_models.py apply`)")
     settings_path = gh_quality.settings_file(root)
     settings = json.loads(gh_quality.read(os.path.join(root, settings_path)) or "{}")
-    if f"{settings.get('model')}/{settings.get('effortLevel')}" != values["main"]:
-        problems.append(f"{settings_path}: main session {settings.get('model')}/"
-                        f"{settings.get('effortLevel')} instead of {values['main']} "
-                        f"(run `gh_models.py apply`)")
     if settings.get("autoCompactWindow") != windows["main"]:
         problems.append(f"{settings_path}: main session autoCompactWindow "
                         f"{settings.get('autoCompactWindow')} instead of {windows['main']} "
@@ -380,6 +372,7 @@ def summary(root):
     order = sorted(groups, key=lambda v: (-MODELS.index(v.split("/")[0]),
                                           -EFFORTS.index(v.split("/")[1])))
     text = "; ".join(f"{v}: {', '.join(groups[v])}" for v in order)
+    text += "; the main session: your own model"
     boost = (f" Domain boost ({', '.join(packs)}): reviewer, security-auditor at least "
              f"{values['domain_boost']}." if packs else "")
     return (f"Models ({preset}): {text}. Implementer escalation: {values['escalation']}.{boost}"

@@ -49,7 +49,7 @@ class GhModelsTests(unittest.TestCase):
 
     def test_presets_match_the_approved_table(self):
         b, m, e = (gh_models.PRESETS[k] for k in ("balanced", "max", "economy"))
-        self.assertEqual(b["main"], "opus/high")
+        self.assertNotIn("main", b)  # the main session's model is the owner's own
         self.assertEqual(b["implementer"], "sonnet/medium")
         self.assertEqual(b["check-perf"], "haiku/medium")
         self.assertEqual(m["reviewer"], "fable/high")
@@ -73,12 +73,20 @@ class GhModelsTests(unittest.TestCase):
                       "Body reviewer.", agent)
         self.assertNotIn("inherit", agent)
         settings = json.loads(self.read(".claude/settings.json"))
-        self.assertEqual(settings, {"hooks": {"x": 1}, "model": "opus", "effortLevel": "high",
-                                    "autoCompactWindow": 400000})
+        self.assertEqual(settings, {"hooks": {"x": 1}, "autoCompactWindow": 400000})
         ini = self.read(".claude/gh/defaults.ini")
         self.assertIn("[models]\npreset = balanced", ini)
         self.assertIn("mutation = 70", ini)
         self.assertEqual(self.run_cli("check")[0], 0)
+
+    def test_a_main_model_written_before_3_0_is_ignored(self):
+        self.run_cli("preset", "balanced")
+        self.write(".claude/gh/defaults.ini",
+                   self.read(".claude/gh/defaults.ini").replace("preset = balanced",
+                                                                "preset = custom\nmain = opus/high"))
+        self.assertEqual(gh_models.load(self.root)[2], [])
+        self.assertEqual(self.run_cli("check")[0], 0)
+        self.assertEqual(self.run_cli("set", "main", "opus/high")[0], 1)
 
     def test_quality_ignores_the_models_section(self):
         self.run_cli("preset", "max")

@@ -167,7 +167,8 @@ team's). No workflow files, no reports, no secrets, no "Generated with" lines.
 
 ### 🧠 The right model per step
 Presets `balanced`, `max` and `economy` decide which model, effort and context window each
-agent uses. A task that fails twice escalates to a stronger model.
+agent uses; your main session keeps the model you pick. A task that fails twice escalates to
+a stronger model.
 
 </td>
 </tr>
