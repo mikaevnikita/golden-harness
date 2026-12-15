@@ -243,6 +243,63 @@ class InstallTest(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/scripts/new.py")))
         self.assertIn("version = 3.1.0", read(self.repo, gh_install.INSTALL_FILE))
 
+    def update_with_settings(self, settings, models=None):
+        """An install whose settings.local.json and [models] look like 2.x left them, updated."""
+        self.assertEqual(self.cli("apply")[0], 0)
+        local = json.loads(read(self.repo, gh_install.SETTINGS_FILE))
+        put(self.repo, gh_install.SETTINGS_FILE, json.dumps({**local, **settings}))
+        if models is not None:
+            put(self.repo, ".claude/gh/defaults.ini", "[owner]\n\n[models]\n" + models)
+        put(self.src, ".claude/gh/VERSION", "3.1.0\n")
+        code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        return json.loads(read(self.repo, gh_install.SETTINGS_FILE)), out
+
+    def test_update_removes_the_main_model_2x_wrote_from_the_preset(self):
+        for models, model in ((None, "opus"), ("preset = balanced\n", "opus"),
+                              ("preset = max\nmain =\n", "fable"),
+                              ("preset = economy\n", "sonnet")):
+            with self.subTest(models=models):
+                self.tearDown()
+                self.setUp()
+                settings, out = self.update_with_settings(
+                    {"model": model, "effortLevel": "high", "autoCompactWindow": 400000},
+                    models)
+                self.assertNotIn("model", settings)
+                self.assertNotIn("effortLevel", settings)
+                self.assertEqual(settings["autoCompactWindow"], 400000)
+                self.assertIn("SessionStart", settings["hooks"])
+                self.assertIn(f'removed the main session\'s model written by 2.x ("model": '
+                              f'"{model}", "effortLevel": "high")', out)
+
+    def test_update_removes_the_main_model_2x_wrote_from_a_custom_main_key(self):
+        settings, out = self.update_with_settings(
+            {"model": "sonnet", "effortLevel": "xhigh"},
+            "preset = custom\nmain = sonnet/xhigh  ; the main session\n")
+        self.assertNotIn("model", settings)
+        self.assertNotIn("effortLevel", settings)
+        self.assertIn("removed the main session's model written by 2.x", out)
+
+    def test_update_keeps_a_main_model_2x_did_not_write(self):
+        for extra in ({"model": "sonnet", "effortLevel": "high"},
+                      {"model": "opus"}, {"effortLevel": "high"},
+                      {"model": "opus", "effortLevel": "low"}):
+            with self.subTest(extra=extra):
+                self.tearDown()
+                self.setUp()
+                settings, out = self.update_with_settings(extra, "preset = balanced\n")
+                for key, value in extra.items():
+                    self.assertEqual(settings[key], value)
+                self.assertNotIn("removed the main session's model", out)
+                self.assertIn('"model" / "effortLevel" kept', out)
+
+    def test_apply_never_removes_a_model_key(self):
+        put(self.repo, gh_install.SETTINGS_FILE,
+            json.dumps({"model": "opus", "effortLevel": "high"}))
+        self.assertEqual(self.cli("apply")[0], 0)
+        settings = json.loads(read(self.repo, gh_install.SETTINGS_FILE))
+        self.assertEqual((settings["model"], settings["effortLevel"]), ("opus", "high"))
+
     def test_agent_model_lines_do_not_count_as_local_edits(self):
         self.assertEqual(self.cli("apply")[0], 0)
         put(self.repo, ".claude/agents/reviewer.md",

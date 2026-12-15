@@ -36,6 +36,9 @@ architecture, glossary) go to git. The project's .gitignore is never touched.
 the `shared` mode before 2.0) is updated with a 2.x installer first. Workflow files that git
 tracks are listed with the `git rm -r --cached` command that untracks them; the installer never
 runs it.
+Update also removes `"model"` and `"effortLevel"` from .claude/settings.local.json when they
+hold what 2.x wrote there for the main session (3.0 leaves the main session's model to the
+owner); other values are the owner's and stay.
 
 The root CLAUDE.md, the project's build files and CI are never touched: Claude Code loads the
 workflow from .claude/rules/golden-harness.md. Records: .claude/gh/install.ini (mode = local,
@@ -89,6 +92,11 @@ REQUIRED_HOOKS = (".claude/hooks/guard_paths.py", ".claude/hooks/session_start.p
 OUR_HOOKS = REQUIRED_HOOKS + (".claude/gh/scripts/gh_timing.py",  # timing, done gate: optional for doctor
                               ".claude/hooks/done_gate.py")
 OUR_MARKETPLACES = ("trailofbits-vendored", "mattpocock-vendored")
+DEFAULTS_FILE = ".claude/gh/defaults.ini"
+# 2.x wrote the main session's model into the settings as "model" and "effortLevel", from
+# `main` in [models] of defaults.ini or, when empty, from the preset (custom or none: balanced).
+# No record of it was kept, so update removes the two keys only when they hold these values.
+OLD_MAIN_MODEL = {"balanced": "opus/high", "max": "fable/high", "economy": "sonnet/high"}
 MANIFESTS = {  # build files that tell the stack, for the setup card
     "package.json": "Node", "pyproject.toml": "Python", "requirements.txt": "Python",
     "setup.py": "Python", "go.mod": "Go", "Cargo.toml": "Rust", "pom.xml": "Java (Maven)",
@@ -214,6 +222,22 @@ def merge_settings(current, ours):
         new["attribution"] = ours["attribution"]
         added.append("attribution off (no Claude lines in commits and PRs)")
     return new, added
+
+
+def old_main_model(target, settings):
+    """{"model": ..., "effortLevel": ...} when `settings` hold exactly what 2.x wrote for the
+    main session from defaults.ini, else {}."""
+    cfg = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";", "#"))
+    try:
+        cfg.read_string(read_text(os.path.join(target, DEFAULTS_FILE)) or "")
+    except configparser.Error:
+        return {}
+    models = cfg["models"] if cfg.has_section("models") else {}
+    value = " ".join(models.get("main", "").split()) or OLD_MAIN_MODEL.get(
+        " ".join(models.get("preset", "").split()), OLD_MAIN_MODEL["balanced"])
+    model, _, effort = value.partition("/")
+    old = {"model": model, "effortLevel": effort}
+    return old if all(settings.get(k) == v for k, v in old.items()) else {}
 
 
 def ours_hook(group):
@@ -429,6 +453,10 @@ def make_plan(target, source, action="apply", allow_dirty=False):
         current = {}
         problems.append(f"{settings_rel} is not valid JSON: fix it first")
     added = merge_settings(current, ours)[1]
+    removed = old_main_model(target, current) if action == "update" else {}
+    if action == "update" and not removed and ("model" in current or "effortLevel" in current):
+        notes.append(f'{settings_rel}: "model" / "effortLevel" kept: not what 2.x wrote, '
+                     "so they are yours")
     ours = shipped_engine + shipped_project
     team_claude = team_claude_files(target, ours)
     # OpenSpec's config is ours unless the team tracks it
@@ -446,7 +474,7 @@ def make_plan(target, source, action="apply", allow_dirty=False):
         "installed_version": (record or {}).get("version"), "branch": branch,
         "has_commits": has_commits, "branches": team_branches(target),
         "engine": engine, "project": project,
-        "settings": {"file": settings_rel, "add": added},
+        "settings": {"file": settings_rel, "add": added, "remove": removed},
         "ignore": {"file": os.path.relpath(exclude_file(target), target), "lines": lines},
         "tracked_workflow_files": tracked_files,
         "untrack_command": untrack_command(tracked_files),
@@ -482,6 +510,10 @@ def card(plan):
     out.append(f"Project files: {len(p['create'])} created, {len(p['keep'])} kept")
     s = plan["settings"]
     out.append(f"Settings: {s['file']}: " + (", ".join(s["add"]) if s["add"] else "nothing to add"))
+    if s.get("remove"):
+        out.append(f"  removed the main session's model written by 2.x ("
+                   + ", ".join(f'"{k}": "{v}"' for k, v in s["remove"].items())
+                   + "): the session now runs on your own model (/model)")
     out.append(f"Ignore: {plan['ignore']['file']}: one marked block of "
                f"{len(plan['ignore']['lines'])} line(s)")
     out.append("Not touched: CLAUDE.md, .gitignore, the project's build files, CI, existing code")
@@ -558,7 +590,10 @@ def run_apply(plan):
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
     rel = SETTINGS_FILE
     current = json.loads(read_text(os.path.join(target, rel)) or "{}")
-    write_settings(target, rel, merge_settings(current, ours)[0])
+    merged = merge_settings(current, ours)[0]
+    for key in plan["settings"].get("remove", {}):
+        merged.pop(key, None)
+    write_settings(target, rel, merged)
     path = os.path.join(target, plan["ignore"]["file"])
     write_text(path, with_block(read_text(path), plan["ignore"]["lines"]))
     now = datetime.date.today().isoformat()

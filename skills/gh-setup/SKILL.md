@@ -83,7 +83,7 @@ on this machine (listed in `.git/info/exclude`); only code, tests and lasting do
    `.claude/gh/scripts/gh_quality.py`; skip it when the pattern is `feature/<name>`, the default).
 6. **Owner settings**, right after the install: do steps 1 (languages,
    owner channel — with installing Plannotator when chosen and missing — the models
-   preset and the context windows, in two `AskUserQuestion` calls, more for custom windows) and 2 (output style) of the installed
+   preset and the agents' context windows, in two `AskUserQuestion` calls, more for custom windows) and 2 (output style) of the installed
    `.claude/gh/bootstrap.md`, exactly as written there; skip the `/reload-plugins` request:
    the restart below loads the plugin. Nothing is committed: `git status` shows no change.
 7. Finish with three lines: what was installed (version, languages, channel, models, the

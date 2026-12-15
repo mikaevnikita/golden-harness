@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values) - one round in lane Q; the lane (S, Q, M, L or the team's own, each with steps, approvals, time and fit), proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values) - one round in lane Q; the lane (S, Q, M, L or the team's own, each with steps, approvals, time and fit) and the main session's context window, proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -43,7 +43,9 @@ The owner never has to name the change. Find out what it is about, then name it 
    <branch> <base>` (uncommitted product edits move along). Already on another branch the owner
    chose: stay on it and say so in one line. Nothing to ask; the workflow's files are not in git
    (`.git/info/exclude`), so every commit on the branch holds only product files.
-5. **The lane** — asked now, because it sets how deep shape goes (section 3).
+5. **The lane and the main session's context window** — asked now, in one `AskUserQuestion`
+   call: the lane sets how deep shape goes (section 3), the window how long this change's
+   session runs before it compacts (section 3, *Context window*).
 
 ## 1. Interview: business requirements and business edge cases
 
@@ -210,6 +212,17 @@ keeps a screenshot of every step". The question itself names the **reason for th
 - new or changed behaviour in an existing system → **M**;
 - a new project or a large feature → **L**;
 - a team lane whose *fits* matches the task better → that lane.
+
+**Context window**, the second question of the same call: "Context window of the main
+session". Read the current one first (`python3 -I .claude/gh/scripts/gh_models.py show`, line
+`window main = <v>`). Options **200k**, **400k**, **1m** in this order (the current value,
+when it is none of them, as a fourth option); the current one marked " (current)" in its
+label (no "Recommended" here: it is the owner's call). The question says in one line why it matters: a bigger window
+means fewer compactions, but the model's attention spreads and every turn costs more. Another
+value comes through "Other" (100k to 1m). When the answer differs from the current one:
+`python3 -I .claude/gh/scripts/gh_models.py window main <v>` (it writes `autoCompactWindow`
+into `.claude/settings.local.json`; Claude Code reloads it, no restart; agents above it run at
+it). The agents' windows are not asked here (`/gh-setup`, `gh_models.py window`).
 
 After the answer: `python3 -I .claude/gh/scripts/gh_quality.py lane set <lane> "<one line why>"`
 once `proposal.md` exists (write it with that line otherwise). The lane's shape depth from now
