@@ -302,6 +302,7 @@ def update(root, name, url, commit, only=(), dry_run=False, skillspector=True):
             dst = os.path.join(vendor_dir, rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(src, dst)
+            shutil.copymode(src, dst)  # keep an upstream script executable
     notes = update_texts(root, name, vendor_dir, entry, chosen, sha, date)
     for m in chosen:
         m["commit"] = sha

