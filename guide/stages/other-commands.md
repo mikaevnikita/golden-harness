@@ -57,7 +57,7 @@ flowchart LR
 flowchart LR
   L[look: install.ini, clean tree, work in progress, merged branches] --> C[card + one AskUserQuestion]
   C -- Cancel --> X[stop]
-  C -- Remove --> D[git branch -d merged; rm reports if asked; gh_install.py uninstall]
+  C -- Remove --> D["git branch -d merged; rm reports if asked; gh_install.py uninstall"]
   D --> R[restart Claude Code]
 ```
 

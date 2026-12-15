@@ -1,7 +1,7 @@
 # Guardrails
 
 What stops an agent from skipping a step, faking a green run or leaking the workflow into the
-product. Moved from `REFERENCE.md` (*Guardrails*), unchanged in content. Sources:
+product. Moved from `REFERENCE.md` (*Guardrails*). Sources:
 `template/.claude/hooks/guard_paths.py`, `template/.claude/hooks/done_gate.py`,
 `template/.claude/gh/scripts/tamper_check.py`, `template/.claude/gh/WORKFLOW.md` §3 and §4.
 The gates named here are described in [gates.md](gates.md).
@@ -51,7 +51,7 @@ The gates named here are described in [gates.md](gates.md).
 - **Done gate.** An agent cannot finish with code or tests changed after its last test run.
   `.claude/hooks/done_gate.py` notes each Edit/Write to a `code` or `tests` path
   (`paths.ini`) per agent, and clears it when a test command passes: `make … gate-fast`,
-  `gate-task`, `gate-verify`, `test`, `test-fast`, the project's test command or a common
+  `gate-task`, `gate-verify`, `gate-release`, `test`, `test-fast`, the project's test command or a common
   runner (pytest, npm test, go test, …); in `build:red` a failing run counts too. A command
   that hides the exit code (`| tail`, `|| true`, `; …`) does not count. On Stop or
   SubagentStop it sends the agent back once or twice to run the tests; after two reminders it

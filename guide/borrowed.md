@@ -23,8 +23,8 @@ How the workflow uses a vendored unit:
 - **Read as a method**: the plugin is not enabled. A skill or agent reads the file and follows
   its steps. Frontmatter, tool grants, agents and hooks in it have no effect
   (`security-kits.md`, top).
-- **Adapted**: we wrote our own text from the idea. A comment at the adapted place names the
-  source (`THIRD_PARTY.md`).
+- **Adapted**: we wrote our own text from the idea. `THIRD_PARTY.md` names the source (and,
+  for superpowers and Probity, a comment in some agent files: see *Adapted, not vendored*).
 
 ## Matt Pocock skills
 
@@ -46,9 +46,6 @@ The plugin is enabled as `mattpocock@mattpocock-vendored` (`template/.claude/set
 | `mattpocock/reference/code-review` | the review approach | build:review: `agents/reviewer.md` reads `reference/code-review/SKILL.md` | adapted: not enabled, because upstream needs an issue tracker | MIT |
 | `mattpocock/reference/to-tickets` | step 3: tracer-bullet vertical slices, blocking edges, the two questions (granularity, blocking edges) | design part 2: `skills/gh-design`, `agents/planner.md`, the `tdd-clean` schema; asked on the G2 card | adapted: not enabled; its tracker publishing is not used, `tasks.md` is the list | MIT |
 | `mattpocock/reference/wait-what` | context first, then Simplified Technical English; the re-pitch when an answer did not land | `/gh-explain` §3 and §4 (`skills/gh-explain`) | adapted: not enabled | MIT |
-
-Note: `mattpocock/NOTICE.md` says `tdd` is a reference for `test-writer` and `implementer`.
-`agents/implementer.md` does not name it. Only `agents/test-writer.md` does.
 
 ## Karpathy guidelines
 
@@ -221,7 +218,7 @@ step 3; *Approved stack* row in `PROJECT.md`).
 
 | What | Where it is used | As-is or adapted | Licence |
 |---|---|---|---|
-| the `openspec` CLI: `new change`, `instructions`, `validate --strict`, `status`, `list`, `archive` | every stage: shape creates the change, design reads artifact instructions, gates run `validate`, release runs `archive` | used as-is | not recorded in this repository |
+| the `openspec` CLI: `init`, `config set telemetry.enabled false`, `schema validate`, `new change`, `instructions`, `validate --strict`, `status`, `list`, `archive` | bootstrap runs `init`, the telemetry switch and `schema validate tdd-clean`; shape creates the change, design reads artifact instructions, gates run `validate`, release runs `archive` | used as-is | MIT, Copyright (c) 2025 Fission AI Inc (upstream `LICENSE`, npm `license`); recorded in `THIRD_PARTY.md` |
 | the change, spec and archive layout (`openspec/specs/`, `openspec/changes/`) | every stage | used as-is | — |
 | our schema `tdd-clean` (`template/openspec/schemas/tdd-clean/schema.yaml`, templates `proposal`, `acceptance`, `spec`, `design`, `test-plan`, `plan`, `tasks`) | the artifacts of every change | ours: written for this workflow | ours |
 
@@ -229,8 +226,9 @@ step 3; *Approved stack* row in `PROJECT.md`).
 
 ## Adapted, not vendored
 
-These projects gave text or ideas. Nothing of them is in `vendor/`. A comment at each adapted
-place names the source (`THIRD_PARTY.md`).
+These projects gave text or ideas. Nothing of them is in `vendor/`. `THIRD_PARTY.md` names
+them. A source comment is at the end of `agents/test-writer.md`, `agents/implementer.md` and
+`agents/plan-checker.md` only; the skills, the output style and `agents/reviewer.md` have none.
 
 | Source | What we adapted | Where | Licence |
 |---|---|---|---|

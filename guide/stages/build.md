@@ -106,7 +106,7 @@ Candidates go to `security-candidates-<n>.md` from:
 5. the approved kits and the baseline kit (`gh/security-kits.md`).
 
 Each candidate is verified with the fp-check method read from `.claude/gh/vendor/`: standard,
-or deep with a fintech or crypto pack. On the deep route, phases 1, 2 and 4 run as
+or deep with a fintech or crypto pack. On the deep route, phases 1, 2 and 4 may run as
 `general-purpose` agents briefed with `data-flow-analyzer.md`, `exploitability-verifier.md`
 and `poc-builder.md`. The result is `security-<n>.md`, checked by `gate-security`. Details of
 each source: `guide/borrowed.md`.

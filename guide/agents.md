@@ -52,8 +52,11 @@ code in build.
   it as a G2 decision).
 
 ### plan-checker
-- **When:** beside G1 (brief `default`), G2 and G2s (brief `plan`), before the G3 and G4
-  cards (brief `rulings`), after a design amend (brief `amend`). Off in lane Q.
+- **When:** beside G1 (no brief, only the change name), beside G2 (brief `plan`), before the
+  verify FAIL card, G3 and G4 cards (brief `rulings`), after a design amend (brief `amend`).
+  Lane Q (`plan_checker = off`) turns off only the checks beside G1 and G2; the rulings and
+  amend checks run in every lane. Its prompt also names G2s in lane S, but `/gh-fix` does not
+  start it there.
 - **Reads:** the gate's documents, as the engineer who must build from them.
 - **Writes:** nothing (tools `Read, Grep, Glob`). It hands back questions, sorted by the main
   session.

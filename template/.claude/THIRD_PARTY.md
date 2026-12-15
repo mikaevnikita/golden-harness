@@ -32,6 +32,12 @@ Some rule packs (`gh/rules/common/security-baseline.md`, `gh/rules/mobile/securi
 OWASP standards (ASVS, MASVS, the Cheat Sheet Series, the Smart Contract Top 10) in our own
 words; each pack names and links its source.
 
+## Dependencies, not vendored
+
+| Source | Licence | How the workflow uses it |
+|---|---|---|
+| OpenSpec (`@fission-ai/openspec` on npm) — https://github.com/Fission-AI/OpenSpec. Copyright (c) 2025 Fission AI Inc | MIT (the upstream `LICENSE` and the npm `license` field) | not vendored: bootstrap installs a pinned version after the owner's yes (`gh/bootstrap.md` step 3); the workflow runs its CLI and ships its own schema `tdd-clean` |
+
 ## obra/superpowers
 
 MIT License

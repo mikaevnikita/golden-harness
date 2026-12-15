@@ -16,7 +16,7 @@ flowchart TD
   L --> W[proposal, acceptance, delta specs, glossary]
   W --> C[checks: validate, trace_check]
   C --> G1[G1 card]
-  G1 -.background.-> PC[plan-checker brief default]
+  G1 -.background.-> PC[plan-checker, change name only]
   G1 -.background.-> PL[planner brief drafts]
   PC --> Q[owner questions added to the same round]
   Q --> OK{approved?}
@@ -62,7 +62,8 @@ All steps are done by the main session, except where an agent is named.
    - `openspec/glossary.md`, only when the domain has terms that needed settling.
 7. **Check.** See below.
 8. **G1 card.** Then, in the same message, two background agents:
-   - `plan-checker` (brief `default`) reads the same documents.
+   - `plan-checker` (no brief, only the change name) reads the same documents and checks
+     that each criterion and its scenarios say the same thing. Not in lane Q.
    - `planner` (brief `drafts`) writes only `notes/drafts/design.md` and
      `notes/drafts/test-plan.md`. Lane Q gets the drafts too.
 9. **Builder check answers.** The plan-checker's questions are sorted: answered by the

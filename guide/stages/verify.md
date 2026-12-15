@@ -18,14 +18,15 @@ flowchart TD
   SUM --> PC[plan-checker brief rulings]
   PC --> R{PASS?}
   R -- yes --> REL[T12: release]
-  R -- no --> CARD[FAIL card] --> FIX[/gh-fix V-N-k: G3]
+  R -- no --> CARD[FAIL card] --> FIX["/gh-fix V-N-k: G3"]
 ```
 
 ## Input
 
 - The stage `verify`, reached from build (T11) or from `/gh-release` when verify never ran.
 - The change's specs, `acceptance.md`, `test-plan.md` with the stages approved at G2.
-- `.claude/fix-round` (round N).
+- The round number N: the next free `docs/verify/<change>/round-N/` (the fix-round counter
+  `.claude/fix-round` is separate: at most 2 fix rounds).
 
 ## Steps
 
@@ -47,7 +48,8 @@ flowchart TD
 5. `summary.md`: findings `V-N-k` with evidence; `evidence_index.py` builds
    `evidence/index.md` for UI evidence.
 6. `plan-checker` with brief `rulings` runs before the card. Its "ask" lines become decisions.
-7. PASS → T12 → release (same session). FAIL → the card, then `/gh-fix V-N-…`.
+7. PASS → T12: the stage becomes `release`, a one-line card, next command `/gh-release`.
+   FAIL → the card, then `/gh-fix V-N-…`.
 
 **Fast verify** (lane Q, or the owner's choice in `/gh-release`): only `gate-trace` into
 `trace.log`.
@@ -76,7 +78,8 @@ See `guide/gates.md`.
 
 ## What the owner sees
 
-On PASS, nothing to approve: release starts in the same session. On FAIL, a card with the
+On PASS, nothing to approve: a one-line card says the release drafts are ready, and the
+next command is `/gh-release`. On FAIL, a card with the
 findings, the rulings, at most 3 key screenshots, and the next command. An example
 (illustrative, in the `owner-gate.md` §1 shape):
 
@@ -99,7 +102,7 @@ Files: docs/verify/add-payments/round-1/summary.md
 
 | Lane | Change in verify |
 |---|---|
-| S | `verify = full`, but autotests and load are off, so only the affected checks run; no release drafts |
+| S | `verify = full`, but lane S starts with autotests and load off, so check-acceptance and gate-verify run and the other files say "skipped by owner, G2"; no release drafts |
 | Q | `verify = trace`: fast verify only (`gate-trace`); no release drafts |
 | M | full, with the stages approved at G2 |
 | L | full; security, autotests and load proposed yes |

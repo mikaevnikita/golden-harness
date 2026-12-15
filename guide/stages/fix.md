@@ -11,7 +11,7 @@ Sources: `template/.claude/skills/gh-fix/SKILL.md`, `template/.claude/gh/WORKFLO
 ```mermaid
 flowchart TD
   F[/gh-fix/] --> P{stage}
-  P -- idle --> A1[ask what is broken; change fix-slug; branch]
+  P -- idle --> A1["ask what is broken; change fix-slug; branch"]
   A1 --> K{kind}
   K -- question only --> EX[report in docs/explain/, stop]
   K -- bug --> DG[diagnosing-bugs: notes/diagnosis.md]
@@ -102,7 +102,7 @@ The finding IDs `V-N-k` from `docs/verify/<change>/round-N/summary.md`.
 3. Write `docs/verify/<change>/round-N/fix-plan.md`.
 4. `plan-checker` (brief `rulings`) runs first; then the **G3** card. `Status` in the fix plan.
 5. Increase `.claude/fix-round`, add the `FIX-n` tasks, set `build:red`.
-6. No new review. With a fintech pack, one `fix-check` by `security-auditor`. The release
+6. No new review. With a fintech or crypto pack, one `fix-check` by `security-auditor`. The release
    drafts are updated by the next verify.
 
 An example G3 card (illustrative):
