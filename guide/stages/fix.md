@@ -125,5 +125,5 @@ Files: docs/verify/add-payments/round-1/fix-plan.md
 ## Lanes
 
 Section A is lane S itself (`lanes.ini` `[S]`: steps `G2s red-green gate-task review verify
-G4 branch-check`, builder check on, verify full, iteratively, autotests and load off,
+G4 branch-check`, builder check off, verify full, iteratively, autotests and load off,
 1–3 hours). Section B works the same in lanes Q, M and L.

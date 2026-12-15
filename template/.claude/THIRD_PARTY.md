@@ -1,7 +1,7 @@
 # Third-party text in the workflow
 
 Parts of the workflow's agent and skill prompts are adapted (rewritten, shortened, merged with
-our rules) from the projects below. Each adapted place carries a comment naming its source.
+our rules) from the projects below. Where an agent adapts a method, it names the source; `guide/borrowed.md` in the golden-harness repository lists every place.
 These three are under the MIT License; their notices follow. Two more MIT projects gave rule
 ideas only (fakegreen, red-green-mode): re-implemented without copying. The vendored copies are
 listed after the notices.
