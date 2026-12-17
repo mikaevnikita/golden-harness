@@ -67,7 +67,6 @@ PROJECT_FILES = {
     ".claude/gh/PROJECT.md", ".claude/gh/defaults.ini", ".claude/gh/paths.ini",
     ".claude/gh/commands.mk", ".claude/gh/suppressions.txt", ".claude/phase",
     ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
-    ".claude/shared-files.txt",
 }
 PROJECT_DIRS = (".claude/gh/canaries",)  # written by the project, removed only by --purge
 SETTINGS_SOURCE = ".claude/settings.json"
@@ -78,6 +77,7 @@ NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
 STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix",
                ".claude/amend", ".claude/phase-log", ".claude/timing.json",
                ".claude/wave", ".claude/wave-agents.json", ".claude/wave-agents.lock",
+               ".claude/wave.lock", ".claude/seal.lock",
                ".claude/done-gate.json", ".claude/done-gate.lock",
                ".claude/guard-unlock.json", ".claude/guard-log"]
 UNLOCK_FILE = ".claude/guard-unlock.json"  # gh_guard.py: the owner's unlock, and the deny rules it lifted

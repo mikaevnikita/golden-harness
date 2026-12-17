@@ -214,6 +214,23 @@ class DoneGateTests(unittest.TestCase):
         with open(os.path.join(self.root, ".claude/wave-agents.json"), encoding="utf-8") as f:
             self.assertNotIn("a1", json.load(f))  # stopped: released
 
+    def test_an_agent_in_a_wave_worktree_is_held_in_the_main_checkout(self):
+        tree = os.path.join(self.root, ".claude/worktrees/gh-wave-1-1_1")
+        os.makedirs(os.path.join(tree, "src"))
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "done_gate.py")
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+
+        def hook(event):
+            return subprocess.run([sys.executable, "-I", script], input=json.dumps(dict(
+                event, cwd=tree)), capture_output=True, text=True, env=env, timeout=30)
+
+        hook(dict(self.who("a1"), hook_event_name="PostToolUse", tool_name="Write",
+                  tool_input={"file_path": os.path.join(tree, "src/a.py")}))
+        out = hook(dict(self.who("a1"), hook_event_name="SubagentStop", stop_hook_active=False))
+        self.assertEqual(json.loads(out.stdout)["decision"], "block")
+        self.assertIn("src/a.py", json.loads(out.stdout)["reason"])
+        self.assertFalse(os.path.exists(os.path.join(tree, ".claude")))
+
 
 if __name__ == "__main__":
     unittest.main()

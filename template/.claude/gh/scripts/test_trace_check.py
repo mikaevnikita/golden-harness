@@ -3,6 +3,7 @@ import io
 import json
 import os
 import sys
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -776,7 +777,8 @@ class WavesTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("wave 1: 1.1\n", out)  # 1.4 shares src/money.py with 1.1
         self.assertIn("wave 2: 1.2, 1.3, 1.4\n", out)
-        self.assertIn("trace waves: PASS (4 tasks in 2 waves; build mode waves)", out)
+        self.assertIn("trace waves: PASS (4 tasks in 2 waves of at most 4; build mode waves)",
+                      out)
 
     def test_a_glob_and_a_folder_overlap_the_files_inside(self):
         self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
@@ -812,12 +814,24 @@ class WavesTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("1.2 alone: no Files: line", out)
 
-    def test_a_task_with_a_shared_file_is_alone(self):
-        self.write(".claude/shared-files.txt", "# router\nsrc/transfers/\n")
+    def test_parallel_with_lets_a_small_overlap_share_a_wave(self):
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
+            "1.4 report — blocked by: none", "1.4 report — blocked by: none; Parallel with: 1.1"))
         code, out = self.run_cmd()
         self.assertEqual(code, 0, out)
-        self.assertIn("wave 2: 1.2, 1.4\n", out)
-        self.assertIn("wave 3: 1.3 (1.3 alone: shared file)", out)
+        self.assertIn("wave 1: 1.1, 1.4\n  overlap: 1.1/1.4: src/money.py\n", out)
+        self.write("openspec/changes/ch/tasks.md", WAVE_TASKS.replace(
+            "1.4 report — blocked by: none", "1.4 report — blocked by: none; Parallel with: 7.7"))
+        code, out = self.run_cmd()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL task 1.4 names unknown task 7.7", out)
+
+    def test_a_wave_wider_than_the_width_is_split(self):
+        self.write(".claude/gh/defaults.ini", "[build]\nwave_width = 2\n")
+        code, out = self.run_cmd()
+        self.assertEqual(code, 0, out)
+        self.assertIn("wave 2: 1.2, 1.3\nwave 3: 1.4\n", out)
+        self.assertIn("3 waves of at most 2", out)
 
     def test_inline_files_after_a_semicolon(self):
         self.write("openspec/changes/ch/tasks.md",
@@ -826,14 +840,18 @@ class WavesTests(unittest.TestCase):
         code, out = self.run_cmd()
         self.assertIn("wave 1: 1.1, 1.2\n", out)
 
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args],
+                       cwd=self.root, check=True, capture_output=True)
+
     def test_write_and_clear_the_wave_file(self):
-        code, out = self.run_cmd("--write", "2")
+        code, out = self.run_cmd("--write", "1")
         self.assertEqual(code, 0, out)
         with open(os.path.join(self.root, ".claude/wave"), encoding="utf-8") as f:
             wave = json.load(f)
-        self.assertEqual((wave["change"], wave["wave"], wave["waves"]), ("ch", 2, 2))
-        self.assertEqual(wave["tasks"]["1.2"], ["src/refunds/*", "tests/test_refunds.py"])
-        self.assertEqual(sorted(wave["tasks"]), ["1.2", "1.3", "1.4"])
+        self.assertEqual((wave["change"], wave["wave"], wave["waves"]), ("ch", 1, 2))
+        self.assertEqual(wave["tasks"], {"1.1": ["src/money.py", "tests/test_money.py"]})
+        self.assertNotIn("worktree", out)  # one task: the main checkout
         code, out = self.run_cmd("--write", "3")
         self.assertEqual(code, 1)
         self.assertIn("there are 2 waves", out)
@@ -843,6 +861,29 @@ class WavesTests(unittest.TestCase):
         for name in ("wave", "wave-agents.json", "wave-agents.lock"):
             self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", name)), name)
 
+    def test_a_parallel_wave_gets_a_worktree_per_task(self):
+        code, out = self.run_cmd("--write", "2")
+        self.assertEqual(code, 1)
+        self.assertIn("not the root of a git repository", out)
+        self.write("src/money.py", "money\n")
+        self.git("init", "-q")
+        self.git("add", "src")
+        self.git("commit", "-qm", "base")
+        code, out = self.run_cmd("--write", "2")
+        self.assertEqual(code, 0, out)
+        for task in ("1.2", "1.3", "1.4"):
+            self.assertIn(f"  worktree {task}: .claude/worktrees/gh-wave-2-", out)
+        with open(os.path.join(self.root, ".claude/wave"), encoding="utf-8") as f:
+            trees = json.load(f)["trees"]
+        for tree in trees.values():
+            self.assertTrue(os.path.isfile(os.path.join(
+                self.root, ".claude/worktrees", tree["name"], "src/money.py")))
+        code, out = self.run_cmd("--clear")
+        self.assertEqual(code, 1)  # nothing merged yet: the worktrees stay
+        self.assertIn("FAIL", out)
+        self.assertEqual(self.run_cmd("--clear", "--force")[0], 0)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude/worktrees")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude/wave")))
 
 if __name__ == "__main__":
     unittest.main()

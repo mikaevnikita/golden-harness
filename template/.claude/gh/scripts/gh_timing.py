@@ -103,8 +103,9 @@ def main(argv=None):
     parser.parse_args(argv)
     try:
         event = json.load(sys.stdin)
-        root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd")
-                                or os.getcwd())
+        root = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
+        # A subagent in a wave's worktree is listed in the main checkout.
+        root = gh_wave.main_root(root) if gh_wave else os.path.realpath(root)
         if os.path.isdir(os.path.join(root, ".claude")) and not (
                 event.get("hook_event_name") == "SubagentStop"
                 and os.path.isfile(os.path.join(root, DONE_GATE))):

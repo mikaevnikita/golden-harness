@@ -89,9 +89,7 @@ first unchecked task in `tasks.md`.
    `domain-scaffolder` for the whole change (every interface `design.md` names). Check its
    output against `design.md`; append the interface files it lists to
    `.claude/protected-interfaces.txt` through the shell. Skip when the change adds no interface
-   (lane S usually) and when it is already done (resume, or a fix round). Build mode
-   **waves**: also write the shared files it lists (router, dependency wiring) to
-   `.claude/shared-files.txt` through the shell.
+   (lane S usually) and when it is already done (resume, or a fix round).
 
 **Lookahead (drafts in the background).** Right after the scaffold, start `autotest-writer`
 and `loadtest-writer` with `run_in_background` (each only if its stage is approved), and
@@ -153,31 +151,48 @@ Iteratively: one line per finished task (task, gate line, next task) and continu
 card after the single gate-task.
 
 **Waves** (build mode `waves`). `python3 -I .claude/gh/scripts/trace_check.py waves --change
-<change>` prints the waves (tasks of one wave share no file; a task touching a shared file is
-alone in its wave). Per wave, its unfinished tasks only:
+<change>` prints the waves: at most `build.wave_width` tasks each (`gh_quality.py get
+build.wave_width`); tasks whose `Files:` overlap share a wave only when `Parallel with:` lets
+them, and its `overlap:` lines name the shared files. The foundation task runs first, alone.
+Per wave, its unfinished tasks only:
 - `python3 -I .claude/gh/scripts/trace_check.py waves --change <change> --write <n>` writes
-  `.claude/wave` (the wave's tasks and their `Files:`). From then the guard lets each
-  test-writer and implementer write only the files of one task of the wave (bound at its first
-  write), and no agent the shared files while two or more tasks run.
-- **RED** — `build:red`; start one `test-writer` per task **in one message** (parallel), each
-  brief naming its task and its files; each checks RED with `make -f .claude/gh/gh.mk gate-red
-  TASK=<id> GH_FILES="<files>"`. Then check step 2 for every task of the wave.
+  `.claude/wave`. A wave of two or more tasks gets one git worktree per task: the change's
+  branch is committed first (a work commit, squashed at release), and the command prints
+  `worktree <task>: .claude/worktrees/<name>`. A one-task wave runs in the main checkout like a
+  task of iteratively. In a worktree the guard lets each test-writer and implementer write only
+  its task's `Files:`; the main checkout is closed to them while worktrees exist.
+- **RED** — `build:red`; start one `test-writer` per task **in one message** (parallel). Each
+  brief names its task, its files and the **absolute path of its worktree**: the agent edits
+  files under that path and runs every command as `cd <worktree> && …`; it checks RED with
+  `make -f .claude/gh/gh.mk gate-red TASK=<id> GH_FILES="<files>"`. Then check step 2 for
+  every task of the wave.
 - **GREEN** — `build:green`; one `implementer` per task in one message, the same way; a test
-  fix stops only that task's agent (step 3).
-- **Gate** — one `make -f .claude/gh/gh.mk gate-task` for the wave (step 4; integration tests
-  on one database run here when the project keeps them out of `gate-fast`, `PROJECT.md` →
-  *Commands*). Red → back to the agents of the failing tasks only. Green → mark every task of
-  the wave `[x]` with the log path; one line (wave, tasks, gate line), then the next wave.
-- **Review of finished waves, while the next one builds.** After a wave's gate is green and
-  another wave follows, start `reviewer` with `run_in_background` (or continue it with
-  SendMessage after a later wave), brief `waves`: the change, the diff base and **only the
-  tasks and `Files:` of the finished waves**; it reviews those and writes
-  `docs/build/<name>/review-<n>.md` (reports are writable in every build stage). Its findings
-  wait: nothing is fixed between waves. After the last wave it gets the last wave's part in
-  section 2, so every line of the change is reviewed once.
-- After the last wave: `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>
-  --clear`. A task that needs a file outside its `Files:` is not worked around: fix its
-  `Files:` line through T14 (`design:plan`) or build it alone after the wave.
+  fix stops only that task's agent (step 3). A wave agent that needs a new dependency stops
+  with `NEEDS_CONTEXT`: ask the owner (rule 5); the dependency goes into a task of its own.
+- **Merge** — `printf 'build:merge\n' > .claude/phase`; `python3 -I
+  .claude/gh/scripts/gh_wave.py merge --change <change> > docs/build/<change>/merge-<n>.log
+  2>&1`. It commits each worktree, then merges the branches into the change's branch in task
+  order; the merge configuration of `.git/info/attributes` and the regeneration targets do
+  what they can. Exit 0: every branch is in. Exit 2: a conflict; the log names the task and
+  the files. Run `merger` with the change, the wave, the task, the files and the log; it
+  resolves them and `git add`s them; then `gh_wave.py merge --continue`. Exit 1: the merged
+  tests break the seal (a side dropped, a test count that does not add up): `merger` again
+  (both sides whole), then `gh_wave.py merge` again.
+- **BLOCKED** — the merger cannot merge a task reliably: `gh_wave.py merge --skip <task>`
+  drops it (its seal is removed) and merges the rest. Add a ruling line; after the wave, build
+  that task again in sequence in the main checkout (steps 2–4 on the merged branch). The owner
+  is not asked.
+- **Gate** — one `make -f .claude/gh/gh.mk gate-task` on the merged result (step 4; integration
+  tests on one database run here when the project keeps them out of `gate-fast`, `PROJECT.md`
+  → *Commands*). Red where each side was green (a duplicate name, a renumbered reference) →
+  `merger` with the log, then the gate again; a fix that needs a behaviour or test change is
+  `BLOCKED`: that task goes back to step 3 in sequence on the merged branch. Red in one task's
+  own code → back to that task's implementer, in the main checkout.
+- Green → `python3 -I .claude/gh/scripts/trace_check.py waves --change <change> --clear`
+  (removes the worktrees and the wave's branches), mark every merged task `[x]` with the log
+  path, one line (wave, tasks, gate line), then the next wave from RED. A task that needs a
+  file outside its `Files:` is not worked around: fix its `Files:` line through T14
+  (`design:plan`) or build it alone after the wave.
 
 **Checkpoint C1 (a lane whose steps have `C1` — lane L; `python3 -I
 .claude/gh/scripts/gh_quality.py lane get steps` — iteratively after the first task only, in
@@ -193,11 +208,9 @@ Q and M, and at-once, have no checkpoint.
 
 ## 2. build:review (T6): review ∥ security
 
-All tasks `[x]` and gate-task green → `printf 'build:review\n' > .claude/phase`, then start
+All tasks `[x]` and gate-task green (waves: the last wave merged and cleared) → `printf 'build:review\n' > .claude/phase`, then start
 **in one message** (parallel Agent calls, the long ones with `run_in_background`):
-- `reviewer` with the change name and the diff base (the merge base with the base branch); in
-  waves, continue the background reviewer of the finished waves with the last wave's tasks
-  and files instead (SendMessage), so no line is reviewed twice;
+- `reviewer` with the change name and the diff base (the merge base with the base branch);
 - `ui-reviewer` with the brief `build` when the change touches a UI component (`web`,
   `mobile`, `desktop`): it starts the app, takes screenshots of every screen and state at every breakpoint, compares
   them with the approved prototype (or Figma) and checks the UI packs;

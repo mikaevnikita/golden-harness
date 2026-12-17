@@ -275,6 +275,31 @@ class GateCanaryTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertRegex(out, r"coverage-domain \(.*\): broke for another reason")
 
+    def merge_canary(self):
+        add = lambda line: ("diff --git a/src/app.txt b/src/app.txt\n--- a/src/app.txt\n"  # noqa: E731
+                            f"+++ b/src/app.txt\n@@ -1 +1,2 @@\n ok\n+{line}\n")
+        self.canary("merge-list.patch", "why: two tasks add a line to the same list\n\n"
+                    + add("one") + "=== second change ===\n" + add("two"))
+
+    def test_a_merge_canary_needs_the_merge_configuration(self):
+        self.merge_canary()
+        ok, out = self.run_gc(only=["merge"])
+        self.assertFalse(ok)
+        self.assertRegex(out, r"merge-list \(.*\): does NOT merge: conflicts left in src/app.txt")
+        self.assert_clean_up()
+        with open(os.path.join(self.repo, ".git/info/attributes"), "w") as f:
+            f.write("src/app.txt merge=union\n")
+        ok, out = self.run_gc(only=["merge"])
+        self.assertTrue(ok, out)
+        self.assertRegex(out, r"merge-list \(.*\): merges")
+        self.assert_clean_up()
+
+    def test_a_merge_canary_needs_two_changes(self):
+        self.canary("merge-one.patch", patch("src/app.txt", "ok", "ok two"))
+        ok, out = self.run_gc(only=["merge"])
+        self.assertFalse(ok)
+        self.assertIn("two diffs separated by a line `=== second change ===`", out)
+
     def test_only_runs_the_named_gates(self):
         self.good_canaries()
         ok, out = self.run_gc(only=["lint"])

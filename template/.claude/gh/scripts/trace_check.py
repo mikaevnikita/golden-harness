@@ -65,17 +65,21 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       --strict (FAIL, exit 1). Run by gate-release (gate-trace-all)
   done   --change C   every task in tasks.md is checked off (verify)
   ids    --change C   prints the delta scenario IDs, one per line
-  waves  --change C [--write N | --clear]
+  waves  --change C [--write N | --clear [--force]]
                       builds the waves of tasks.md from each task's `blocked by:` and `Files:`
                       (the code and test paths or globs it writes): a task goes into the first
-                      wave after all its blockers in which it shares no file with another task;
-                      a task with a shared file (.claude/shared-files.txt) or without `Files:`
-                      is built alone in its wave. Prints one line per wave (plan.md shows them
-                      as what runs in parallel). Fails on a dependency cycle or an unknown
-                      blocker, and, when the build mode is `waves`, on a task without `Files:`
-                      (gate-plan). --write N writes wave N to `.claude/wave` for the path guard
-                      (gh_wave.py); --clear removes it. Follow-up tasks (R-, S-, FIX-) are not
-                      in waves.
+                      wave after all its blockers in which it shares no file with another task
+                      (unless one names the other on a `Parallel with:` line: a small overlap
+                      the merge resolves) and that holds fewer than `build.wave_width` tasks;
+                      a task without `Files:` is built alone in its wave.
+                      Prints one line per wave and one `overlap:` line per pair of parallel
+                      tasks that share a path (plan.md and the G2 card show them). Fails on a
+                      dependency cycle, an unknown blocker or `Parallel with:` task, and, when
+                      the build mode is `waves`, on a task without `Files:` (gate-plan).
+                      --write N writes wave N to `.claude/wave` and, for two or more tasks, a
+                      git worktree per task (gh_wave.py); --clear removes the worktrees of
+                      merged or blocked tasks and the file (--force: every worktree, its work
+                      lost; only to cancel a wave). Follow-up tasks (R-, S-, FIX-) are not in waves.
 
 A lane S change (`skip_specs: true` in its .openspec.yaml) has no acceptance.md and no plan.md:
 criteria, interview and checks pass, and plan does not compare plan.md with tasks.md.
@@ -773,6 +777,7 @@ BLOCKED_BY = re.compile(r"\bblocked\s+by\s*:\s*([^;\n]*)", re.I)
 FILES_LINE = re.compile(r"(?:^|;)\s*(?:[-*]\s+)?(?:\*\*)?files(?:\*\*)?\s*:(?:\*\*)?\s*([^;\n]*)",
                         re.I | re.M)
 TASK_ID = re.compile(r"\b(?:\d+(?:\.\d+)+|(?:R|S|FIX)-\d+)\b")
+PARALLEL = re.compile(r"\bparallel\s+with\s*:\s*([^;\n]*)", re.I)
 
 
 def task_blocks(tasks):
@@ -796,6 +801,20 @@ def task_graph(tasks):
         files[task] = [f.strip("`'\" ") for line in FILES_LINE.findall(block)
                        for f in re.split(r"[,\s]+", line) if f.strip("`'\" ")]
     return blockers, files
+
+
+def task_parallel(tasks):
+    """{task: [tasks it may run beside despite a shared path]} from `Parallel with:` lines."""
+    out = {}
+    for task, block in task_blocks(uncomment(tasks)):
+        found = PARALLEL.search(block)
+        out[task] = TASK_ID.findall(found.group(1)) if found else []
+    return out
+
+
+def shared_paths(files, a, b):
+    """The patterns of task `a` that overlap a pattern of task `b`."""
+    return [p for p in files.get(a, []) if any(gh_wave.overlap(p, q) for q in files.get(b, []))]
 
 
 def find_cycle(blockers):
@@ -822,13 +841,21 @@ def find_cycle(blockers):
     return None
 
 
-def build_waves(blockers, files, shared=()):
-    """[[tasks]] in build order; None on a cycle. A task without files or with a shared file
-    is alone in its wave."""
+def build_waves(blockers, files, parallel=None, width=0):
+    """[[tasks]] in build order; None on a cycle. A task without files is alone in its wave;
+    tasks that share a path go into different waves unless `parallel` pairs them; a wave holds
+    at most `width` tasks (0: no limit)."""
     if find_cycle(blockers):
         return None
-    alone = {t for t, fs in files.items()
-             if not fs or any(gh_wave.overlap(f, s) for f in fs for s in shared)}
+    parallel = parallel or {}
+    alone = {t for t, fs in files.items() if not fs}
+
+    def fits(t, wave):
+        if t in alone or any(o in alone for o in wave) or (width and len(wave) >= width):
+            return False
+        return all(not shared_paths(files, t, o) or o in parallel.get(t, [])
+                   or t in parallel.get(o, []) for o in wave)
+
     waves, placed, order, done = [], {}, [], set()
     while len(order) < len(blockers):  # topological order, stable in the tasks.md order
         for t in blockers:
@@ -838,17 +865,19 @@ def build_waves(blockers, files, shared=()):
                 break
     for t in order:
         n = max([placed[b] + 1 for b in blockers[t] if b in placed] + [0])
-        while n < len(waves):
-            wave = waves[n]
-            if not (t in alone or any(o in alone for o in wave) or any(
-                    gh_wave.overlap(a, b) for o in wave for a in files[t] for b in files[o])):
-                break
+        while n < len(waves) and not fits(t, waves[n]):
             n += 1
         if n == len(waves):
             waves.append([])
         waves[n].append(t)
         placed[t] = n
     return waves
+
+
+def overlaps(wave, files):
+    """[(a, b, shared patterns)] of the tasks of one wave that share a path."""
+    return [(a, b, shared_paths(files, a, b)) for i, a in enumerate(wave) for b in wave[i + 1:]
+            if shared_paths(files, a, b)]
 
 
 def cmd_waves(root, change):
@@ -860,6 +889,9 @@ def cmd_waves(root, change):
     errors = [f"task {t} is blocked by unknown task {b}" for t, bs in blockers.items()
               for b in bs if b not in blockers and not FOLLOW_UP.match(b)]
     errors += [f"task {t} is blocked by itself" for t, bs in blockers.items() if t in bs]
+    parallel = task_parallel(tasks)
+    errors += [f"task {t} names unknown task {p} on its `Parallel with:` line"
+               for t, ps in parallel.items() for p in ps if p not in blockers]
     mode = gh_quality.build_mode(root, change)
     if mode == "waves":
         errors += [f"task {t} has no `Files:` line (the code and test paths it writes; build "
@@ -869,9 +901,10 @@ def cmd_waves(root, change):
     if cycle:
         errors.append(f"dependency cycle: {' -> '.join(cycle)}")
         return errors, "no waves", [], files
-    waves = build_waves(blockers, files, gh_wave.read_shared(root))
-    return errors, f"{len(blockers)} tasks in {len(waves)} waves; build mode {mode or '?'}", \
-        waves, files
+    width = gh_quality.wave_width(root)
+    waves = build_waves(blockers, files, parallel, width)
+    return errors, (f"{len(blockers)} tasks in {len(waves)} waves of at most {width}; build "
+                    f"mode {mode or '?'}"), waves, files
 
 
 def main(argv=None):
@@ -880,6 +913,7 @@ def main(argv=None):
                                             "stages", "ids", "done", "waves", "living", "results"])
     parser.add_argument("--write", type=int, metavar="N")
     parser.add_argument("--clear", action="store_true")
+    parser.add_argument("--force", action="store_true", help="waves --clear: unmerged too")
     parser.add_argument("--strict", action="store_true", help="living: fail on any finding")
     parser.add_argument("--change")
     parser.add_argument("--root", default=".")
@@ -916,17 +950,21 @@ def main(argv=None):
         return 1 if todo else 0
     if args.command == "waves":
         if args.clear:
+            try:
+                gh_wave.clean(args.root, args.force)
+            except gh_wave.WaveError as e:
+                print(f"FAIL {e}")
+                return 1
             gh_wave.clear(args.root)
             print("trace waves: .claude/wave removed")
             return 0
         errors, summary, waves, files = cmd_waves(args.root, args.change)
         errors = bad_names(args.root, args.change) + errors
-        shared = gh_wave.read_shared(args.root)
         for i, wave in enumerate(waves, 1):
-            notes = [f"{t} alone: {'shared file' if files[t] else 'no Files: line'}"
-                     for t in wave if len(wave) == 1 and (not files[t] or any(
-                         gh_wave.overlap(f, s) for f in files[t] for s in shared))]
+            notes = [f"{t} alone: no Files: line" for t in wave if not files[t]]
             print(f"wave {i}: {', '.join(wave)}" + (f" ({'; '.join(notes)})" if notes else ""))
+            for a, b, shared in overlaps(wave, files):
+                print(f"  overlap: {a}/{b}: {', '.join(shared)}")
         for e in errors:
             print(f"FAIL {e}")
         if args.write is not None and not errors:
@@ -935,10 +973,17 @@ def main(argv=None):
                 print(f"FAIL {errors[-1]}")
             else:
                 wave = waves[args.write - 1]
-                gh_wave.write_wave(args.root, args.change, args.write, len(waves),
-                                   {t: files[t] for t in wave})
-                print(f"wrote wave {args.write} of {len(waves)} to {gh_wave.WAVE_FILE}: "
-                      f"{', '.join(wave)}")
+                try:
+                    trees = gh_wave.start(args.root, args.change, args.write, len(waves),
+                                          {t: files[t] for t in wave})
+                except gh_wave.WaveError as e:
+                    errors.append(str(e))
+                    print(f"FAIL {e}")
+                else:
+                    print(f"wrote wave {args.write} of {len(waves)} to {gh_wave.WAVE_FILE}: "
+                          f"{', '.join(wave)}")
+                    for task, tree in trees.items():
+                        print(f"  worktree {task}: {gh_wave.WORKTREES}/{tree['name']}")
         print(f"trace waves: {'FAIL' if errors else 'PASS'} ({summary})")
         return 1 if errors else 0
     if args.command == "results":

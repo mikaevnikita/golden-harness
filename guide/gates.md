@@ -22,7 +22,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 | `gate-tamper` | inside gate-task and gate-verify | build, verify |
 | `gate-quality` | inside gate-task and gate-verify; any time | design, build |
 | `gate-contract` | design; inside gate-plan, gate-task, gate-verify | design, build |
-| `gate-task` | end of a task, a wave, or build:code | build |
+| `gate-task` | end of a task, of a wave after its merge, or of build:code | build |
 | `gate-plan` | end of design part 2, before G2 | design |
 | `gate-trace` | check-acceptance; fast verify | verify |
 | `gate-canary` | skeleton (T4s), adoption baseline; after `commands.mk` changes | design |
@@ -188,11 +188,16 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   names a passing test (`planned:`): the clean run's JUnit report must show it passed, the
   run with the canary in must not. Skipped with a note: `mutation = 0`, stages that are off, stub
   targets, targets an ADR declares unused (the note names the ADR). Logs `canary-*.log` in `docs/build/skeleton/` (adoption: `docs/build/adopt/`).
+  With build mode waves, an optional merge canary (`merge-<what>.patch`: two diffs of the same
+  files, separated by `=== second change ===`) is committed side by side and merged the way
+  a wave is merged; it must leave no conflict.
 - **Typical red:** `does NOT catch` (a linter pointed at the wrong folder, a threshold that
   never reaches the tool, an architecture contract with no layers); `missing` (a configured
   gate without a canary); `broken` (the patch no longer applies after the code moved, or a
   coverage, mutate or arch canary without `expect:`); `broke for another reason` (the target
-  failed, but not with the `expect:` message: the canary broke the build, not the rule).
+  failed, but not with the `expect:` message: the canary broke the build, not the rule);
+  `does NOT merge` (the merge configuration misses a file: give it a `merge=` attribute or a
+  `gh-regen=<target>`).
 - **What to do:** fix the command in `commands.mk` in `design:skeleton`, or rewrite the
   canary; what the approved tools cannot fix goes to the owner. It runs once per skeleton or
   adoption and again after `commands.mk` changes (`GATES="lint types"` for some while fixing;

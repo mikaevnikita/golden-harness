@@ -53,8 +53,13 @@ Edit/Write the rulings either). The base, the seal and RED results (`docs/build/
 Waves (`build.mode = waves`): while `.claude/wave` (written by `trace_check.py waves --write
 <n>`) names the active change, a subagent in build:red or build:green writes a code, build or
 test file only when it belongs to a task of the wave, and only the files of the task its first
-write bound it to (`agent_id`; `.claude/gh/scripts/gh_wave.py`). Shared files
-(`.claude/shared-files.txt`) are refused while the wave has two or more tasks.
+write bound it to (`agent_id`; `.claude/gh/scripts/gh_wave.py`). A wave of two or more tasks
+runs in git worktrees (`.claude/worktrees/gh-wave-*`, one per task): the hook finds the main
+checkout and its state from any path inside one (`gh_wave.main_root`), applies the stage rules
+to the path inside the worktree (`gh_wave.locate`), lets a subagent write there only its task's
+files, and refuses code, build and test writes to the main checkout while the worktrees exist.
+In build:merge only `merger` writes code, build and test files (conflicts of the merge), and the
+orchestrator's `gh_wave.py merge` is not compared as a shell write.
 
 Amend window (`build:amend`, opened by `.claude/gh/scripts/gh_phase.py amend`): only the files
 named in `.claude/amend` (and tasks.md, rulings) are writable; `amend done` closes it.
@@ -67,7 +72,7 @@ are snapshotted (PreToolUse), after it they are compared. Reverted and reported:
 - in `build:*` and `verify`, a change of the documents (the change's proposal, design, test plan
   and specs, `api/`, ADRs, living specs and docs, `suppressions.txt`) that `decide` refuses in
   the stage before or after the command (`python3 -`, `sed -i`, heredocs, ...);
-- in a wave, a code, build or test file of the wave's tasks or a shared file that a subagent's
+- in a wave without worktrees, a code, build or test file of the wave's tasks that a subagent's
   command changed against the wave rule (the same `gh_wave.check_write` as for Edit/Write, with
   the hook input's `agent_id`): `echo x > <another task's file>` is put back;
 - in `build:*` and `verify`, in every build mode, a stack file (code, build, tests, autotests,
@@ -119,7 +124,9 @@ EVENT = {}  # the hook input once main() has read it
 
 
 def project_dir(event):
-    return os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+    """The main checkout: a hook run from a wave's worktree reads the state of the checkout
+    that holds it."""
+    return gh_wave.main_root(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
 
 
 def active_unlock(root):
@@ -361,6 +368,8 @@ ALLOWED = {
     "build:red": REPORTS,
     "build:green": REPORTS,
     # Review and security run side by side in build:review (both write reports only).
+    # The wave's branches merged (gh_wave.py merge); merger resolves what git could not.
+    gh_wave.MERGE_STAGE: REPORTS,
     "build:review": REPORTS,
     "build:e2e": REPORTS,
     # The amend window: only the files gh_phase.py opened (.claude/amend).
@@ -377,17 +386,22 @@ STACK = {
     "build:scaffold": ("code", "build"),
     "build:red": ("tests",),
     "build:green": ("code", "build"),
+    gh_wave.MERGE_STAGE: ("code", "build", "tests"),
     "build:e2e": ("autotests", "loadtests", "securitytests"),
 }
 # Who writes each stack group in build:* stages (rule 11): the hook input names the subagent in
 # `agent_type`; the main session has none.
 AGENT_GROUPS = {"domain-scaffolder": ("code", "build"), "implementer": ("code", "build"),
                 "test-writer": ("tests",), "autotest-writer": ("autotests",),
-                "loadtest-writer": ("loadtests",), "securitytest-writer": ("securitytests",)}
+                "loadtest-writer": ("loadtests",), "securitytest-writer": ("securitytests",),
+                "merger": ("code", "build", "tests")}
+# Subagents that write only in one stage.
+AGENT_STAGES = {"merger": gh_wave.MERGE_STAGE}
 # The subagents that write a document stage's files for the main session (rule 11: it briefs
 # them with paths and reads back a short summary, so its own context stays small). The main
 # session may still write them itself (the fallback); any other subagent is refused.
-STAGE_WRITERS = {"design:skeleton": ("skeleton-builder",), "design:plan": ("planner",)}
+STAGE_WRITERS = {"design:skeleton": ("skeleton-builder",), "design:plan": ("planner",),
+                 gh_wave.MERGE_STAGE: ("merger",)}
 # A subagent that does a later stage's work ahead of it (rule 9): once the stack is chosen,
 # skeleton-builder builds the skeleton while the rest of design is written, so in `design` it
 # writes what `design:skeleton` allows (and only it, not the main session).
@@ -409,7 +423,7 @@ ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_F
                   ".claude/timing.json", ".claude/done-gate.json", ".claude/done-gate.lock",
                   gh_phase.AMEND_FILE, gh_phase.LOG_FILE, UNLOCK_FILE, GUARD_LOG,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
-                  gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE, gh_wave.SHARED_FILE,
+                  gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE,
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*",
                   # tamper_check.py: the base of the change, the RED seal and RED results
                   "docs/build/*/base.txt", "docs/build/*/tests.seal.json", "docs/build/*/red-*.json"]
@@ -490,6 +504,9 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
                 "the call in your summary.")
     if matches(rel, expand(ALWAYS_ALLOWED, change)) or matches(rel, EXPLAIN):
         return None
+    if agent and AGENT_STAGES.get(agent.rsplit(":", 1)[-1], phase) != phase:
+        name = agent.rsplit(":", 1)[-1]
+        return f"{name} writes only in stage {AGENT_STAGES[name]}, not in {phase}."
     if agent and phase in STAGE_WRITERS:
         name = agent.rsplit(":", 1)[-1]
         if name not in STAGE_WRITERS[phase]:
@@ -532,6 +549,9 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
                         "`Decision: yes` from G2.")
             if phase in (owner, "design:skeleton"):
                 return None
+            if (phase == gh_wave.MERGE_STAGE and group == "tests" and agent
+                    and agent.rsplit(":", 1)[-1] == "merger"):
+                return None  # both sides of a test file, taken whole (merged() checks it)
             if (group in drafts and phase.startswith("build:") and agent
                     and agent.rsplit(":", 1)[-1] == DRAFT_WRITERS.get(group)):
                 return None
@@ -726,14 +746,15 @@ WAVE_SKIP_DIRS = {".git", ".claude", "node_modules", ".venv", "venv", "__pycache
 
 
 def wave_files(root, change):
-    """Existing files of the wave's tasks and the shared files, while `.claude/wave` names the
-    active change and the stage is build:red or build:green (else an empty set)."""
+    """Existing files of the wave's tasks, while `.claude/wave` names the active change, the
+    stage is build:red or build:green and the wave runs in the main checkout (else an empty
+    set; a worktree's shell writes are checked when `gh_wave.py merge` commits it)."""
     wave = gh_wave.read_wave(root)
-    if (not change or not wave or wave.get("change") != change
+    if (not change or not wave or wave.get("change") != change or wave.get("trees")
             or (read_word(root, gh_phase.PHASE_FILE) or "") not in gh_wave.WAVE_STAGES):
         return set()
     patterns = [str(p).strip() for files in wave["tasks"].values() for p in (files or [])]
-    patterns = [p for p in patterns + gh_wave.read_shared(root) if p]
+    patterns = [p for p in patterns if p]
     tops = set()
     for p in patterns:
         cut = min([i for i in (p.find(c) for c in "*?[") if i >= 0] or [len(p)])
@@ -830,10 +851,15 @@ def file_state(root, rel):
             "data": base64.b64encode(data).decode() if len(data) <= MAX_SAVED else None}
 
 
-def take_snapshot(root, agent="", agent_id=""):
+# The orchestrator's merge of a wave (build:merge): git writes the stack files, not the session.
+WAVE_MERGE = re.compile(r"\bgh_wave\.py\b[^;&|\n]*\bmerge\b")
+
+
+def take_snapshot(root, agent="", agent_id="", command=""):
     """The state a shell command is checked against; `agent` (the subagent running it, "" for
     the main session) adds the wave's files. In build and verify, while no other subagent runs,
-    the stack files too (`stack`)."""
+    the stack files too (`stack`), except for the orchestrator's `gh_wave.py merge` in
+    build:merge."""
     change = read_word(root, ".claude/change") or ""
     change = change if CHANGE_NAME.match(change) else ""
     window = gh_phase.read_window(root) or {}
@@ -841,7 +867,9 @@ def take_snapshot(root, agent="", agent_id=""):
     files = watched(root, change or None) | set(wave or [])
     phase = read_word(root, gh_phase.PHASE_FILE) or ""
     stack = None
-    if phase.startswith(WATCHED_STAGES) and not others_running(root, agent_id):
+    merging = (phase == gh_wave.MERGE_STAGE and not agent
+               and WAVE_MERGE.search(str(command or "")))
+    if phase.startswith(WATCHED_STAGES) and not merging and not others_running(root, agent_id):
         stack = stack_state(root, read_paths(root))
     return {"phase": phase, "change": change,
             "log": len(gh_phase.read_log(root)), "guard_log": guard_log_size(root), "window": window.get("files") or [],
@@ -871,7 +899,8 @@ def save_snapshot(root, event):
             if time.time() - os.path.getmtime(full) > 86400:
                 os.remove(full)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(take_snapshot(root, subagent(event), str(event.get("agent_id") or "")), f)
+            json.dump(take_snapshot(root, subagent(event), str(event.get("agent_id") or ""),
+                                    (event.get("tool_input") or {}).get("command") or ""), f)
     except OSError:
         pass  # no snapshot, no check: the Edit/Write guard still holds
 
@@ -1048,7 +1077,7 @@ def main():
         reason = check_command(tool_input.get("command"), subagent(event))
         if reason:
             block(reason)
-        root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+        root = project_dir(event)
         if os.path.isdir(os.path.join(root, ".claude")):
             save_snapshot(root, event)
         return
@@ -1056,11 +1085,12 @@ def main():
     if not target:
         return
 
-    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+    root = project_dir(event)
     path = os.path.realpath(os.path.join(root, target))
     if os.path.commonpath([root, path]) != root:
         return  # outside the project: not governed by the workflow
-    rel = os.path.relpath(path, root)
+    # A wave's worktree: the stage rules apply to the path inside it.
+    tree, rel = gh_wave.locate(root, os.path.relpath(path, root).replace(os.sep, "/"))
     if unlocked(active_unlock(root), rel.replace(os.sep, "/")):
         return  # the owner's unlock (gh_guard.py), shown at session start and on the G4 card
 
@@ -1085,7 +1115,10 @@ def main():
                     approved_drafts(root, change_ok), window)
     if reason is None and change_ok and not matches(rel, list(test_fix)):
         reason = gh_wave.check_write(root, rel, change_ok, phase, group_of(rel, paths),
-                                     subagent(event), str(event.get("agent_id") or ""))
+                                     subagent(event), str(event.get("agent_id") or ""), tree)
+    elif reason is None and tree is not None:
+        reason = gh_wave.check_write(root, rel, change_ok, phase, None, subagent(event),
+                                     str(event.get("agent_id") or ""), tree)
     if reason is None:
         old, new = written_text(event.get("tool_name"), tool_input, path)
         reason = check_content(rel, phase, old, new, paths,

@@ -105,8 +105,18 @@ code in build.
 - **After a fix:** looks for the same defect elsewhere in the task's files and fixes it there
   too; a copy outside the task is reported to the orchestrator.
 
+### merger
+- **When:** `build:merge`, build mode waves: a conflict `gh_wave.py merge` leaves, or a red
+  gate-task on the merged result.
+- **Reads:** the conflicting files, the tasks and the `design.md` sections they build.
+- **Writes:** `code`, `build` and `tests`, only in `build:merge`; a test file only by taking
+  both sides whole.
+- **Never:** merges a generated file as text (it is regenerated with its `commands.mk`
+  target); edits an assertion; changes behaviour, the contract or a dependency. What it cannot
+  merge reliably is `BLOCKED`: the task is built again in sequence, the owner is not asked.
+
 ### reviewer
-- **When:** `build:review`, once per change (waves: in the background on finished waves).
+- **When:** `build:review`, once per change, after every build task is done.
 - **Reads:** the diff, `WORKFLOW.md`, the enabled rule packs, the delta specs, the test plan,
   the `code-review` reference.
 - **Writes:** its report only (`docs/build/<change>/review-<n>.md`); a dependency added or

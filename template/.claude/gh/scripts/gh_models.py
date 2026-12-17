@@ -72,7 +72,7 @@ AGENTS_DIR = ".claude/agents"
 # Steps in pipeline order. `explore` = the Explore agent of /gh-explain (and /gh-tour); the rest are
 # files in .claude/agents/.
 STEPS = ["plan-checker", "skeleton-builder", "planner", "domain-scaffolder", "test-writer", "implementer",
-         "reviewer", "ui-reviewer", "security-auditor", "autotest-writer", "loadtest-writer",
+         "merger", "reviewer", "ui-reviewer", "security-auditor", "autotest-writer", "loadtest-writer",
          "securitytest-writer", "check-acceptance", "check-autotests", "check-perf", "explore"]
 NOT_AGENTS = ("explore",)
 BOOSTED = ("reviewer", "security-auditor")

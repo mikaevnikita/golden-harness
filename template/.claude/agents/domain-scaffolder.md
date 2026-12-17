@@ -26,10 +26,7 @@ The layers and where interfaces live come from the profile of the component in y
 - Do not write tests; do not change the API contract.
 
 Report (short): files created or changed; the **interface files** the implementer must not
-change (one glob per line, for `.claude/protected-interfaces.txt`); with build mode `waves`
-also the **shared files** several tasks will touch (the router, the dependency wiring, a
-registry: one glob per line, for `.claude/shared-files.txt`) — create them with every entry
-the tasks need, so no task of a parallel wave has to change them; evidence that the code
+change (one glob per line, for `.claude/protected-interfaces.txt`); evidence that the code
 compiles or imports and `make -f .claude/gh/gh.mk test-fast` runs (command and last lines, full log path if you saved one to
 `docs/build/<change>/`).
 

@@ -14,6 +14,8 @@ flowchart TD
   T -- red twice --> ESC[implementer on the escalation model, ruling]
   ESC --> T
   T -- more tasks --> R
+  G -- waves --> M[build:merge: gh_wave.py merge, merger for conflicts]
+  M --> T
   T -- lane L, first task or wave --> C1[checkpoint C1]
   C1 --> R
   T -- all tasks done --> RV[build:review]
@@ -51,8 +53,7 @@ claims against files and gates ("trust files, not reports"), and switches stages
 ### 1. build:code
 
 1. **Scaffold, once** (`domain-scaffolder`). Every interface `design.md` names, with stub
-   bodies that fail. Interface files go to `.claude/protected-interfaces.txt`. In waves,
-   shared files (router, wiring) go to `.claude/shared-files.txt`.
+   bodies that fail. Interface files go to `.claude/protected-interfaces.txt`.
    Right after, in the background (lookahead, rule 9): `autotest-writer`, `loadtest-writer`
    and `securitytest-writer` with brief `draft`, each only if its stage is on.
 2. **RED** (`test-writer`). It writes the task's tests, then runs
@@ -72,10 +73,15 @@ Build modes:
 
 - **iteratively**: one task at a time, red → green → gate-task.
 - **at-once**: all RED, all GREEN, one gate-task.
-- **waves**: `trace_check.py waves --write <n>` writes `.claude/wave`. All test-writers run in
-  parallel, then all implementers in parallel, each limited to its task's files (`GH_FILES`).
-  One gate-task per wave. The reviewer works in the background on finished waves (brief
-  `waves`). `trace_check.py waves --clear` at the end.
+- **waves**: the foundation task first, alone; then waves of at most `build.wave_width` tasks
+  (default 4). `trace_check.py waves --write <n>` writes `.claude/wave` and gives each task of
+  a parallel wave its own git worktree in `.claude/worktrees/`, branched from the change's
+  branch. All test-writers run in parallel, then all implementers, each in its worktree and
+  limited to its task's files (`GH_FILES`). Then `build:merge`: `gh_wave.py merge` merges the
+  branches in task order; the merge configuration (`.git/info/attributes`, regeneration
+  targets) does what it can, the `merger` agent the rest. A task it cannot merge reliably is
+  `BLOCKED` (`gh_wave.py merge --skip <task>`) and is built again in sequence. One gate-task on
+  the merged result, then `trace_check.py waves --clear` removes the worktrees.
 - TDD cycle `test`: inside a task, RED → GREEN one plan row at a time; the same two agents are
   continued with `SendMessage`.
 
@@ -135,6 +141,7 @@ verify in the same session, with no question about committing.
 | `autotests/`, `loadtests/`, `securitytests/` | the three writers |
 | `docs/build/<change>/base.txt` | path guard, when build starts |
 | `docs/build/<change>/gate-*.log`, `red-<task>.log` | gates |
+| `docs/build/<change>/merge-<n>.log`, `merge-<n>.md` | `gh_wave.py merge`, `merger` (waves) |
 | `docs/build/<change>/review-<n>.md`, `ui-review-<n>.md`, `review-ledger.jsonl` | reviewers, `review_check.py` |
 | `docs/build/<change>/security-candidates-<n>.md`, `security-<n>.md`, `security-fix-check.md`, `kit-<id>-<n>.md` | security step |
 | `docs/build/<change>/technical-tests.md` | `test-writer` |

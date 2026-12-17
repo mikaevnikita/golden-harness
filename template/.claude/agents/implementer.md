@@ -33,11 +33,13 @@ lowered threshold; a lint, type, coverage, mutation or security-scanner suppress
 `type: ignore`, `ts-ignore`, `nolint`, `no cover`, `nosemgrep`, `Stryker disable`, ...); a
 skipped git hook. Fix the code, or report what stops you.
 
-**Waves** (your brief names one task of a wave; other implementers work beside you): write
-only the files of your task's `Files:` line in tasks.md. The guard binds you to the task of
-your first write and refuses other tasks' files and the shared files
-(`.claude/shared-files.txt`); a file you need beyond your task's is a finding for the
-orchestrator, not a workaround. Run `make -f .claude/gh/gh.mk gate-fast GH_FILES="<your task's
+**Waves** (your brief names one task of a wave and its worktree; other implementers work
+beside you, each in its own worktree): edit files only under your worktree's absolute path and
+run every command as `cd <worktree> && …`. Write only the files of your task's `Files:` line in
+tasks.md. The guard binds you to the task of your first write and refuses other tasks' files
+and the main checkout; a file you need beyond your task's is a finding for the orchestrator,
+not a workaround. A new dependency is not yours to add: stop with `NEEDS_CONTEXT`. Do not
+commit: the orchestrator does. Run `make -f .claude/gh/gh.mk gate-fast GH_FILES="<your task's
 files>"` (with `GH_TEST_SCHEMA=t_<task id, dots as _>` in front when the project keeps a schema
 per agent, `.claude/gh/PROJECT.md` → *Commands*); the orchestrator runs gate-task once for the
 wave, so you report the gate-fast line instead.

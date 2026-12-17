@@ -174,6 +174,16 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(self.run_cmd("get", "owner.chat")[1], "ru")
         self.assertEqual(self.run_cmd("set", "owner.channel", "fax")[0], 1)
 
+    def test_wave_width_defaults_to_four_and_is_checked(self):
+        self.assertEqual(gh_quality.wave_width(self.root), 4)
+        self.assertEqual(self.run_cmd("set", "build.wave_width", "2")[0], 0)
+        self.assertEqual(gh_quality.wave_width(self.root), 2)
+        self.assertEqual(self.run_cmd("set", "build.wave_width", "0")[0], 1)
+        self.assertEqual(self.run_cmd("set", "build.wave_width", "wide")[0], 1)
+        self.write(gh_quality.DEFAULTS_FILE, "[build]\nwave_width = 40\n")
+        self.assertEqual(self.run_cmd("check")[0], 1)
+        self.assertEqual(gh_quality.wave_width(self.root), 4)  # the default; `check` reports it
+
     def test_set_into_a_missing_file_creates_the_section(self):
         os.remove(os.path.join(self.root, gh_quality.DEFAULTS_FILE))
         self.run_cmd("set", "owner.documents", "en")

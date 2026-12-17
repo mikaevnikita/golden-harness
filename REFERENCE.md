@@ -185,7 +185,7 @@ The first `/gh-shape` asks which it is.
 │   │                         mattpocock, owasp, karpathy; MANIFEST.sha256 (sums of every file);
 │   │                         SOURCES.json (upstream paths and commits per vendor)
 │   └── install.ini, installed.txt   what was installed (written by the installer)
-├── agents/                   domain-scaffolder, test-writer, implementer, reviewer, ui-reviewer,
+├── agents/                   domain-scaffolder, test-writer, implementer, merger, reviewer, ui-reviewer,
 │                             security-auditor, autotest-writer, loadtest-writer, securitytest-writer,
 │                             check-acceptance, check-autotests, check-perf, plan-checker,
 │                             skeleton-builder, planner (they write design:skeleton and
@@ -201,7 +201,7 @@ The first `/gh-shape` asks which it is.
 ├── done-gate.json            who changed code or tests after their last test run
 ├── guard-unlock.json         your open unlock of the guard (gh_guard.py; guard-log: every unlock and lock)
 ├── wave, wave-agents.json   the wave being built and its agents (build mode waves)
-├── shared-files.txt        shared files no agent writes in a parallel wave (router, wiring)
+├── worktrees/              a parallel wave's git worktrees, one per task (build mode waves)
 └── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
 openspec/                     every project document: living specs, adr/, architecture.md,
                               security-model.md, glossary.md (when needed); changes/ (working
@@ -265,7 +265,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 | `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
 | (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton (built in the background as soon as the stack is chosen); shown on the G2 card |
 | `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode: iteratively, at-once or waves), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it, cut as tracer-bullet vertical slices (mattpocock `to-tickets`), with a `Demo:`, `blocked by:` and `Files:` per task (`trace_check.py waves` groups them into parallel waves) |
-| `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task (or per wave) → review ∥ security with one fix round for both (in waves the review of finished waves starts while the next builds) → autotests ∥ load tests, each step checked by a machine gate |
+| `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task (or per wave) (waves: each wave built in worktrees and merged by `merger`) → review ∥ security, once every task is done, with one fix round for both → autotests ∥ load tests, each step checked by a machine gate |
 | `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/`; meanwhile the release drafts (README, CHANGELOG, `pr.md`, living-doc merges) in `docs/release/<change>/drafts/`, used by `/gh-release` on PASS |
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
 | `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it"; after approval archive, push and PR |

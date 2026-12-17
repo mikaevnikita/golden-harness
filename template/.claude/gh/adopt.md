@@ -77,6 +77,9 @@ does the steps itself only when the subagent cannot run.
      the current `commands.mk`);
      if it cannot be fixed with the approved tools, tell the owner with the log.
    - All green: the baseline. From here on a red gate is the change's doing.
+   - Build mode `waves` planned: the merge configuration and a merge canary, as
+     `.claude/gh/skeleton.md` steps 3 and 6 say, from the files the team's history shows
+     changing together (`git log --name-only`), local only.
    - `gate-traces` hits in the team's own files are their words, not ours (an `owner` field, a
      `GH_TOKEN` of their CI): list each in `.claude/gh/traces-allow.txt` as
      `<path glob> <text of the line>`, so the check stays green on old code and catches ours.

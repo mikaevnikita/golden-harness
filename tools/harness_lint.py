@@ -52,7 +52,8 @@ PACK_SECTIONS = ["Rules", "Required tests", "Tooling", "Review checklist"]
 RUNTIME = (
     ".claude/change", ".claude/phase-log", ".claude/fix-round", ".claude/test-fix",
     ".claude/amend", ".claude/timing.json", ".claude/wave", ".claude/wave-agents.json",
-    ".claude/wave-agents.lock", ".claude/done-gate.json", ".claude/done-gate.lock",
+    ".claude/wave-agents.lock", ".claude/wave.lock", ".claude/seal.lock", ".claude/worktrees",
+    ".claude/done-gate.json", ".claude/done-gate.lock",
     ".claude/guard-unlock.json", ".claude/guard-log",
     ".claude/settings.local.json", ".claude/projects",
     ".claude/gh/traces-allow.txt", ".claude/gh/install.ini", ".claude/gh/installed.txt",
@@ -68,7 +69,7 @@ PATH = re.compile(r"(?<![\w./@-])(@?rules/[\w./-]+\.md|(?:\.claude|openspec|vend
 # A backticked agent name: the role words of the workflow's agents.
 AGENT_REF = re.compile(
     r"`((?:[a-z]+-)*(?:writer|checker|reviewer|auditor|builder|scaffolder)|check-[a-z]+|"
-    r"implementer|planner)`")
+    r"implementer|planner|merger)`")
 
 
 def read(path):

@@ -137,6 +137,15 @@ applies and is true:
 - External audit done before mainnet (report linked), else "testnet only".
 - Privileged functions and their roles named in *What changed*.
 
+## Waves
+
+Hints for build mode waves, for `skeleton-builder` (or adoption) and `planner`: examples of what to look for in this repository, not a list to follow.
+
+- Foundation task: the storage layout, interfaces shared by contracts, deployment scripts and
+  their config, generated bindings, shared libraries.
+- Merge configuration: generated ABIs and bindings get `gh-regen=<target>`; the storage
+  layout of an upgradeable contract is never merged by two tasks of one wave.
+
 ## Default rule packs
 `common/security-baseline`, `smart-contract/contract-security`,
 `smart-contract/upgrades-deploy`, `domain/crypto/chain-amounts`, `domain/crypto/addresses`,

@@ -104,7 +104,7 @@ the PR).
    `<change>/notes/drafts/` (the guard keeps `design.md` closed in shape; the drafts move in
    after G1); **the stack chosen** → `skeleton-builder` builds the skeleton while the rest of
    design and the plan draft are written; **build** → the autotest and load drafts after the
-   scaffold, the review of finished waves while the next wave builds; **verify** → the
+   scaffold; **verify** → the
    release drafts (README, CHANGELOG, `pr.md`, the living-doc merges) in
    `docs/release/<change>/drafts/` beside the checks. An answer that changes what a draft
    rests on discards it, and the next card says so.
@@ -292,14 +292,14 @@ model browsing the app as the test, or a tool that rewrites failing tests by its
 |---|---|---|
 | `gate-fast` | after every edit | unit tests of the affected code (in a wave: of the agent's task files, `GH_FILES`) |
 | `gate-red` | end of RED, by `test-writer` (`TASK=<id>`) | the tests run into `docs/build/<change>/red-<task>.log`; passes only when the run failed with failing tests named in the log (not a crash or a compile error; output it cannot read passes with a note), then seals the tests (`tests.seal.json`) |
-| `gate-tamper` | inside gate-task and gate-verify | the change's diff against its base (`docs/build/<change>/base.txt`, recorded when build starts): no skipped, deleted or weakened test, no removed assertion, no `\|\| true` / `exit 0` / `continue-on-error` in build or CI files, no lowered threshold, no new lint or type ignore, no sealed test changed outside RED or the test fix; a finding the change needs is a ruling (`tamper_check.py allow`) |
+| `gate-tamper` | inside gate-task and gate-verify | the change's diff against its base (`docs/build/<change>/base.txt`, recorded when build starts): no skipped, deleted or weakened test, no removed assertion, no `\|\| true` / `exit 0` / `continue-on-error` in build or CI files, no lowered threshold, no new lint or type ignore, no sealed test changed outside RED or the test fix (waves: a test file merged from several tasks keeps every side whole and the sum of their test counts); a finding the change needs is a ruling (`tamper_check.py allow`) |
 | `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; every lane keeps the irremovable minimum and the change names a known lane; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
-| `gate-task` | end of a task (iteratively), of a wave (waves) or of build:code (at-once) | gate-quality, gate-contract, gate-tamper, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j`, any make, each check's output in its own log, printed in a fixed order), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
+| `gate-task` | end of a task (iteratively), of a wave after its merge (waves) or of build:code (at-once) | gate-quality, gate-contract, gate-tamper, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j`, any make, each check's output in its own log, printed in a fixed order), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
 | `gate-contract` | design (before the skeleton and G2), inside gate-plan and gate-task | every contract file in `api/` (OpenAPI, AsyncAPI, message schemas, `.proto`, ABI) is valid and passes its linter (`make -f .claude/gh/gh.mk contract`); skipped while `api/` holds none |
 | `gate-plan` | end of design part 2 (before G2) | scenarios and acceptance criteria match both ways and the scenarios fit the lane's `scenario_budget` (`trace_check.py criteria`); every mandatory check of `acceptance.md` has a `test-plan.md` row with its scenario (`trace_check.py checks`); every scenario of the change has a `test-plan.md` row and a task; the plan cites no unknown scenario or check; `plan.md` and `tasks.md` list the same tasks; every task has a `Demo:` line; the tasks form waves (`trace_check.py waves`: no unknown blocker, no dependency cycle; with build mode waves every task names its `Files:`); the Quality decisions table is complete and valid; the owner's yes or no on security tests is recorded when the `llm` kit or an `llm-app/` pack is on (lanes with G2); every required test (`RT:`) of the enabled rule packs names its test in the plan or is `n/a` with a reason (`trace_check.py required`); the contract lints; the last full `gate-canary` run passed and recorded the hash of the current `commands.mk` (`gate_canary.py --check`; passes when no canary and no required gate is configured) |
 | `spec_lint.py` (advisory) | shape, before the G1 card | vague words in the delta specs' requirements and scenarios (word lists per language in `.claude/gh/spec-lint/`) and scenarios of one requirement with the same GIVEN/WHEN but a different THEN; warnings only, never a FAIL; one line and the log path on the G1 card |
 | `gate-trace` | check-acceptance | every scenario of the change has a test with its ID, and every ID in tests exists; no test carries an `RT:` ID; every test the plan names for a required test exists; every row of `test-plan.md` → `## Tests` names its test (`<path>::<test name>`) and that test exists |
-| `gate-canary` | skeleton (T4s), adoption baseline; after `commands.mk` changes | each configured gate catches a known violation: the canaries in `.claude/gh/canaries/` (one per gate, written by `skeleton-builder` in the stack's language: an unused import for lint, a type error for types, a forbidden import across layers for arch, a failing assertion for test, an uncovered domain branch for coverage, a surviving mutant for mutate, an invalid contract for contract, a planned test kept out of the run for junit (`planned: <path>::<test name>`: the clean run's JUnit report shows it passed, the canary's does not; skipped when the owner accepted no report); autotests and security tests when on) are applied one by one in a temporary `git worktree` of HEAD plus the uncommitted work (never the working tree), and the gate's target must fail with the canary and pass clean (`gate_canary.py`); a coverage, mutate or arch canary names the tool's message in `expect: <regex>`, and a failure without it is "broke for another reason"; `mutation = 0`, stages that are off, stub targets and targets an ADR declares unused are skipped with a note. Once per skeleton or adoption and after `commands.mk` changes (gate-plan fails on a stale or failed run), not per task. A gate that does not catch its canary is configuration, fixed in `design:skeleton`, else shown to the owner |
+| `gate-canary` | skeleton (T4s), adoption baseline; after `commands.mk` changes | each configured gate catches a known violation: the canaries in `.claude/gh/canaries/` (one per gate, written by `skeleton-builder` in the stack's language: an unused import for lint, a type error for types, a forbidden import across layers for arch, a failing assertion for test, an uncovered domain branch for coverage, a surviving mutant for mutate, an invalid contract for contract, a planned test kept out of the run for junit (`planned: <path>::<test name>`: the clean run's JUnit report shows it passed, the canary's does not; skipped when the owner accepted no report); autotests and security tests when on) are applied one by one in a temporary `git worktree` of HEAD plus the uncommitted work (never the working tree), and the gate's target must fail with the canary and pass clean (`gate_canary.py`); a coverage, mutate or arch canary names the tool's message in `expect: <regex>`, and a failure without it is "broke for another reason"; `mutation = 0`, stages that are off, stub targets and targets an ADR declares unused are skipped with a note. With build mode waves a merge canary (`merge-<what>.patch`: two changes to the same files) proves that the project's merge configuration (`.git/info/attributes`, merge drivers, regeneration targets) merges them without an agent; optional. Once per skeleton or adoption and after `commands.mk` changes (gate-plan fails on a stale or failed run), not per task. A gate that does not catch its canary is configuration, fixed in `design:skeleton`, else shown to the owner |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | no workflow word in the product's files (`product_traces.py`: `.claude`, `GH_*`, `RT:`, gate names, "owner", "rule pack", …); false positives in `.claude/gh/traces-allow.txt` |
 | `gate-verify` | verify (the orchestrator, beside the check agents) | gate-tamper, gate-task with the full domain mutation in place of the incremental one (unless 0), checks at the same time as in gate-task + every task `[x]`; then every test the plan names (rows and `RT:` lines of the `tests` group) ran and passed: the `test` target writes JUnit XML into the folder gh.mk passes as `GH_JUNIT_DIR` (`docs/build/<change>/junit/test`) and `trace_check.py results` fails on a planned test that is absent, skipped, failed or errored (matching rule in `junit_report.py`), and on no report unless the owner accepted at G2 that the stack writes none (`test-plan.md` → `## Test results`: `- none: <reason>`; then `NOT CHECKED`, "not checked" on the cards); `gate-autotests` and `gate-securitytests` check their groups the same way; trace, autotests, security tests (if on) and load are run by the check agents |
 | `gate-security` | build:review, when security is approved | the latest `security-<n>.md` has, for every candidate, the fp-check method's parts (route, verdict, sections, devil's-advocate answers, six gates, 13-item checklist; severity, location, fix for a true positive) and depth deep while a fintech or crypto pack is enabled |
@@ -377,16 +377,27 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    interface design.md names, signatures, stub bodies that fail) → then per task `build:red`
    (test-writer) → `build:green` (implementer) → REFACTOR → `make -f .claude/gh/gh.mk gate-task`. Mode from the
    test plan: **iteratively** (one task at a time through red → green → gate), **at-once**
-   (RED all, GREEN all, one gate-task) or **waves** (lane L by default: `trace_check.py
-   waves` groups the tasks by `blocked by:` and `Files:` of `tasks.md` into waves whose tasks
-   share no file; per wave all test-writers in parallel, then all implementers in parallel,
-   each running `gate-fast` on its task's files, then one gate-task for the wave). In a wave
-   `.claude/wave` (written by `trace_check.py waves --write <n>`) limits each agent to the
-   files of one task, bound at its first write and released when the agent stops; shared
-   files (router, dependency wiring), created by the scaffold and listed in
-   `.claude/shared-files.txt`, are written by no agent while tasks run in parallel, so a task
-   that needs one runs alone in its wave. Integration tests on one database get a schema per
-   agent or run one by one in the wave's gate-task (`.claude/gh/skeleton.md`). TDD cycle `test` (G2): inside a task, RED → GREEN
+   (RED all, GREEN all, one gate-task) or **waves** (lane L by default). In waves the planner
+   slices the work vertically with little file overlap and puts the common work (configs,
+   dependency manifests, shared migrations, wiring, shared types) into a foundation task built
+   first, alone. `trace_check.py waves` groups the tasks by `blocked by:`, `Files:` and
+   `Parallel with:` of `tasks.md` into waves of at most `build.wave_width` tasks (default 4,
+   `gh_quality.py`); tasks whose `Files:` overlap go to different waves unless they name each
+   other in `Parallel with:` (a small overlap that merges; the G2 card shows the waves and the
+   overlaps). A wave of two or more tasks is built in git worktrees, one per task, branched from
+   the change's branch after the previous wave (`.claude/worktrees/`, local, removed after the
+   merge; `trace_check.py waves --write <n>`): all test-writers in parallel, then all
+   implementers in parallel, each in its worktree running `gate-fast` on its task's files. The
+   guard limits each agent to the files of one task, bound at its first write and released when
+   the agent stops. Then **build:merge**: `gh_wave.py merge` merges the branches into the
+   change's branch in task order; the project's merge configuration (`.git/info/attributes`,
+   merge drivers, regeneration targets in `commands.mk`) merges what it can, the `merger` agent
+   the rest. A task the merger cannot merge reliably is `BLOCKED`: it is dropped from the merge
+   and built again in sequence on the merged branch, without asking the owner. The merged tests
+   must match their seal and the sum of the test counts; one gate-task runs on the merged
+   result (a break goes back to the merger). A new dependency is known at G2 and goes into the
+   foundation task; a wave agent that needs one stops with `NEEDS_CONTEXT`.
+   Integration tests on one database get a schema per agent or run one by one in the wave's gate-task (`.claude/gh/skeleton.md`). TDD cycle `test` (G2): inside a task, RED → GREEN
    one test-plan row at a time, the same two agents continued. Every subagent ends with a
    status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`; a reply that stops with
    work left undone is `BLOCKED` or `NEEDS_CONTEXT`, never `DONE`); the orchestrator proves a
@@ -409,9 +420,8 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    kits (`.claude/gh/security-kits.md`) and `security-auditor` collect candidates; each is
    verified with the fp-check method read from `.claude/gh/vendor/` (standard; deep with a
    fintech or crypto pack), and `make -f .claude/gh/gh.mk gate-security` checks the report is
-   complete. In build mode **waves** the review of a finished wave may start while the next
-   wave builds (it sees only the finished waves' tasks and files; the last part after the last
-   wave); security starts when the last wave is green. `make -f .claude/gh/gh.mk gate-review`
+   complete. Review and security start only when every build task is `[x]` (in waves: the last
+   wave merged and its gate-task green). `make -f .claude/gh/gh.mk gate-review`
    then checks the evidence of every finding: a must-fix that does not quote its line is
    **unproven** and does not block. The reviewers' prompts list what never blocks (style,
    speculative performance, "what if" with no trigger, invented requirements); a defect the
@@ -454,8 +464,8 @@ the condition.
 | T4a | design → design:skeleton / design:plan | auto | `design.md` complete (first change: the stack chosen with the owner, rule 5); `openspec validate <change> --strict`; the contract lints. To `design:skeleton` while the skeleton is not checked green (none yet, or built ahead in `design` by `skeleton-builder`) |
 | T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, gate-traces, gate-canary (every configured gate catches its canary; `gate-plan` checks that the last full run passed against the current `commands.mk`), `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
 | T4b | design:plan → build:scaffold | G2: the design (domain model, interface signatures, the profile's topics, contract, observability, rollout and flag, threats, ADRs) and the plan (quality decisions, test plan, `plan.md` with order, parallel work and time, build mode) — one card, one batch of decisions, looser-than-default values named | `make -f .claude/gh/gh.mk gate-plan`; the builder check of the plan done and its owner questions answered in the same round (unless the lane turns it off); `Status` in `plan.md`; first change: `gh_quality.py record` writes the project defaults. A design decision changed at G2 → back to `design` for it, then `design:plan`, and the card again with what changed |
-| T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub; GREEN: gate-task green; waves: one gate-task per wave; lane L: checkpoint C1 after the first task or wave |
-| T6 | build:code → build:review | auto | all tasks `[x]`, gate-task green; `reviewer` (+ `ui-reviewer`) and security (if approved) start together (waves: the review of finished waves may already run) |
+| T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub; GREEN: gate-task green; waves: each wave merged in `build:merge`, then one gate-task on the merged result; lane L: checkpoint C1 after the first task or wave |
+| T6 | build:code → build:review | auto | all tasks `[x]`, gate-task green (waves: the last wave merged); `reviewer` (+ `ui-reviewer`) and security (if approved) start together |
 | T7 | build:review → build:code | auto | review findings → tasks `R-n` and confirmed security findings → tasks `S-n`, in one fix round (one pass: the gates check the fixes, no second review; fintech/crypto pack: one `fix-check` of the `S-n` diff by `security-auditor`) |
 | T8 | build:review → build:e2e / verify | auto | review and security closed (`gate-review` passed; each finding's outcome in the ledger): no proven must-fix left, or the `R-n` / `S-n` tasks `[x]` with a green gate, and `gate-security` passed; next = first approved of e2e, verify |
 | T11 | build:e2e → verify | auto | approved writers done; autotests, load scenarios and security tests (if on) build and run |
@@ -480,11 +490,13 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
 
 ### State and invariants
 - Stage: the single word in `.claude/phase` (`init | idle | shape | design | design:skeleton |
-  design:plan | build:scaffold | build:red | build:green | build:review | build:e2e |
+  design:plan | build:scaffold | build:red | build:green | build:merge | build:review | build:e2e |
   build:amend | verify | release`).
   Active change: `.claude/change` (one at a time). Fix rounds: `.claude/fix-round`. The
-  running wave: `.claude/wave` (written and cleared by `trace_check.py waves`), its agents in
-  `.claude/wave-agents.json` (written by the guard, released by the `SubagentStop` hook). These
+  running wave: `.claude/wave` (written and cleared by `trace_check.py waves`, with its
+  worktrees and branches; merged by `gh_wave.py merge`), its agents in
+  `.claude/wave-agents.json` (written by the guard, released by the `SubagentStop` hook). The
+  hooks of an agent in a wave's worktree read and write the main checkout's `.claude/`. These
   files change only through the shell, by the main agent, after the gate. A stage **back** into
   shape or design (`shape`, `design`, `design:skeleton`, `design:plan`) from build, verify or
   release is
@@ -556,7 +568,8 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   G1 in `acceptance.md`, G2 in `plan.md`, G2s (lane S) in `test-plan.md`, G3 in the fix plan,
   G4 in `docs/release/<change>/pr.md` with the approved commit (`, commit <sha>`).
 - Agents and what they write (path groups from `.claude/gh/paths.ini`): `domain-scaffolder`
-  and `implementer` — `code` and `build`; `test-writer` — `tests` (and the component tests'
+  and `implementer` — `code` and `build`; `merger` — `code`, `build` and `tests` only in `build:merge` (a wave's
+  conflicts; a test file only taken whole from both sides); `test-writer` — `tests` (and the component tests'
   visual baselines); `autotest-writer` — `autotests` (black-box through the API or the UI,
   never the component's code); `loadtest-writer` — `loadtests` (load, or the profile's
   performance budgets); `securitytest-writer` — `securitytests` (prompt-injection tests
@@ -596,7 +609,8 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   never). `gate-release` (`release_clean.py`) checks it against *Release exclusions* in
   `.claude/gh/PROJECT.md`, secrets, file sizes and workflow words.
 - Commits in the commits language (`owner.commits`; Conventional Commits, type and scope in
-  English). Intermediate commits only when the owner asks or approves a gate — never ask about
+  English). Intermediate commits only when the owner asks or approves a gate, and the work
+  commits of build mode waves (each wave's base and merges), which release squashes — never ask about
   committing in the middle of the pipeline (build → verify → release runs through). Before G4
   `/gh-release` squashes the branch into **one commit** with the text of its `pr.md`
   (`git reset --soft $(git merge-base <base> HEAD)`, then one commit; a new project's skeleton

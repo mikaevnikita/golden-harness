@@ -10,6 +10,8 @@
   `ui_autotests` (`on`, the default, or `off`): the owner's switch for UI E2E (below).
 - `[quality]` — the project defaults for the quality decisions, recorded from the first
   change's approved test plan (`record`). Empty until then: the built-in values below stand in.
+- `[build]` — `wave_width` (`build.wave_width`, a count 1..16, default 4): the most tasks one
+  wave of build mode `waves` runs in parallel; `trace_check.py waves` splits wider waves.
 
 Every change decides its quality at G2, in the `## Quality decisions` table of its
 `test-plan.md`, one row per key of QUALITY:
@@ -35,7 +37,7 @@ Commands (paths relative to --root, default the current directory):
                          securitytests when the change's `## Security tests` says yes)
   table   [--change C]   the Quality decisions rows filled with the project defaults; with C
                          the change's starting values replace them (its lane's, then UI E2E)
-  set KEY VALUE          write an [owner], [project] or [quality] key into defaults.ini
+  set KEY VALUE          write an [owner], [project], [build] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
   branch  C              the branch colleagues see for change C (`project.branch`, a pattern
                          with <name>, e.g. PAY-<name>; default feature/<name>)
@@ -126,6 +128,10 @@ OWNER = {"owner.chat": "text", "owner.documents": "text", "owner.commits": "text
          "owner.channel": ["plannotator", "terminal"]}
 PROJECT = {"project.kind": ["new", "adopted"], "project.base": "ref", "project.branch": "branch",
            "project.ui_autotests": ["on", "off"]}
+# Build settings: a count is a whole number in COUNT_RANGE.
+BUILD = {"build.wave_width": "count"}
+BUILD_DEFAULTS = {"build.wave_width": "4"}
+COUNT_RANGE = (1, 16)
 # Profiles of UI components: a change touching one starts with UI E2E autotests on.
 UI_PROFILES = ("web", "mobile", "desktop")
 DEFAULT_BRANCH = "feature/<name>"
@@ -204,10 +210,15 @@ def parse_ini(text):
 
 def validate(key, value):
     """None if `value` is allowed for `key`, else the problem."""
-    kind = {**OWNER, **PROJECT, **QUALITY}.get(key, "unknown")
+    kind = {**OWNER, **PROJECT, **BUILD, **QUALITY}.get(key, "unknown")
     if kind == "unknown":
         return f"unknown key {key}"
     if kind == "text":
+        return None
+    if kind == "count":
+        low, high = COUNT_RANGE
+        if not value.isdigit() or not low <= int(value) <= high:
+            return f"{key} = {value!r}: a whole number {low}..{high} expected"
         return None
     if kind == "branch":
         if "<name>" not in value:
@@ -239,7 +250,7 @@ def load(root):
     built-in values stand in.
     """
     parser = parse_ini(read(os.path.join(root, DEFAULTS_FILE)))
-    values, problems, recorded = dict(BUILT_IN), [], False
+    values, problems, recorded = {**BUILT_IN, **BUILD_DEFAULTS}, [], False
     for section in parser.sections():
         if section in ("models", "windows"):  # per step: .claude/gh/scripts/gh_models.py
             continue
@@ -249,7 +260,7 @@ def load(root):
             value = " ".join(value.split())
             if not value:
                 continue
-            full = f"{section}.{key}" if section in ("owner", "project") else \
+            full = f"{section}.{key}" if section in ("owner", "project", "build") else \
                 SHORT.get(key, f"{section}.{key}")
             problem = validate(full, value)
             if problem:
@@ -286,6 +297,15 @@ def build_mode_problem(text):
     if body and not re.search(r"\b(" + "|".join(BUILD_MODES) + r")\b", body):
         return f"Build mode: one of {', '.join(BUILD_MODES)} expected, not {body.split()[0]!r}"
     return None
+
+
+def wave_width(root):
+    """`build.wave_width`: the most tasks one wave runs in parallel (the default on a bad
+    value; `check` reports it)."""
+    try:
+        return int(load(root)[0].get("build.wave_width") or BUILD_DEFAULTS["build.wave_width"])
+    except (configparser.Error, ValueError):
+        return int(BUILD_DEFAULTS["build.wave_width"])
 
 
 def build_mode(root, change):
@@ -954,7 +974,7 @@ def main(argv=None):
                 mode = known.get(lane_name or DEFAULT_LANE, {}).get("build_mode")
             print(mode or "iteratively")
             return 0
-        if len(a.args) != 1 or a.args[0] not in {**OWNER, **PROJECT, **QUALITY}:
+        if len(a.args) != 1 or a.args[0] not in {**OWNER, **PROJECT, **BUILD, **QUALITY}:
             parser.error("get takes one known key")
         print(values.get(a.args[0], ""))
     elif a.command == "env":
@@ -965,7 +985,7 @@ def main(argv=None):
             parser.error("branch takes the change name")
         print(pr_branch(values, a.args[0]))
     elif a.command == "show":
-        for key in [*OWNER, *PROJECT, *QUALITY]:
+        for key in [*OWNER, *PROJECT, *BUILD, *QUALITY]:
             print(f"{key} = {values.get(key, '')}")
     elif a.command == "stages":
         print(" ".join(stages(values, a.root, a.change)))

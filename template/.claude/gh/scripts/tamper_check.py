@@ -40,6 +40,14 @@ that is not sealed, is a high finding; only a new RED (build:red, also for R-n a
 tasks) or the test-fix path (build:green with `.claude/test-fix`, the same number of tests,
 no weaker assertion) seals again.
 
+**Waves.** A test-writer in a wave's worktree seals from there: only the tests its worktree
+changed against the wave's base go into the main checkout's seal, each recorded under its task
+(`tasks`) with the entry it replaced. `gh_wave.py merge` then checks each merged test file
+(`merged`): every branch's copy is the one its RED sealed, the merged file holds only lines of
+the base or a branch and every line a branch added, and its test count is the base's plus what
+each branch added; then it is sealed as merged. A task skipped as BLOCKED gets its entries
+back (`unseal_task`).
+
 **Rulings.** A finding that is right (a test moved, a threshold the owner lowered at G2) is
 accepted by a line in `<change>/notes/rulings.md` that names it: `tamper <id>` (`allow` writes
 it); the owner sees it on the G3/G4 cards.
@@ -63,6 +71,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOOKS = os.path.join(HERE, "..", "..", "hooks")
 sys.path.insert(0, HERE)
 import gh_phase  # noqa: E402
+import gh_wave  # noqa: E402
 
 BASE_FILE = "docs/build/{change}/base.txt"
 SEAL_FILE = "docs/build/{change}/tests.seal.json"
@@ -551,6 +560,9 @@ def seal(root, change, reason="", task=""):
     stage = read_text(os.path.join(root, gh_phase.PHASE_FILE)).strip()
     paths = g.read_paths(root)
     old = read_seal(root, change) or {"files": {}, "history": []}
+    main = gh_wave.main_root(root)
+    if main != root and stage in ("build:red", "build:green"):
+        return seal_tree(main, root, change, stage, reason, task)
     if stage == "build:red":
         files = {rel: {"sha256": file_hash(root, rel), "blob": blob_of(root, rel)}
                  for rel in test_files(root, paths)}
@@ -575,6 +587,180 @@ def seal(root, change, reason="", task=""):
                  json.dumps({"files": files, "history": old.get("history", []) + [entry]},
                             indent=1) + "\n")
     return True, f"sealed {len(files)} test file(s) in {SEAL_FILE.format(change=change)}"
+
+
+SEAL_LOCK = ".claude/seal.lock"
+
+
+def _wave_task(main, tree):
+    rel = os.path.relpath(tree, main).replace(os.sep, "/")
+    task, _ = gh_wave.locate(main, rel + "/-")
+    return task, gh_wave.read_wave(main) or {}
+
+
+def _show(root, ref, rel):
+    p = git(root, "show", f"{ref}:{rel}")
+    return p.stdout if p and p.returncode == 0 else None
+
+
+def _blob_at(root, ref, rel):
+    p = git(root, "rev-parse", "-q", "--verify", f"{ref}:{rel}")
+    return p.stdout.strip() if p and p.returncode == 0 else None
+
+
+def _test_paths(root, names, paths):
+    g = _guard()
+    return sorted(r for r in names if r and not any(r == e or r.startswith(e + "/")
+                                                    for e in EXCLUDE)
+                  and g.group_of(r, paths) == "tests")
+
+
+def seal_tree(main, tree, change, stage, reason="", task=""):
+    """Seal from a wave's worktree: the tests it changed against the wave's base (build:red),
+    or the tests `.claude/test-fix` names (build:green), into the main checkout's seal under
+    the worktree's task."""
+    g = _guard()
+    wave_task, wave = _wave_task(main, tree)
+    if not wave_task or not wave.get("base"):
+        return False, f"{tree} is not a worktree of the running wave"
+    paths = g.read_paths(main)
+    now = test_files(tree, paths)
+    if stage == "build:red":
+        listed = git(tree, "ls-tree", "-r", "--name-only", "-z", wave["base"], check=True).stdout
+        in_base = set(_test_paths(tree, listed.split("\0"), paths))
+        touched = [r for r in now if blob_of(tree, r) != _blob_at(tree, wave["base"], r)]
+        touched += sorted(in_base - set(now))
+    elif os.path.isfile(os.path.join(main, TEST_FIX_FILE)):
+        fixed = g.read_patterns(main, TEST_FIX_FILE)
+        sealed = (read_seal(main, change) or {"files": {}})["files"]
+        touched = [r for r in now if g.matches(r, fixed)]
+        for rel in touched:
+            why = fix_weakens(tree, (sealed.get(rel) or {}).get("blob"), rel)
+            if why:
+                return False, (f"{rel}: the test fix weakens the test ({why}); a test fix "
+                               "repairs the defect only. Weakening a test is the owner's call.")
+        reason = reason or "test fix " + ", ".join(fixed)
+    else:
+        return False, (f"tests are sealed only in build:red (gate-red), or in build:green while "
+                       f"{TEST_FIX_FILE} names a test fix; the stage is '{stage}'.")
+    with gh_wave._Lock(main, SEAL_LOCK):
+        old = read_seal(main, change) or {"files": {}, "history": []}
+        files, tasks = dict(old["files"]), dict(old.get("tasks") or {})
+        mine = dict(tasks.get(wave_task) or {})
+        for rel in touched:
+            rec = mine.setdefault(rel, {"before": files.get(rel)})
+            if os.path.isfile(os.path.join(tree, rel)):
+                files[rel] = rec["sealed"] = {"sha256": file_hash(tree, rel),
+                                              "blob": blob_of(tree, rel)}
+            else:
+                files.pop(rel, None)
+                rec["sealed"] = None
+        if stage == "build:red":  # a test this worktree changed before and put back since
+            for rel in [r for r in mine if r not in touched]:
+                _put_back(files, rel, mine.pop(rel))
+        tasks[wave_task] = mine
+        entry = {"time": datetime.datetime.now().isoformat(timespec="seconds"), "stage": stage,
+                 "task": task or wave_task, "reason": reason or f"wave task {wave_task}",
+                 "files": len(touched)}
+        write_atomic(os.path.join(main, SEAL_FILE.format(change=change)),
+                     json.dumps({**old, "files": files, "tasks": tasks,
+                                 "history": old.get("history", []) + [entry]}, indent=1) + "\n")
+    return True, (f"sealed {len(touched)} test file(s) of task {wave_task} in "
+                  f"{SEAL_FILE.format(change=change)}")
+
+
+def _put_back(files, rel, rec):
+    if files.get(rel) == rec.get("sealed"):
+        if rec.get("before"):
+            files[rel] = rec["before"]
+        else:
+            files.pop(rel, None)
+
+
+def unseal_task(main, change, task):
+    """A task skipped as BLOCKED: its seal entries go back to what they replaced."""
+    with gh_wave._Lock(main, SEAL_LOCK):
+        old = read_seal(main, change)
+        if not old or task not in (old.get("tasks") or {}):
+            return
+        files, tasks = dict(old["files"]), dict(old["tasks"])
+        for rel, rec in (tasks.pop(task) or {}).items():
+            _put_back(files, rel, rec or {})
+        write_atomic(os.path.join(main, SEAL_FILE.format(change=change)),
+                     json.dumps({**old, "files": files, "tasks": tasks}, indent=1) + "\n")
+
+
+def _lines(text):
+    return [line.strip() for line in (text or "").splitlines() if line.strip()]
+
+
+def _counter(g):
+    def tests(text):
+        return count_lines(g.TEST_DEFS, code_lines((text or "").splitlines()))
+    return tests
+
+
+def merged(main, change, wave):
+    """Problems of the test files the wave's merge brought in (both sides taken whole, the test
+    count the sum, each branch's copy the sealed one); seals the merged files. [] is clean."""
+    g = _guard()
+    paths = g.read_paths(main)
+    base = wave["base"]
+    by_file = {}
+    for task in wave.get("merged") or []:
+        branch = wave["trees"][task]["branch"]
+        names = git(main, "diff", "--name-only", "-z", base, branch, check=True).stdout
+        for rel in _test_paths(main, names.split("\0"), paths):
+            by_file.setdefault(rel, []).append(task)
+    if not by_file:
+        return []
+    problems = []
+    with gh_wave._Lock(main, SEAL_LOCK):
+        old = read_seal(main, change) or {"files": {}, "history": []}
+        files, tasks = dict(old["files"]), old.get("tasks") or {}
+        for rel, owners in sorted(by_file.items()):
+            base_text = _show(main, base, rel)
+            sides = {t: _show(main, wave["trees"][t]["branch"], rel) for t in owners}
+            for t in owners:
+                sealed = ((tasks.get(t) or {}).get(rel) or {}).get("sealed") or {}
+                blob = _blob_at(main, wave["trees"][t]["branch"], rel)
+                if sealed.get("blob") != blob:
+                    problems.append(f"{rel}: task {t} changed it after its RED seal")
+            full = os.path.join(main, rel)
+            text = read_text(full) if os.path.isfile(full) else None
+            if len(owners) == 1:
+                if text != sides[owners[0]]:
+                    problems.append(f"{rel}: the merge changed task {owners[0]}'s test file")
+            else:
+                known = set(_lines(base_text)).union(*(_lines(s) for s in sides.values()))
+                extra = [line for line in _lines(text) if line not in known]
+                if extra:
+                    problems.append(f"{rel}: the merge wrote lines no side has: {extra[0][:80]}")
+                have = set(_lines(text))
+                for t, side in sides.items():
+                    lost = [line for line in _lines(side) if line not in have
+                            and line not in _lines(base_text)]
+                    if lost:
+                        problems.append(f"{rel}: the merge dropped a line task {t} added: "
+                                        f"{lost[0][:80]}")
+                n = _counter(g)
+                want = n(base_text) + sum(n(s) - n(base_text) for s in sides.values())
+                if n(text) != want:
+                    problems.append(f"{rel}: {n(text)} tests after the merge, the sides add up "
+                                    f"to {want}")
+            if text is None:
+                files.pop(rel, None)
+            else:
+                files[rel] = {"sha256": file_hash(main, rel), "blob": blob_of(main, rel)}
+        if not problems:
+            entry = {"time": datetime.datetime.now().isoformat(timespec="seconds"),
+                     "stage": "build:merge", "task": "", "files": len(by_file),
+                     "reason": f"merged wave {wave.get('wave')}"}
+            write_atomic(os.path.join(main, SEAL_FILE.format(change=change)),
+                         json.dumps({**old, "files": files,
+                                     "history": old.get("history", []) + [entry]},
+                                    indent=1) + "\n")
+    return problems
 
 
 def check_seal(root, change, paths, base_how, files_diff):
@@ -761,7 +947,9 @@ def write_atomic(path, text):
 
 
 def project_root():
-    return os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    """The project, or the wave worktree the command runs in (its tests are sealed from it)."""
+    return gh_wave.tree_root(os.getcwd()) or os.path.realpath(
+        os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
 def main(argv=None):
