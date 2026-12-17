@@ -75,6 +75,7 @@ Design part 1, topic 4:
 | contract | message schemas: producer output validated against the schema, consumer accepts every supported version; provider sandbox contract tests | per test plan |
 | system | the worker running in Docker, fed messages or ticks, results checked in the database or outbox | when `stages.autotests = yes`; scenario IDs apply |
 | load | throughput and lag at the target volume with invariants afterwards | when `stages.load = yes` |
+| property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. Hypothesis, fast-check, jqwik, rapid); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
 ## Quality keys meaning
 - `tests.scope`, `tests.coverage_*`, `tests.mutation`, `process.tdd_cycle`: as in WORKFLOW.md.

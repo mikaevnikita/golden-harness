@@ -109,6 +109,7 @@ statuses).
 | interface | contract tests against `api/openapi.yaml` | per test plan |
 | system | black-box autotests against the running service | when `stages.autotests = yes` |
 | load | scenarios on a production-like topology + invariants | when `stages.load = yes`; numbers from the perf requirements |
+| property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. Hypothesis, fast-check, jqwik, rapid); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
 Tools per ecosystem (choose in stack slice 11/12, or in part 2 for stages):
 - Python: pytest, Testcontainers / Docker Compose, Schemathesis; autotests pytest + httpx;

@@ -111,6 +111,7 @@ G2 card adds: the screen list with states, the prototype link, the token summary
 | E2E | Playwright against the running app (and backend, or a contract mock server) | when `stages.autotests = yes`; scenario IDs apply |
 | accessibility | axe on every screen and state (component or E2E) | no A/AA violations (`.claude/gh/rules/web/a11y.md`) |
 | performance | bundle budgets, Lighthouse CI on key screens | when `stages.load = yes` |
+| property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. fast-check); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
 Scenario IDs and `gate-trace` apply to component and E2E tests: the ID goes in the test name
 (`it("… [cap/req/scn]")`) or a tag. Paths: component tests in the `tests` group of

@@ -2,7 +2,9 @@
 
 <!-- Built from acceptance.md: one row per test. Every mandatory check ([x] AC-n.k) has a row
      naming it and its scenario (gate-plan); the builder's technical checks are rows marked
-     `tech`. Lowest level that proves the check; higher only with a reason. -->
+     `tech`. Lowest level that proves the check; higher only with a reason. Optional level
+     `property` for an invariant of domain code: many generated inputs, the invariant checked on
+     each, with the stack's approved property library, beside the example rows. -->
 
 | Check | Scenario ID | Level | What is checked | Why this level |
 |---|---|---|---|---|

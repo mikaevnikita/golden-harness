@@ -38,6 +38,9 @@ task's files>"`.
 - Every test of a scenario carries its ID `<capability>/<requirement>/<scenario>` with the marker
   from .claude/gh/PROJECT.md. Examples from the specs are checked with their exact expected results.
 - The mandatory groups and the required tests of the enabled rule packs, as the plan lists them.
+- A `property` row: generate the inputs with the property library the plan names (it is in
+  *Approved stack*; never add one yourself), check the invariant on each, bound the input sizes,
+  and keep the failing example the library shrinks to as a fixed example test.
 - Exact assertions (values, rows, resulting state), strong enough to kill mutants. A rejected
   operation changes nothing — assert it. Concurrency against the real database with timeouts.
 - Names read as sentences; Given / When / Then comments where they help. Test files are named

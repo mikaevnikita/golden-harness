@@ -291,6 +291,13 @@ and *Approved stack* row after G2.
   visual regression at the breakpoints, accessibility checks (axe) per screen and state, E2E
   of each flow; game — simulation tests of the rules and a smoke build; smart-contract —
   unit, fuzz, invariant and fork tests, gas.
+- **Property level (optional).** When a spec states an invariant of domain code (a total that
+  never goes negative, a round trip that returns the input, an order that does not change the
+  result), propose a `property` row for it: the test generates many inputs and checks the
+  invariant on each, with the stack's property library (e.g. Hypothesis, fast-check, jqwik,
+  proptest). It sits beside the example rows, never in place of them. A library not yet in
+  *Approved stack* is a G2 decision (WORKFLOW.md rule 5); without the owner's yes the row
+  stays an example-based test.
 - `plan.md` — **the work plan the owner approves at G2**, in the documents language and plain
   words: one row per task in build order — the task number, what starts working after it
   (what a person can see or try), the tasks it waits for, what can run in parallel with it, a

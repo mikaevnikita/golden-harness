@@ -76,6 +76,7 @@ Design part 1, topic 4:
 | integration | file system, settings, updater, IPC against the real OS on each CI runner | when `tests.integration = yes` |
 | E2E | the packaged app driven by Playwright / WebdriverIO / Appium / XCUITest | when `stages.autotests = yes`; scenario IDs apply |
 | install smoke | each package installs, starts and shows its first window on a clean runner | every release |
+| property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. fast-check, FsCheck, jqwik, proptest); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
 **Evidence per step.** An E2E test of a scenario takes a screenshot after each WHEN and THEN
 step through the project's driver and writes the same `$EVIDENCE_DIR/<scenario-id>/` folder and

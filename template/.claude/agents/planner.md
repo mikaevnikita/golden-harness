@@ -26,6 +26,8 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   with the `llm` security kit or an `llm-app/` pack on (lanes with G2), `## Security tests`:
   `Decision: no — off by default, asked at G2` until the owner answers, then the owner's
   `yes` or `no` with their words (`.claude/gh/security-kits.md` → *Security tests*);
+  a spec that states an invariant of domain code gets a `property` row beside its example rows
+  (`/gh-design` → *Property level*); a property library not yet approved is a G2 decision;
 - `plan.md` — written first; one row per task in build order, then the rough total. Cut the
   tasks by the `to-tickets` rules in that part of the skill (from
   `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`, step 3; nothing is published

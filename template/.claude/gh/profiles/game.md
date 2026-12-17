@@ -84,6 +84,7 @@ Design part 1, topic 4:
 | smoke build | the game builds for each target and runs headless to the menu or N ticks | every build |
 | E2E | scripted play-through of key scenarios in the built game (input playback, AltTester, GameDriver, Unreal Gauntlet) | when `stages.autotests = yes`; scenario IDs apply |
 | performance | benchmark scene on target hardware | when `stages.load = yes` |
+| property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. FsCheck, proptest); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
 **Playtest checkpoint.** In build, after the first task that makes a mechanic playable (lane
 L, iteratively, as checkpoint C1), and again before release, the owner **plays the build**.

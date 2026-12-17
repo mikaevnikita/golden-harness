@@ -87,6 +87,9 @@ decisions.
     `Decision: yes|no — <owner's words>`.
   - One row per test, from `acceptance.md`: the check (`AC-n.k` or `tech`), the scenario, the
     level. `RT:` required tests of the enabled packs, each naming its test. The build mode.
+  - Optional level `property`: when a spec states an invariant of domain code, the planner
+    adds a row that checks it on many generated inputs, beside the example rows. It uses the
+    stack's property library. A library not yet approved is a G2 decision.
 - `plan.md`, written first: what works after each task, the order, what runs in parallel, a
   rough time.
 - `tasks.md`, from `plan.md`, by the `to-tickets` rules: tracer-bullet vertical slices, a
