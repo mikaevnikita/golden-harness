@@ -228,7 +228,8 @@ step 3; *Approved stack* row in `PROJECT.md`).
 
 These projects gave text or ideas. Nothing of them is in `vendor/`. `THIRD_PARTY.md` names
 them. A source comment is at the end of `agents/test-writer.md`, `agents/implementer.md` and
-`agents/plan-checker.md` only; the skills, the output style and `agents/reviewer.md` have none.
+`agents/plan-checker.md`, and `skills/gh-tour` names its source in its text; the other skills,
+the output style and `agents/reviewer.md` have none.
 
 | Source | What we adapted | Where | Licence |
 |---|---|---|---|
@@ -236,6 +237,7 @@ them. A source comment is at the end of `agents/test-writer.md`, `agents/impleme
 | Probity (TDD Guard) | "Green: minimum to pass" | `agents/implementer.md`, `agents/reviewer.md` | MIT |
 | fakegreen | rule ideas only, no text or code: `assertion-weakened`, `test-env-special-case`, `error-swallowed`, `typecheck-weakened`, `ci-failure-ignored`, the high/low severity split | `gh/scripts/tamper_check.py` | MIT |
 | red-green-mode | rule ideas only: compare assertion strength, seal tests at the end of RED, read failing test ids from the RED log | `gh/scripts/tamper_check.py` | MIT |
+| Understand Anything (KnowifyLab/Understand-Anything, commit `87c1ae9`; © Yuxiang Lin and Infinite Universe, Inc.) | method only, our own text: a tour in dependency order from the domain outward, the layer map, business flows traced step by step through the code, a level per reader, the commit recorded and only changed parts refreshed | `skills/gh-tour` (the skill names the source) | MIT |
 
 ## Left out and why
 
@@ -251,6 +253,7 @@ them. A source comment is at the end of `agents/test-writer.md`, `agents/impleme
 | OWASP plugins as plugins (agents, frontmatter tool grants) | the kits read skills and plays as a method | `owasp/NOTICE.md` |
 | `securability-engineering` (code generation) and its play | the workflow writes code with its own agents | `security-kits.md`, *At design time* |
 | Karpathy as a plugin | its four rules are already rules 1–4 of `WORKFLOW.md` | `karpathy/NOTICE.md` |
+| Understand Anything as a plugin: its knowledge graph and `.ua/` index, the dashboard, hooks, the LLM pipeline on every commit | hooks that start a costly rebuild without asking (SessionStart, after each commit); hundreds of thousands of tokens per build; `.ua/` written into the repository and meant to be committed; Node, pnpm and a viewer fetched from the network at run time. `/gh-tour` takes the method only: no index, no hook, no background process, one file in `docs/explain/` | `skills/gh-tour` |
 | `agamm/claude-code-owasp` | candidate for `web-api`; not vetted and vendored yet | `security-kits.md`, *Candidates not vendored* |
 | `rico2035/security-skills` | compliance checklists; community, vet carefully first | `security-kits.md`, *Candidates not vendored* |
 

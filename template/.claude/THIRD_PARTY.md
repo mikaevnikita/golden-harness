@@ -3,7 +3,8 @@
 Parts of the workflow's agent and skill prompts are adapted (rewritten, shortened, merged with
 our rules) from the projects below. Where an agent adapts a method, it names the source; `guide/borrowed.md` in the golden-harness repository lists every place.
 These three are under the MIT License; their notices follow. Two more MIT projects gave rule
-ideas only (fakegreen, red-green-mode): re-implemented without copying. The vendored copies are
+ideas only (fakegreen, red-green-mode): re-implemented without copying. One MIT project gave a
+method only (Understand Anything): adapted in our own words, not vendored. The vendored copies are
 listed after the notices.
 
 | Source | What we adapted | Where |
@@ -13,6 +14,7 @@ listed after the notices.
 | mattpocock/skills | `grilling`, `grill-with-docs`, `tdd`, `domain-modeling`, `codebase-design`, `diagnosing-bugs`, and, as references, `code-review`, `to-tickets`, `wait-what` (vendored unchanged in `.claude/gh/vendor/mattpocock/`, licence there); the interview style of `/gh-shape`; the task slicing of `to-tickets`; the explanation style of `wait-what` | `skills/gh-shape`, `skills/gh-design`, `skills/gh-fix`, `skills/gh-explain`, `agents/test-writer.md`, `agents/reviewer.md`, `agents/planner.md` |
 | fakegreen — https://github.com/fitzyracing1/fakegreen (MIT) | rule ideas only, re-implemented, no text or code copied: the rule names `assertion-weakened`, `test-env-special-case`, `error-swallowed`, `typecheck-weakened`, `ci-failure-ignored` and the high / low severity split | `gh/scripts/tamper_check.py` |
 | red-green-mode — https://github.com/hidevinliu/red-green-mode (MIT) | rule ideas only, re-implemented: comparing assertion strength, sealing tests at the end of RED, reading failing test ids from the RED log | `gh/scripts/tamper_check.py` |
+| Understand Anything — https://github.com/KnowifyLab/Understand-Anything, commit `87c1ae9` (MIT, © Yuxiang Lin and Infinite Universe, Inc.) | method only, adapted, not vendored, no text or code copied: a project tour in dependency order, the layer map, business flows traced through the code, a level per reader, refreshing only what changed since the recorded commit; its plugin, graph, hooks and dashboard are not used | `skills/gh-tour` |
 
 ## Vendored copies
 

@@ -99,4 +99,6 @@ does the steps itself only when the subagent cannot run.
 Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
 card: one line "adopted: baseline green" with the log path, what the commands call, and the
 line between old and new code. The first change's Quality decisions are about **changed
-code** (say so in the *Why* column of the coverage and mutation rows).
+code** (say so in the *Why* column of the coverage and mutation rows). The card ends with one
+line offering `/gh-tour`: a guided tour of the adopted codebase (read-only, any stage; it
+builds on the *As is* part of `openspec/architecture.md` written in step 4).

@@ -69,6 +69,8 @@ Built once, while there is none (`gh/skeleton.md`). An existing repository is ad
 (`gh/adopt.md`). The main session waits for the background builder, applies
 `notes/skeleton-renames.md`, sets `design:skeleton` and sends "check" with `SendMessage`. The
 builder hands back about 15 lines; its report goes to `docs/build/skeleton/report.md`.
+After an adoption the G2 card offers `/gh-tour`, a guided tour of the adopted codebase
+(`stages/other-commands.md`).
 
 ### Part 2: plan (stage `design:plan`, `planner`)
 

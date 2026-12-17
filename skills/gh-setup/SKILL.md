@@ -91,7 +91,8 @@ on this machine (listed in `.git/info/exclude`); only code, tests and lasting do
    agents and plugins load at session start; this is the only restart), and that the next
    step is `/gh-shape` with the task (it sets OpenSpec up and the components; for an existing
    codebase it adopts it: the team's own commands become the gates', quality is measured on
-   changed code only).
+   changed code only); for an existing codebase add that `/gh-tour` gives a guided tour of it
+   at any time, before or after `/gh-shape`.
 
 ## 3. `update`
 

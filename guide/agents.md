@@ -15,8 +15,8 @@ Sources: each agent file, `template/.claude/gh/WORKFLOW.md` §4 (*State and inva
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable wins over it.
 - Extra keys: `domain_boost` (raises `reviewer` and `security-auditor` while a fintech or crypto
   pack is on) and `escalation` (the model of the one rerun of `implementer` after two red
-  gate-task runs). `explore` is the built-in Explore agent of `/gh-explain`; it has a model key
-  (`get explore-model`) but no window key and no file.
+  gate-task runs). `explore` is the built-in Explore agent of `/gh-explain` and the research agents of
+  `/gh-tour`; it has a model key (`get explore-model`) but no window key and no file.
 - Presets (`gh_models.py preset balanced|max|economy`):
 
 | Step | balanced | max | economy |
@@ -168,3 +168,5 @@ code in build.
 - `general-purpose`: the release drafts in verify (`docs/release/<change>/drafts/`); the
   fp-check deep-route phases 1, 2 and 4 in the security step.
 - `Explore`: broad questions in `/gh-explain`.
+- `general-purpose` on the `explore` model: one per component in `/gh-tour`, each writing its
+  research notes to `docs/explain/tour-<slug>/` (Explore cannot write a file).

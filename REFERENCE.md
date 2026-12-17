@@ -268,6 +268,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 | `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
 | `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it"; after approval archive, push and PR |
 | `/gh-explain [question]` | any | — | a plain-language explanation of how something works (context first, then Simplified Technical English in the glossary's words; re-pitched when it did not land), with `file:line` links; long ones in `docs/explain/` |
+| `/gh-tour [what to tour]` | any | pick the reader (and the scope, when none given) | a guided tour of the project, a component or an area: a Mermaid layer map, a reading order from the domain outward, the main flows step by step with `file:line`, terms, where to change what, pitfalls, `/gh-explain` questions for depth; one file `docs/explain/<date>-tour-<slug>.md` with its commit, refreshed on the next run only for what changed |
 | `/gh-status [cancel]` | any | — | one screen: stage, change, lane, progress, next step |
 | `/gh-remove [--purge]` | any | confirm | takes the workflow out of the repository; code, `openspec/` and `CLAUDE.md` stay |
 
