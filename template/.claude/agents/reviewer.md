@@ -108,6 +108,22 @@ Owner: implementer | test-writer
 Confidence: high | medium | low
 ```
 
+A filled report with one finding:
+
+<example>
+1 must-fix
+
+## F-1: a payment equal to the daily limit is refused
+Severity: must-fix
+Axis: spec
+Location: src/payments/domain/limits.py:18
+Quote: `if amount >= daily_limit:`
+Why: scenario payments/daily-limit/payment-at-the-limit accepts a payment equal to the limit; its only caller, accept_payment, has no other check
+Fix: compare with `>`: `if amount > daily_limit:`
+Owner: implementer
+Confidence: high
+</example>
+
 **Pre-existing defects.** A real defect you see that the base already had (the diff did not
 add or change the lines, and the change does not make it reachable in a new way) is not this
 change's finding. List it, last in the report, under one heading `## Pre-existing`, one line

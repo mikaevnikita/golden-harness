@@ -102,6 +102,20 @@ Report — status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or `BLOCKED`, th
 with its proof: tests per scenario ID, the command, the log path, the failure reason of each
 test in one line, and the tests that did not fail (if any).
 
+A filled RED report:
+
+<example>
+DONE — T2 RED: 2 tests for 2 scenarios, both fail on the stub
+- payments/daily-limit/payment-at-the-limit → tests/payments/test_daily_limit.py::test_accepts_payment_equal_to_the_daily_limit
+  FAILED tests/payments/test_daily_limit.py::test_accepts_payment_equal_to_the_daily_limit - NotImplementedError: check_daily_limit
+- payments/daily-limit/payment-over-the-limit → tests/payments/test_daily_limit.py::test_rejects_payment_over_the_daily_limit
+  FAILED tests/payments/test_daily_limit.py::test_rejects_payment_over_the_daily_limit - NotImplementedError: check_daily_limit
+- Command: make -f .claude/gh/gh.mk gate-red TASK=T2
+- Log: docs/build/add-daily-limit/red-T2.log
+- gate-red: RED T2: exit 1, 2 failing test(s); sealed 1 test file(s) in docs/build/add-daily-limit/tests.seal.json
+- Did not fail: none
+</example>
+
 Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
 `docs/build/<change>/`, named by path.
 

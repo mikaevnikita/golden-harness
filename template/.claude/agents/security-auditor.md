@@ -57,6 +57,18 @@ Fix: <the fix in one line>
 Confidence: high | medium | low
 ```
 
+A filled candidate:
+
+<example>
+## A-1: any signed-in user can cancel another user's order
+Severity: high
+Location: src/orders/interface/http.py:57
+Quote: `order = orders.get(order_id)`
+Why: the handler loads the order by the id in the path and cancels it without comparing its owner with the caller; breaks security-baseline rule 3 (deny by default) and invariant I-2 (only the owner changes an order)
+Fix: load it with `orders.get_for_owner(order_id, caller.id)` and answer 404 when it is not the caller's
+Confidence: medium
+</example>
+
 The Quote is copied verbatim from one line at Location (at least 8 characters); for a missing
 check or test, quote the line that should hold it, or the invariant that asks for it.
 `make -f .claude/gh/gh.mk gate-review` checks every quote; a candidate without it is
