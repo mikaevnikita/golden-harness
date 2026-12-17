@@ -96,7 +96,8 @@ decisions.
 
 - Part 1: `openspec validate <change> --strict`; the contract lints (`gate-contract`).
 - T4s (skeleton green): gh-selftest, lint, types, arch, test, gate-quality, gate-contract,
-  gate-traces, `openspec validate --all --strict`. Logs in `docs/build/skeleton/`.
+  gate-traces, gate-canary (each configured gate fails on its canary in a temporary worktree),
+  `openspec validate --all --strict`. Logs in `docs/build/skeleton/`.
 - Part 2: `make -f .claude/gh/gh.mk gate-plan`, `openspec validate --strict`,
   `openspec status`. See `guide/gates.md`.
 - Gate **G2** (owner). One card over design and plan. Conditions in `WORKFLOW.md` §4, T4b.

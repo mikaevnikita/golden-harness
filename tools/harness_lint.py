@@ -53,6 +53,7 @@ RUNTIME = (
     ".claude/gh/traces-allow.txt", ".claude/gh/install.ini", ".claude/gh/installed.txt",
     ".claude/gh/backup", ".claude/skills/gh-setup",
     ".claude/gh/task.md",  # the text copy of a PDF task (PROJECT.md -> Task)
+    ".claude/gh/canaries",  # the gate canaries, written with the skeleton or the adoption
 )
 # openspec/ holds the project's own documents (specs, changes, ADRs, architecture), written
 # while the workflow runs; only the schema ships with the template.

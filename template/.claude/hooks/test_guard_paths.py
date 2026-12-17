@@ -245,6 +245,8 @@ class ContentTests(unittest.TestCase):
     def test_set_up_stages_and_workflow_files_are_exempt(self):
         self.assertIsNone(self.content("src/a.py", "", "# noqa", "design:skeleton"))
         self.assertIsNone(self.content(".claude/gh/scripts/x.py", "", "# noqa", "build:green"))
+        self.assertIsNone(self.content(".claude/gh/canaries/test.patch", "",
+                                       "+@pytest.mark.skip", "design:skeleton"))
 
     def test_one_test_per_write_when_cycle_is_test(self):
         two = "def test_a():\n    pass\n\ndef test_b():\n    pass\n"
@@ -376,6 +378,7 @@ class AgentTests(unittest.TestCase):
         cases = [("design:skeleton", "src/app.py", "skeleton-builder"),
                  ("design:skeleton", ".claude/gh/paths.ini", "skeleton-builder"),
                  ("design:skeleton", ".github/workflows/ci.yml", "skeleton-builder"),
+                 ("design:skeleton", ".claude/gh/canaries/lint.patch", "skeleton-builder"),
                  ("design:plan", f"{C}/test-plan.md", "planner"),
                  ("design:plan", f"{C}/plan.md", "planner"),
                  ("design:plan", f"{C}/tasks.md", "planner")]

@@ -57,7 +57,14 @@ does the steps itself only when the subagent cannot run.
 3. **Baseline** — before any change code, on the untouched tree, run and log to
    `docs/build/adopt/`: `make -f .claude/gh/gh.mk gh-selftest`, `make -f .claude/gh/gh.mk lint
    types arch test`, `make -f .claude/gh/gh.mk gate-quality`, `openspec validate --all --strict`,
-   `make -f .claude/gh/gh.mk gate-traces`.
+   `make -f .claude/gh/gh.mk gate-traces`, then the gate canaries: one per configured target in
+   `.claude/gh/canaries/`, written as `.claude/gh/skeleton.md` step 6 says against this
+   repository's code (a domain file of the target layout, or the old code where the command
+   only looks there), and `make -f .claude/gh/gh.mk gate-canary` (logs in
+   `docs/build/adopt/canary-*.log`). With `GH_BASE` the commands check changed code only, so
+   each canary is a change: the script stages it in its temporary worktree.
+   - A gate that does not catch its canary: fix the command in `commands.mk` and run again;
+     if it cannot be fixed with the approved tools, tell the owner with the log.
    - All green: the baseline. From here on a red gate is the change's doing.
    - `gate-traces` hits in the team's own files are their words, not ours (an `owner` field, a
      `GH_TOKEN` of their CI): list each in `.claude/gh/traces-allow.txt` as
@@ -97,6 +104,7 @@ does the steps itself only when the subagent cannot run.
    card lists the rulings in one line.
 
 Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
-card: one line "adopted: baseline green" with the log path, what the commands call, and the
+card: one line "adopted: baseline green" with the log path, one line "gate canaries: N of N
+caught", what the commands call, and the
 line between old and new code. The first change's Quality decisions are about **changed
 code** (say so in the *Why* column of the coverage and mutation rows).

@@ -62,7 +62,7 @@ gh-log-%:
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-securitytests gate-traces gate-living gate-red gate-tamper gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-securitytests gate-traces gate-living gate-red gate-tamper gate-canary gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -141,6 +141,18 @@ gate-trace: gh-change
 ## TRACES_PATHS limits the check to some files; false positives go to .claude/gh/traces-allow.txt
 gate-traces:
 	$(PYTHON) .claude/gh/scripts/product_traces.py $(TRACES_PATHS)
+
+## gate-canary: each configured gate catches a known violation. The canaries in
+## .claude/gh/canaries/ (one per gate, written with the skeleton or the adoption) are applied one
+## by one in a temporary git worktree of HEAD plus the uncommitted work (never the working tree;
+## removed afterwards, also on a failure or an interrupt): the gate's target must fail with the
+## canary and pass on the clean tree (gate_canary.py). Once per skeleton or adoption (T4s, the
+## baseline) and after commands.mk changes, not per task. GATES="lint types" runs only those;
+## CANARY_LINKS names ignored folders the commands need (node_modules, .venv and venv are linked)
+CANARY_LINKS ?=
+gate-canary:
+	$(PYTHON) .claude/gh/scripts/gate_canary.py $(if $(CHANGE),--change $(CHANGE)) \
+	  $(if $(GATES),--only $(GATES)) $(foreach l,$(CANARY_LINKS),--link $(l))
 
 ## gate-living: the living docs still match the code, over the whole repository: every scenario
 ## of openspec/specs has a test carrying its ID and no test carries the ID of a gone scenario

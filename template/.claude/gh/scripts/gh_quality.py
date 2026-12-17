@@ -506,6 +506,20 @@ def stubs(root, values, verify=False, change=None):
             if is_stub(have.get(t, []))]
 
 
+def env_vars(values):
+    """{GH_* name: value}: the quality decisions in force as make sees them (`env`)."""
+    out = {"GH_TDD_CYCLE": values["process.tdd_cycle"],
+           "GH_COVERAGE_DOMAIN": values["tests.coverage_domain"],
+           "GH_COVERAGE_OTHER": values["tests.coverage_other"],
+           "GH_MUTATION": values["tests.mutation"],
+           "GH_TEST_SCOPE": values["tests.scope"],
+           "GH_INTEGRATION": values["tests.integration"],
+           "GH_PROJECT_KIND": values.get("project.kind") or "new"}
+    if values.get("project.base"):
+        out["GH_BASE_BRANCH"] = values["project.base"]
+    return out
+
+
 def floor_notes(root, values):
     """With a fintech or crypto pack: values below the built-in defaults, for the G2 card."""
     if not security_required_by(root):
@@ -903,15 +917,8 @@ def main(argv=None):
             parser.error("get takes one known key")
         print(values.get(a.args[0], ""))
     elif a.command == "env":
-        print(f"GH_TDD_CYCLE={values['process.tdd_cycle']}")
-        print(f"GH_COVERAGE_DOMAIN={values['tests.coverage_domain']}")
-        print(f"GH_COVERAGE_OTHER={values['tests.coverage_other']}")
-        print(f"GH_MUTATION={values['tests.mutation']}")
-        print(f"GH_TEST_SCOPE={values['tests.scope']}")
-        print(f"GH_INTEGRATION={values['tests.integration']}")
-        print(f"GH_PROJECT_KIND={values.get('project.kind') or 'new'}")
-        if values.get("project.base"):
-            print(f"GH_BASE_BRANCH={values['project.base']}")
+        for name, value in env_vars(values).items():
+            print(f"{name}={value}")
     elif a.command == "branch":
         if len(a.args) != 1:
             parser.error("branch takes the change name")
