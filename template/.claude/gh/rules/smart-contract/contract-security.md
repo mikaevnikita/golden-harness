@@ -25,7 +25,7 @@ https://owasp.org/www-project-smart-contract-top-10/) and the Solana/Anchor secu
 9. **Dependencies** only audited libraries pinned by version (OpenZeppelin Contracts, Solmate,
    Anchor); no copy-pasted unaudited code.
 10. **No mainnet deploy without an external audit** (profile `smart-contract` → *Release*): the
-    owner confirms the audit report path at G4.
+    owner confirms the audit report path at acceptance.
 
 ## Required tests
 - `RT:smart-contract/contract-security/unit` — unit tests of every external function, including

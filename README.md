@@ -71,39 +71,41 @@ The [guide/](guide/README.md) covers each stage with its agents, gates and borro
 ```mermaid
 flowchart LR
     T([idea or ticket]) --> S["<b>shape</b><br/>interview, edge cases,<br/>acceptance criteria<br/>and checks in plain words"]
-    S -->|"you approve"| D["<b>design</b><br/>stack, architecture,<br/>contract, test plan,<br/>work plan"]
-    D -->|"you approve"| B["<b>build</b><br/>TDD in parallel waves<br/>review ∥ security<br/>autotests ∥ load"]
+    S -->|"right?"| D["<b>design</b><br/>stack, architecture,<br/>contract, test plan,<br/>work plan"]
+    D -->|"you: plan review"| B["<b>build</b><br/>TDD in parallel waves<br/>review ∥ security<br/>autotests ∥ load"]
     B --> V["<b>verify</b><br/>acceptance · autotests<br/>performance<br/>(release texts drafted meanwhile)"]
-    V -->|"findings: you approve a fix plan"| B
+    V -->|"findings: fixed automatically,<br/>at most 2 rounds"| B
     V --> R["<b>release</b><br/>living docs,<br/>one clean commit"]
-    R -->|"you review the code"| P([pull request])
+    R -->|"you: acceptance"| P([pull request])
 ```
 
-- You decide and the agents do the work. Each change has three approvals: the acceptance
-  criteria with their checks, then the design and the work plan on one card, then the whole
-  diff, once. Everything in between runs on its own.
+- You decide and the agents do the work. Each change stops for you at most three times. The
+  plan review is one document: decisions waiting for you, the criteria and test scenarios,
+  the stack, how it is built, edge cases, checks, tasks and waves. A separate contract and
+  domain review is optional. Acceptance shows the whole diff once, with "Try it" and the
+  results. Everything in between runs on its own, verify findings included.
 - Each of the 15 subagents has a narrow job. `test-writer` writes the tests, and `implementer`
   makes them pass without touching tests. `reviewer` and `security-auditor` only write reports.
   Every finding quotes the line it is about and a script checks the quote, so a must-fix without
   that evidence does not block. `skeleton-builder` and `planner` write the skeleton and the
   plans, which leaves the main session's context for you.
 - Work runs in parallel where it can. Tasks that share no file are built in parallel waves, and
-  each agent is held to its own task's files. While you read a gate, agents draft the next stage:
+  each agent is held to its own task's files. While you answer questions, agents draft ahead:
   the design and test plan, the skeleton, the release texts. The gate's checks run side by side:
   review with security, autotests with load.
 - Hooks and gates enforce the order. A path guard lets each stage write only its own files. It
   fails closed, and only you can unlock it, with `gh_guard.py unlock` and a reason in your own
   words. Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation,
   spec validation. "Done" means the gate is green.
-- The process scales with the change. There are four lanes:
-  - S, for a bug or a slow query: `/gh-fix` with a short plan.
-  - Q, for a small feature in about an hour: one round of up to 8 questions, with the rest
-    assumed and listed for you, and at most 8 scenarios, checked by a script.
-  - M, for new behaviour.
-  - L, for a new project or a large feature: parallel waves with a checkpoint after the first.
+- The process scales with the change. You pick a lane and a setup list on the start screen:
+  - bug, for a defect, a slow query or a refactor: `/gh-fix` with a short plan review.
+  - small, 1-3 tasks: a fast verify that still proves the planned tests ran.
+  - medium, 3-8 tasks: the full cycle, parallel waves when tasks do not overlap.
+  - large, 8 or more tasks in several waves, with an interim demo after the first.
 
-  Your own lanes go in `defaults.ini`. No lane can drop the minimum: your approvals,
-  RED → GREEN, the gate, one review and a clean branch.
+  The interview offers "Enough questions — decide the rest yourself" in every round. Your own
+  lanes go in `defaults.ini` (`gh_quality.py lane define`). No lane can drop the minimum: the
+  plan review, acceptance, RED → GREEN, the gate, one review and a clean branch.
 
 ## Features
 
@@ -112,8 +114,8 @@ flowchart LR
 <td width="33%" valign="top">
 
 ### Lifecycle
-shape → design → build → verify → release, with your approval between stages and a defined way
-back from each one. Each decision is made once there is a basis for it.
+shape → design → build → verify → release, with a plan review before the code, acceptance at
+the end and a defined way back from each stage. Each decision is made once there is a basis for it.
 
 </td>
 <td width="33%" valign="top">
@@ -198,7 +200,7 @@ workflow stays on your machine, invisible to your team.
 <td valign="top">
 
 ### Built for the owner
-Short gate cards, questions as interactive pickers with a recommendation, separate languages
+Short cards, questions as interactive pickers with a recommendation, separate languages
 for chat, documents and commits, and optional [Plannotator](https://github.com/backnotprop/plannotator) reviews.
 
 </td>
@@ -207,7 +209,7 @@ for chat, documents and commits, and optional [Plannotator](https://github.com/b
 <td valign="top">
 
 ### Acceptance in plain words
-You approve 10–20 acceptance criteria with their checks in plain language and mark the ones
+You review 10–20 acceptance criteria with their checks in plain language and mark the ones
 that must have tests. Gates map every check to a scenario, a test-plan row and a test.
 
 </td>
@@ -256,7 +258,7 @@ each of them, puts them in one workflow, and adds the hooks and gates that check
 | [OWASP Secure Agent Playbook](https://github.com/OWASP/secure-agent-playbook) | security kits for the OWASP Top 10 for web and APIs, the LLM Top 10, ASVS, MASVS and AISVS | vendored at a pinned commit |
 | [superpowers](https://github.com/obra/superpowers) | TDD red flags, evidence before "done", handling review feedback, the rulings journal | adapted, with attribution |
 | [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) | gate canaries, a required out-of-scope list, dependency upgrade checks, idempotency and migration rules | ideas, in our own words |
-| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | a lint for vague words and contradictory scenarios before you approve the specs; existing code read before the agent knows the goal | ideas, our own code |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | a lint for vague words and contradictory scenarios at the end of shape; existing code read before the agent knows the goal | ideas, our own code |
 
 Every vendored file is pinned and hashed; [What we borrowed](guide/borrowed.md) lists each one,
 where it is used and its licence.
@@ -355,15 +357,16 @@ suggest test, mutation and architecture tools for each ecosystem.
 <summary><b>Isn't this too heavy for a small fix?</b></summary>
 
 Every change gets a lane by size. A bug or a slow query goes through `/gh-fix`: a short plan,
-a test that fails on the current code, the fix, review. A small feature takes lane Q, about an
-hour. The full cycle is for new behaviour.
+a test that fails on the current code, the fix, review. A small feature takes the small lane,
+1-3 tasks. The full cycle is for new behaviour.
 </details>
 
 <details>
 <summary><b>Does Claude decide things for me?</b></summary>
 
-No. You start every `/gh-*` command, and every gate needs your explicit approval. Small calls
-the agent makes on its own are listed as rulings on the gate cards, so you can overturn them.
+No. You start every `/gh-*` command, and the plan review and acceptance need your explicit
+approval. Small calls the agent makes on its own are listed under "Decided for you" in the plan
+review and on the acceptance card, so you can overturn them.
 New libraries and tools need your "yes" first.
 </details>
 
@@ -374,7 +377,7 @@ More than chatting with one agent, since review, security and verification are s
 Parallel waves save time, not tokens, because each agent reads its own context. The `economy`
 preset puts Sonnet and Haiku on most steps and keeps context windows small (main session 200k,
 agents 100k). `max` uses the strongest models. Security, autotests and load tests are switched
-on per change, when you approve its test plan.
+on per change, in the setup at the start or at the plan review.
 </details>
 
 <details>

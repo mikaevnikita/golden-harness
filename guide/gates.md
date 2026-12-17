@@ -10,7 +10,8 @@ quality decisions as `GH_*` variables. Sources: `template/.claude/gh/WORKFLOW.md
 Output goes to a log file; read its tail and the failing lines only (`WORKFLOW.md` rule 10):
 `make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`.
 
-The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the stage pages
+The owner stops (the plan review, the optional contract and domain review, acceptance) and
+the large lane's interim demo are described in the stage pages
 (`guide/stages/`) and in `template/.claude/gh/owner-gate.md`.
 
 ## Overview
@@ -23,8 +24,10 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 | `gate-quality` | inside gate-task and gate-verify; any time | design, build |
 | `gate-contract` | design; inside gate-plan, gate-task, gate-verify | design, build |
 | `gate-task` | end of a task, of a wave after its merge, or of build:code | build |
-| `gate-plan` | end of design part 2, before G2 | design |
-| `gate-trace` | check-acceptance; fast verify | verify |
+| `gate-plan` | end of design part 2, before the plan review and again after its comments | design |
+| `gate-trace` | check-acceptance | verify |
+| `gate-verify-fast` | verify in the small lane, or the fast verify at release | verify, release |
+| `gate-guard` | start of a refactor (`/gh-fix`, no RED), in `build:red` | fix |
 | `gate-canary` | skeleton (T4s), adoption baseline; after `commands.mk` changes | design |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | design, release |
 | `gate-verify` | verify, by the orchestrator | verify |
@@ -60,7 +63,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 - **What to do:** undo the change. A test that is really wrong goes through the test-fix path
   (`.claude/test-fix`, `test-writer`, `tamper_check.py seal`). A finding the change really
   needs (a test the plan drops after T14) is a ruling:
-  `tamper_check.py allow --id <id> --reason …`, listed on the G3 and G4 cards.
+  `tamper_check.py allow --id <id> --reason …`, listed on the acceptance card.
 
 ### gate-quality
 - **Checks:** `defaults.ini` and the change's *Quality decisions* parse and every value is
@@ -93,8 +96,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 
 ### gate-plan
 - **Checks:** scenarios and criteria match both ways, `acceptance.md` has a filled
-  `## Out of scope`, and the scenarios fit the lane's `scenario_budget`
-  (`trace_check.py criteria`); every mandatory check has a `test-plan.md` row with its
+  `## Out of scope` (`trace_check.py criteria`); every mandatory check has a `test-plan.md` row with its
   scenario (`trace_check.py checks`); every scenario has a row and a task; no unknown
   scenario or check is cited; `plan.md` and `tasks.md` list the same tasks; every task has a
   `Demo:` line; the tasks form waves (no unknown blocker, no cycle; in waves mode every task
@@ -103,17 +105,22 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   required test names its test or is `n/a` with a reason (`trace_check.py required`); the
   contract lints; the last full `gate-canary` run ended in PASS and recorded the hash of the
   current `commands.mk` (`gate_canary.py --check`; passes when no canary and no required gate
-  is configured).
+  is configured). Last, `review.md`, once assembled, has its sections in order, holds no API
+  contract or domain model section, and is not older than its sources (`trace_check.py
+  review`).
 - **Typical red:** a mandatory check without a row; a task without `Demo:`; a dependency cycle;
-  a missing `RT:` row after a pack was enabled; `commands.mk changed since the last canary run`.
-- **What to do:** `planner` fixes the plan before the G2 card; a canary line means
+  a missing `RT:` row after a pack was enabled; `commands.mk changed since the last canary run`;
+  `review.md` older than `plan.md` after a comment was applied.
+- **What to do:** `planner` fixes the plan before the plan review; a stale `review.md` is
+  assembled again from the sources; a canary line means
   `make -f .claude/gh/gh.mk gate-canary` (full, no `GATES`) and fixing what it reports.
 
 ### spec_lint.py (advisory)
-- **Checks:** before the G1 card, vague words in the delta specs' requirements and scenarios
+- **Checks:** at the end of shape, with the other machine checks, vague words in the delta specs' requirements and scenarios
   (word lists per language in `.claude/gh/spec-lint/`) and scenarios of one requirement with
   the same GIVEN/WHEN but a different THEN.
-- **Never red:** it only warns; one line and the log path go on the G1 card.
+- **Never red:** it only warns; a clear fix goes into the specs, else one line and the log
+  path go into the plan review.
 - **What to do:** replace the vague word with a number or a rule; merge or fix contradicting
   scenarios.
 
@@ -140,7 +147,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   in the `tests` group) ran and passed: the `test` target writes JUnit XML into
   `GH_JUNIT_DIR` (`docs/build/<change>/junit/test`), and `trace_check.py results` finds each
   planned test there. A test that is absent from the report, skipped, failed or errored fails
-  it. No report fails too, unless the owner accepted at G2 that the stack cannot write one
+  it. No report fails too, unless the owner accepted at the plan review that the stack cannot write one
   (`test-plan.md` → `## Test results`: `- none: <reason>`): then it prints `NOT CHECKED` and
   the cards say "not checked". `gate-autotests` and `gate-securitytests` run the same check
   for their groups. Writes `quality.log` in the verify round.
@@ -152,6 +159,23 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 - **Typical red:** a surviving mutant in untouched domain code; a task left open; a planned
   test deselected, skipped or renamed.
 - **What to do:** a verify finding `V-N-k`; `/gh-fix`.
+
+### gate-verify-fast
+- **Checks:** gate-quality, gate-tamper, every task `[x]` (`trace_check.py done`), every
+  scenario has a test with its ID (`trace_check.py tests`); then a fresh `test` run and
+  `trace_check.py results` on its JUnit reports: every planned test of the `tests` group ran
+  and passed.
+- **Typical red:** a planned test missing from the report or skipped; an unchecked task.
+- **What to do:** as for gate-verify; a finding starts an automatic fix round.
+
+### gate-guard
+- **Checks:** the guard tests of a refactor, named in the plan as `<path>::<test name>` and
+  passed in `GH_FILES`, run into `docs/build/<change>/guard.log` and pass before the change
+  (`tamper_check.py guard`, record `guard.json`). Then they are sealed as RED would seal them,
+  so `gate-tamper` fails on any later change to them.
+- **Typical red:** a guard test that already fails, or one the plan names that does not exist.
+- **What to do:** fix the plan's guard rows, or turn the change into a bug fix (a failing
+  guard test is a defect, not a refactor).
 
 ### gate-security
 - **Checks:** the latest `security-<n>.md` has, for every candidate, the fp-check parts: route,
@@ -168,7 +192,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   (`review_check.py`). A must-fix whose quote is not at its line (±3) or in the diff, or a UI
   finding without its screenshot, is listed as **unproven** and does not block. Every finding
   goes to `review-ledger.jsonl` with its outcome. Defects the base already had are list items
-  under the report's `## Pre-existing`: counted, shown on the G4 card as follow-ups, never
+  under the report's `## Pre-existing`: counted, shown on the acceptance card as follow-ups, never
   blocking and never in the ledger. Fails only on a report it cannot read (a finding block
   under `## Pre-existing` included).
 - **Typical red:** a malformed report.
@@ -208,9 +232,9 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   delta) has a test with its ID and no test carries a gone ID (`trace_check.py living`); every
   ADR with `Status:` has a known status, a `superseded by` that exists and, when accepted,
   `Covers:` paths that exist (`adr_check.py`). Warnings only; `STRICT=1` fails on any. Its two
-  summary lines go on the G4 card.
+  summary lines go on the acceptance card.
 - **Typical warning:** an old scenario without a test; an ADR that covers a moved path.
-- **What to do:** name it on the G4 card; fix it in this or a later change.
+- **What to do:** name it on the acceptance card; fix it in this or a later change.
 
 ### gate-release
 - **Checks:** gate-traces, gate-living (warnings), then `release_clean.py verify` on the

@@ -7,7 +7,7 @@ Built by `/gh-design` right after part 1 of the first change's design, while
 `.claude/gh/paths.ini` has no `code` paths. The stack is already approved (asked slice by slice
 in part 1, *Approved stack* in `.claude/gh/PROJECT.md`, ADR 0001); this step turns it into a
 project the machine gates can check. No owner gate: the machines check it and the result goes
-on the G2 card. A new tool the stack answers did not approve still needs the owner's "yes"
+in the plan review. A new tool the stack answers did not approve still needs the owner's "yes"
 (WORKFLOW.md rule 5) — ask in one message, do not stop the rest.
 
 **Who does it.** The `skeleton-builder` subagent follows this file step by step; the main
@@ -27,7 +27,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    web/src/*`):
    `code` (incl. migrations), `build` (manifests, lock files, Dockerfile), `tests`,
    `autotests`, `loadtests`, `securitytests` (prompt-injection tests, only after the owner's
-   yes at a G2; default `securitytests/*`), and `config` for linter / type checker / CI configuration the
+   yes at a plan review; default `securitytests/*`), and `config` for linter / type checker / CI configuration the
    built-in list does not know (it becomes writable only in this stage). Visual and snapshot
    baselines of UI components go in the `tests` group next to their tests. The path guard lets
    each build stage write only its group and `gate-trace` looks for scenario IDs in the three
@@ -48,7 +48,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    arch, test, test-fast, mutate, mutate-incr, autotests, loadtests, securitytests) by calling the tools, or
    the product's target, with the workflow's options on the command line — the thresholds
    from the `GH_*` variables `.claude/gh/gh.mk` exports (`GH_COVERAGE_DOMAIN`,
-   `GH_COVERAGE_OTHER`, `GH_MUTATION`, `GH_TEST_SCOPE`, `GH_INTEGRATION`; decided at G2 of
+   `GH_COVERAGE_OTHER`, `GH_MUTATION`, `GH_TEST_SCOPE`, `GH_INTEGRATION`; decided at the plan review of
    each change, never written as numbers), the integration switch as a selection
    (`pytest -m "not integration"`), the workflow's folders as an exclusion flag
    (`ruff check --extend-exclude .claude,openspec .`) or by naming the product's folders
@@ -70,17 +70,17 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    and passed. Use the runner's own JUnit output and tie each test to its file where the
    runner can (a `file` attribute, or a class or suite name made from the path); the header
    of `commands.mk` lists flags of common runners as hints, to check against the stack's docs.
-   A stack whose runner cannot write one is the owner's call at G2, never a target that
+   A stack whose runner cannot write one is the owner's call at the plan review, never a target that
    writes nothing. Fill the table in
    `.claude/gh/PROJECT.md` → *Commands* as well. Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
-   suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (G4 "Try it" is built from it; the
+   suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (the "Try it" of acceptance is built from it; the
    profile's *Try it / Demo*; keep the switches that make a run deterministic — seed, simulated
    failure rate, fixed clock — so "Try it" can reproduce a spec example), for UI components the visual-regression, axe and performance
    budget checks inside `test` (or `loadtests` when `stages.load` holds the budgets),
    *Autotests* and *Load tests* (how the service starts in Docker from a clean state;
    topology) and *Release exclusions* (project-specific paths, the file size limit). A tool
-   for a stage nobody has turned on yet (mutation, load) may wait until a G2 turns it on.
+   for a stage nobody has turned on yet (mutation, load) may wait until a plan review turns it on.
 
    **Merge configuration** (build mode `waves`: a wave's task branches are merged by git before
    any agent sees them). Look at the files several tasks are likely to touch (the profile's
@@ -154,8 +154,8 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    question to the owner on the next card. No stub stays in the repository; the next
    card lists the rulings in one line.
 
-Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
-card: one line "skeleton: green" with the log paths and what CI runs, and one line "gate
+Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. In the plan
+review: one line "skeleton: green" with the log paths and what CI runs, and one line "gate
 canaries: N of N caught". `gate-plan` fails until the last full `gate-canary` run passed
 against the current `commands.mk`, so after the owner changes `commands.mk` later, run
 `gate-canary` again (`GATES="lint types"` checks some gates while fixing them; `gate-plan`

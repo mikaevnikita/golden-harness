@@ -1,7 +1,7 @@
 # Rule pack: feature flags
 
 For every component. Whether a change ships behind a flag is the owner's explicit decision at
-G2 (`design.md` → `## Rollout and feature flags`); the flag tool is a stack slice chosen with
+the plan review (`design.md` → `## Rollout and feature flags`); the flag tool is a stack slice chosen with
 the owner. A client app (web, mobile, desktop, game) reads flags the same way; its profile says
 where flags are fetched and cached.
 

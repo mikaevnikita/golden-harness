@@ -10,9 +10,9 @@ services and workers, web, mobile and desktop apps, games, smart contracts, and 
 several of them.
 Work happens in [OpenSpec](https://github.com/Fission-AI/OpenSpec) changes; each change goes
 through **shape → design → build → verify → release**. Each decision is made when there is a
-basis for it. Three approvals per change: the acceptance criteria and their checks (G1) →
-the design and the work plan, one card (G2) → the code (G4).
-Between the gates, agents write code under TDD, and machine gates check every step: tests,
+basis for it. At most three owner stops per change: the plan review (one document: what is built, how
+and in what order), an optional contract and domain review, and acceptance (the code, once).
+Between the stops, agents write code under TDD, and machine gates check every step: tests,
 coverage, mutation testing, traceability from scenarios to tests, review and security.
 Colleagues get a clean PR that contains no workflow files.
 
@@ -42,11 +42,11 @@ enabled one in the test plan (the plan names the test; test code never carries t
 an `n/a` with a reason. Enabling a `domain/fintech` or
 `domain/crypto` pack makes the security stage mandatory (`make -f .claude/gh/gh.mk gate-quality`).
 
-For UI components the pipeline adds design validation: low-fi wireframes at G1, a design
-system and a clickable prototype at G2, visual regression, accessibility (axe), breakpoints
+For UI components the pipeline adds design validation: low-fi wireframes in shape, a design
+system and a clickable prototype at the plan review, visual regression, accessibility (axe), breakpoints
 and performance budgets in build, a `ui-reviewer` beside the reviewer, E2E tests that leave a
 screenshot per WHEN/THEN step and fail on console or network errors, `ui-reviewer` again in
-verify on that evidence, and `evidence/index.md` with key screenshots on the G3 and G4 cards.
+verify on that evidence, and `evidence/index.md` with key screenshots on the acceptance card.
 
 ---
 
@@ -150,7 +150,7 @@ The first `/gh-shape` asks which it is.
 ├── rules/golden-harness.md   loads the workflow into every session
 ├── gh/
 │   ├── WORKFLOW.md           rules: Karpathy principles, clean architecture, quality bar,
-│   │                         stages, transitions T1–T17, gate cards, git
+│   │                         stages, transitions T1–T17, owner stops, git
 │   ├── PROJECT.md            per project: task, components, rule packs, approved stack,
 │   │                         commands, autotests/load setup, release exclusions
 │   ├── commands.mk           project targets: build lint types arch test test-fast mutate
@@ -158,11 +158,13 @@ The first `/gh-shape` asks which it is.
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
 │   │                         gate-red gate-tamper gate-living gate-release gate-security
-│   │                         gate-review gate-canary gh-selftest
+│   │                         gate-review gate-canary gate-verify-fast gate-guard
+│   │                         gh-selftest
 │   │                         (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
 │   │                         your own lanes ([lane.<name>])
-│   ├── lanes.ini             the built-in lanes S, Q, M, L: steps, starting values, depth
+│   ├── lanes.ini             the built-in lanes bug, small, medium, large: steps, starting
+│   │                         values, verify depth, rough size
 │   ├── paths.ini             writable paths of the stack (filled with the skeleton or adopt)
 │   ├── suppressions.txt      lint suppressions approved by an ADR
 │   ├── adr-format.md         our ADR lines on top of the vendored format: Status, Covers,
@@ -189,9 +191,8 @@ The first `/gh-shape` asks which it is.
 │                             security-auditor, autotest-writer, loadtest-writer, securitytest-writer,
 │                             check-acceptance, check-autotests, check-perf, plan-checker,
 │                             skeleton-builder, planner (they write design:skeleton and
-│                             design:plan so the main session keeps its context; the planner
-│                             drafts in notes/drafts/ while G1 is open, the skeleton is built
-│                             ahead in design once the stack is chosen)
+│                             design:plan so the main session keeps its context; the skeleton
+│                             is built ahead in design once the stack is chosen)
 ├── skills/gh-*/              the /gh-* commands
 ├── hooks/                    guard_paths.py (writable paths per stage; fails closed), session_start.py,
 │                             done_gate.py (no finish with untested edits); SubagentStart runs
@@ -236,9 +237,9 @@ version. For the `plannotator` owner channel you also need
    proposes the scope and the name of the first change and goes straight to the requirements
    interview. Everything else is decided when it is needed:
    - the stack (new project), domain model, DB schema and contract in `/gh-design` part 1
-     (the stack asked slice by slice, the rest approved at G2);
+     (the stack asked slice by slice, the rest shown at the plan review);
    - the skeleton (new project) or the adoption (existing code) right after the first design;
-   - tests, thresholds, stages, the TDD cycle and the work plan in `/gh-design` part 2 (G2).
+   - tests, thresholds, stages, the TDD cycle and the work plan in `/gh-design` part 2 (the plan review).
      The first change's values become the project defaults.
 4. Check: `/plugin` lists the `trailofbits-vendored` and `mattpocock-vendored` marketplaces. If
    the same plugins are also installed at user level, uninstall those copies so skill names do
@@ -261,45 +262,49 @@ Run `/gh-status` whenever you are unsure what comes next.
 
 | Command | Stage | You do | Result |
 |---|---|---|---|
-| `/gh-shape` | init (first run) → shape | first run: language and channel; then the lane and the main session's context window (200k, 400k or 1m), then the interview (the vendored `grill-with-docs` method: rounds of independent questions over the business entities and their lifecycles, each with a recommendation) with business edge cases, the second pass of non-functional requirements, technical edge cases and the enabled packs' rules with proposed values, until nothing is open and you confirm; the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks; `## Assumed for you` lists what was decided without asking), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md`; while you read, drafts of the design and the test plan in `notes/drafts/` (discarded if your answer changes their basis) |
-| `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
-| (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton (built in the background as soon as the stack is chosen); shown on the G2 card |
-| `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode: iteratively, at-once or waves), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it, cut as tracer-bullet vertical slices (mattpocock `to-tickets`), with a `Demo:`, `blocked by:` and `Files:` per task (`trace_check.py waves` groups them into parallel waves) |
-| `/gh-build [task]` | build | nothing; lane L: one "continue?" after the first task | scaffold once → TDD per task (or per wave) (waves: each wave built in worktrees and merged by `merger`) → review ∥ security, once every task is done, with one fix round for both → autotests ∥ load tests, each step checked by a machine gate |
-| `/gh-verify` | verify | read the summary | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/`; meanwhile the release drafts (README, CHANGELOG, `pr.md`, living-doc merges) in `docs/release/<change>/drafts/`, used by `/gh-release` on PASS |
-| `/gh-fix …` | verify / idle | approve the fix plan | **G3**: fix round (at most 2), or a lane S bugfix |
-| `/gh-release` | release | review the code once, run "Try it", the PR text | **G4**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it"; after approval archive, push and PR |
+| `/gh-shape` | init (first run) → shape | first run: language and channel; then the start screen (the lane, with its stops and size, and the setup list: security, UI tests, API autotests, load, mutation, parallel build, a contract and domain review, each with a recommendation) and the main session's context window (200k, 400k or 1m); then the interview (the vendored `grill-with-docs` method: rounds of independent questions over the business entities and their lifecycles, each with a recommendation) with business edge cases, non-functional requirements, technical edge cases and the enabled packs' rules; every round offers "Enough questions — decide the rest yourself"; at the end one "here is what I understood, right?" (not an approval) | no stop: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words, the mandatory ones proposed; `## Assumed for you` lists what was decided without asking), `proposal.md` with `## Lane` and `## Setup`, delta specs whose scenarios name their criteria, `openspec/glossary.md`; then on to design by itself |
+| `/gh-design` (part 1) | design | only real trade-offs: the stack of the first change, a new library | no stop, shown at the plan review: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
+| (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton (built in the background as soon as the stack is chosen); shown at the plan review |
+| `/gh-design` (part 2) | design:plan | read `review.md`, answer the decisions, comment | **Plan review**: one document, `openspec/changes/<change>/review.md` (decisions waiting for you, what and why, acceptance criteria, test scenarios, stack, how it is built, edge cases, checks and thresholds, tasks and waves, decided for you), assembled from `test-plan.md` (Quality decisions; one test per mandatory check, technical tests apart; build mode), `plan.md`, `tasks.md` (tracer-bullet vertical slices, mattpocock `to-tickets`, with a `Demo:`, `blocked by:` and `Files:` per task) and the design; `plan-checker` once before it (medium, large); after your comments one agent updates the sources, `gate-plan` reruns and you get "what I changed", then build starts. Optional, chosen at the start: the **contract and domain review** (`contract-review.md`) |
+| `/gh-build [task]` | build | nothing; large lane: an interim demo after the first task or wave (not an approval) | scaffold once → TDD per task (or per wave) (waves: each wave built in worktrees and merged by `merger`) → review ∥ security, once every task is done, with one fix round for both → autotests ∥ load tests, each step checked by a machine gate |
+| `/gh-verify` | verify | nothing | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` (small lane: `gate-verify-fast`); findings fixed in automatic rounds, at most 2; meanwhile the release drafts (README, CHANGELOG, `pr.md`, living-doc merges) in `docs/release/<change>/drafts/`, used by `/gh-release` on PASS |
+| `/gh-fix …` | idle / verify | the short plan review, then acceptance | a bug, perf or refactor change in the bug lane (refactor: guard tests sealed by `gate-guard`, no RED), an investigation only, or a fix round after verify |
+| `/gh-release` | release | review the code once, run "Try it", the PR text | **Acceptance**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it", the check results, review findings, "verify found N, fixed in K rounds"; the approval names the commit; then archive, push and PR |
 | `/gh-explain [question]` | any | — | a plain-language explanation of how something works (context first, then Simplified Technical English in the glossary's words; re-pitched when it did not land), with `file:line` links; long ones in `docs/explain/` |
 | `/gh-tour [what to tour]` | any | pick the reader (and the scope, when none given) | a guided tour of the project, a component or an area: a Mermaid layer map, a reading order from the domain outward, the main flows step by step with `file:line`, terms, where to change what, pitfalls, `/gh-explain` questions for depth; one file `docs/explain/<date>-tour-<slug>.md` with its commit, refreshed on the next run only for what changed |
 | `/gh-status [cancel]` | any | — | one screen: stage, change, lane, progress, next step |
 | `/gh-remove [--purge]` | any | confirm | takes the workflow out of the repository; code, `openspec/` and `CLAUDE.md` stay |
 
 All commands are owner-only (`disable-model-invocation: true`): Claude never starts a stage on
-its own. You review code **once, at G4**, over the full diff. During build, machine gates and
+its own. You review code **once, at acceptance**, over the full diff. During build, machine gates and
 the review and security agents hold quality.
 
 ### Lanes
 
-| Lane | When | Path |
+| Lane | When | Owner stops and size |
 |---|---|---|
-| S | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): a short plan at G2s, then the code at G4; starts with no autotests or load; steps in `.claude/skills/gh-fix/SKILL.md` |
-| Q | a small, low-risk feature with a time budget ("in an hour") | full order with three approvals (G1, G2, G4), but one round of up to 8 questions (what is not asked is listed under `## Assumed for you` in `acceptance.md`, approved with G1), at most 8 scenarios, no builder check, verify only checks that every scenario has a test; starts with no mutation, security, autotests or load; about an hour |
-| M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 (UI E2E starts on for a UI component) |
-| L | new project or large feature | full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed; checkpoint C1 after the first vertical slice |
+| bug | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): the short plan review, then acceptance; 1-2 tasks; starts with no autotests or load; steps in `.claude/skills/gh-fix/SKILL.md` |
+| small | a small, low-risk feature or tweak | plan review and acceptance; 1-3 tasks; no builder check; verify is `gate-verify-fast` (every scenario has a test, and the planned tests ran and passed); starts with no mutation, security, autotests or load |
+| medium | new or changed behaviour in an existing system | plan review and acceptance; 3-8 tasks; full cycle; parallel waves when tasks do not overlap; verification stages as chosen in the setup (UI E2E starts on for a UI component) |
+| large | new project or large feature | plan review, acceptance and an interim demo; 8 or more tasks in several waves; full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed |
 
-`/gh-shape` asks the lane first, with each lane's steps, approvals, rough time and when it
-fits, and recommends one with the reason from your task (a time budget → Q). The lanes are
-described in `.claude/gh/lanes.ini` (steps, starting quality values, shape and verify depth);
-`python3 -I .claude/gh/scripts/gh_quality.py lane list` prints them. A lane of your own —
-`gh_quality.py lane define <name> from=Q security=yes` — is saved in `defaults.ini` and offered
-from then on. No lane can drop the minimum: G1, G4, a failing test first, the task gate, one
-review pass and the branch check before the PR (the command refuses such a lane).
+`/gh-shape` proposes the lane first, with its stops and size in plain words, and the setup
+list beside it; your choices go to `proposal.md` → `## Setup`. The lanes are described in
+`.claude/gh/lanes.ini` (steps, starting quality values, builder check, verify depth, build
+mode, rough size); `python3 -I .claude/gh/scripts/gh_quality.py lane list` prints them. A lane
+of your own — `gh_quality.py lane define <name> from=small security=yes` — is saved in
+`defaults.ini` and offered from then on. No lane can drop the minimum: the plan review,
+acceptance, a failing test first (except a refactor), the task gate, one review pass and the
+branch check before the PR (the command refuses such a lane). Older changes keep working: the
+letters S, Q, M and L read as bug, small, medium and large, and earlier status lines still
+read.
 
 ### Bugs, slow queries and debugging
 
 `/gh-fix "<what is wrong>"` handles a bug, a slow query or endpoint, or only a question; it
-says which kind it took. Each starts with the root cause or a measurement, then a short plan
-at G2s, a test that fails now, the fix, review and G4. Details:
+says which kind it took. Each starts with the root cause or a measurement, then the short plan
+review, a test that fails now (a refactor: guard tests that pass, sealed by `gate-guard`),
+the fix, review and acceptance. Details:
 [guide/stages/fix.md](guide/stages/fix.md).
 
 ### What goes to the PR
@@ -320,19 +325,20 @@ shape for a wrong requirement), T17 (`/gh-status cancel`). The table:
 `/gh-setup` asks for the channel right after the install. To switch later:
 `python3 .claude/gh/scripts/gh_quality.py set owner.channel terminal` (or `plannotator`).
 
-Every question in the chat — the interview, edge cases, non-functional values, gate decisions
-— comes as Claude Code's interactive picker (`AskUserQuestion`, up to 4 at a time, only
+Every question in the chat — the interview, edge cases, non-functional values, decisions of
+the plan review — comes as Claude Code's interactive picker (`AskUserQuestion`, up to 4 at a time, only
 questions that do not depend on each other's answers, the recommendation first, "Other" to type your own), never as a list you answer by typing.
 
-- **plannotator**: documents open in an annotate session, the code at G4 in a review session.
-  Decisions appear as `:::question` blocks. Only Approve passes the gate.
+- **plannotator**: documents open in an annotate session, the code at acceptance in a review
+  session.
+  Decisions appear as `:::question` blocks. Only Approve passes the stop.
 - **terminal**:
-  - a gate card in chat with file paths;
+  - a card in chat with file paths;
   - decisions as interactive questions (`AskUserQuestion`), the recommendation first;
-  - at G4, `git diff --stat`, 3–7 "look here" points and "Try it" commands;
-  - the last question "Approve?" → `Approve` passes the gate.
+  - at acceptance, `git diff --stat`, 3–7 "look here" points and "Try it" commands;
+  - the last question "Approve?" → `Approve` passes the stop.
 
-Each message in either channel is a gate card:
+Each message in either channel is a short card:
 - the conclusion first;
 - at most 5 bullets;
 - decisions listed in one line each, then asked interactively;
@@ -343,26 +349,26 @@ Reports and logs stay in files.
 
 ### Quality decisions and project defaults
 
-Tests, thresholds, verification stages and the TDD cycle are decided at **G2** of each
-change, after the requirements and the architecture are known and before any code. They live
+Tests, thresholds, verification stages and the TDD cycle are decided at the **plan review** of
+each change (starting from the setup chosen at the start), after the requirements and the architecture are known and before any code. They live
 in `test-plan.md` → `## Quality decisions` (nine keys). The first change's values become the
 project defaults in `.claude/gh/defaults.ini`; later changes start from them (with the
-starting values of their lane, e.g. Q turns mutation off), and lane S bugfixes use them
+starting values of their lane, e.g. small turns mutation off), and bug-lane fixes use them
 without autotests or load. A value looser than the project default (a lower threshold, a
-stage turned off) is named on the G2 card as your call; `make -f .claude/gh/gh.mk gate-quality` lists it.
+stage turned off) is named in the plan review as your call; `make -f .claude/gh/gh.mk gate-quality` lists it.
 
 UI E2E tests are on by default: a change that touches a `web`, `mobile` or `desktop`
 component starts with `stages.autotests = yes` (agent-written Playwright or device-driver
-tests per scenario, a screenshot per step, runtime-health checks). Lanes S and Q start with
-them off. Turn them off for one change at G2, or for the project with
+tests per scenario, a screenshot per step, runtime-health checks). The bug and small lanes start
+with them off. Turn them off for one change in the setup or at the plan review, or for the project with
 `python3 -I .claude/gh/scripts/gh_quality.py set project.ui_autotests off`.
 
 TDD is always on. `tdd_cycle = task` (default) writes a task's tests, then its code;
-`tdd_cycle = test` goes one test at a time — slower, so you turn it on at G2.
+`tdd_cycle = test` goes one test at a time — slower, so you turn it on at the plan review.
 
 ### Languages
 
-`/gh-setup` asks three languages right after the install, each on its own: **chat** (messages and gate
+`/gh-setup` asks three languages right after the install, each on its own: **chat** (messages and
 cards), **documents** (proposal, specs, design, test plan, ADRs, glossary, reports) and
 **commits** (commit messages, the PR text, CHANGELOG; the Conventional Commits type and scope
 stay English). They are printed at every session start; change one with
@@ -387,20 +393,21 @@ In short (details in [guide/guardrails.md](guide/guardrails.md) and
   `python3 -I .claude/gh/scripts/gh_guard.py unlock --paths <globs> --reason "<your words>"`
   (`'*'` when the guard itself is broken; `lock` and `status` too). It opens the listed paths
   and lifts the deny rules they touch until the stage changes or `lock`; the session start
-  prints it and the G4 card names it. A subagent can never run it.
+  prints it and the acceptance card names it. A subagent can never run it.
 - **Subagents spawn no agents.** Every agent file has `disallowedTools: Agent`
   (`harness_lint.py` checks it).
-- **No fake green.** RED ends with `gate-red`, which seals the tests; `gate-tamper` fails on a
+- **No fake green.** RED ends with `gate-red`, which seals the tests (a refactor:
+  `gate-guard` seals its guard tests); `gate-tamper` fails on a
   weakened, skipped or changed sealed test, an ignored failure or a lowered threshold.
 - **Proof, not claims.** Agents end with a status and pair each claim with its proof; small
-  calls are rulings, shown on the G1, G3 and G4 cards.
+  calls are rulings, shown in the plan review and on the acceptance card.
 - **Done gate.** An agent cannot finish with code or tests changed after its last test run.
 - **Traceability.** Every scenario ID has a plan row, a task and a test (`gate-plan`,
   `gate-trace`, `gate-living`); no workflow word in the product (`gate-traces`).
 - **Quality bar.** Coverage, mutation, lint, types and architecture per the change's quality
   decisions.
 - **Clean PR.** One branch per change; `gate-release` checks it and the branch is squashed
-  into one commit you review at G4.
+  into one commit you review at acceptance.
 - **New dependencies** need your explicit "yes" and a row in *Approved stack*.
 
 ## Customising

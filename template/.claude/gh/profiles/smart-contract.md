@@ -108,14 +108,14 @@ integer edge cases, griefing and denial of service with gas.
 ## Try it / Demo
 - Demo lines: a call and its on-chain result (`Demo: deposit 100 USDC on the local fork →
   Deposited event, the vault share balance is 100`).
-- "Try it" at G4: `anvil` (or `solana-test-validator`), the deploy script, and 1–3 `cast` /
+- "Try it" at acceptance: `anvil` (or `solana-test-validator`), the deploy script, and 1–3 `cast` /
   client calls with the expected results; the testnet addresses when deployed there.
 
 ## Release
 1. Deploy to a testnet with the same scripts, verify the source, run the smoke scenarios.
 2. **External audit before any mainnet deploy.** An independent auditor reviews the exact
    commit to be deployed. Every finding is fixed (through `/gh-fix`, reviewed again) or
-   accepted by the owner and recorded in an ADR (the finding and why we accept it). At G4 the owner **confirms the audit report path**
+   accepted by the owner and recorded in an ADR (the finding and why we accept it). At acceptance the owner **confirms the audit report path**
    (`docs/release/<change>/audit/<auditor>-<date>.pdf` or a link) and that the audited commit
    equals the deployed one. Without that confirmation the release may go to testnets only.
    This is a release requirement the owner confirms (`/gh-release` step 6); no gate code
