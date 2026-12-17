@@ -246,10 +246,9 @@ model browsing the app as the test, or a tool that rewrites failing tests by its
   (`test <id>: <defect>, <proof>`). Weakening an assertion is never a defect fix: that is a
   question for the owner.
 - **Sealed tests, checked diff.** RED ends with `gate-red` (the run failed, with failing tests
-  named in the log), which seals the tests; `gate-tamper` in gate-task and gate-verify fails
-  when a sealed test changed outside RED or the test fix, and on a skipped, deleted or
-  weakened test, an ignored failure in a build or CI file, a lowered threshold or a new
-  ignore in the change's diff. A finding the change really needs (a test the plan drops after
+  named in the log), which seals the tests; `gate-tamper` in gate-task and gate-verify (the
+  table below lists what it checks) fails when a sealed test changed outside RED or the test
+  fix, and on any way of hiding a failure in the change's diff. A finding the change really needs (a test the plan drops after
   T14) is accepted by the orchestrator as a ruling (`tamper_check.py allow --id <id>
   --reason …`); build subagents write no rulings.
 - **No skipped tests, no suppressions.** Skip / xfail / only markers, and lint, type,

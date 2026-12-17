@@ -133,11 +133,8 @@ baseline of a screen that does not match the prototype yet.
 4. **Gate** — `make -f .claude/gh/gh.mk gate-task` (for UI components the project's `test` target includes visual
    regression at the agreed breakpoints, the axe checks and the performance budgets of the
    plan — bundle size, Web Vitals in a lab run, startup or frame time — as fixed with the
-   skeleton). gate-task starts with `gate-tamper`: the change's diff against its base (recorded
-   by the guard when the stage first enters build, `docs/build/<change>/base.txt`) may not skip,
-   delete or weaken a test, add `|| true` / `exit 0` / `continue-on-error` to build or CI
-   files, lower a threshold or add a lint or type ignore, and the sealed tests are unchanged.
-   A finding goes back to the agent that made it; a finding the change really needs (a test
+   skeleton). gate-task starts with `gate-tamper` (WORKFLOW.md section 3, *Sealed tests*),
+   against the base the guard recorded when the stage first entered build. A finding goes back to the agent that made it; a finding the change really needs (a test
    the plan drops after T14, a test moved and its old file removed) is accepted by a ruling:
    `python3 -I .claude/gh/scripts/tamper_check.py allow --change <change> --id <id> --reason
    "<why>"` (the main session only; listed on the G3 and G4 cards). Red → back to the agent

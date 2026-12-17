@@ -64,8 +64,10 @@ task's files>"`.
   `assert True`; asserting on private details or call order instead of the result; a
   snapshot of whatever the code returns today. The expected value comes from the spec, an
   example or a hand calculation written in the test.
-- Never `.skip`, `.only`, `xit`, `t.Skip`, `#[ignore]` or a skip marker; never a lint or type
-  suppression. The guard refuses them; a test you cannot write is a report, not a skip.
+- **No skips, no suppressions, no weakening.** The guard refuses skip markers (`.skip`,
+  `.only`, `xit`, `t.Skip`, `#[ignore]`, ...) and lint or type suppressions, and gate-task's
+  tamper check fails on a skipped, deleted or weakened test or an added `|| true`: a test you
+  cannot write is a report, not a skip.
 
 **TDD cycle** (`process.tdd_cycle` in the change's Quality decisions: `python3 .claude/gh/scripts/gh_quality.py get
 process.tdd_cycle --change <change>`):
@@ -80,9 +82,9 @@ behaviour already exists, or the test cannot fail: name it in the report, do not
 as RED. End RED with `make -f .claude/gh/gh.mk gate-red TASK=<task id>`: it saves the run to
 `docs/build/<change>/red-<task>.log`, passes only when the run failed with failing tests named
 in the log (not a crash or a compile error), and **seals the tests**: after it, a change to a
-test outside RED (or outside a test fix) fails gate-task. Report its last line. You never run
-`tamper_check.py seal`, `allow` or `base` yourself, and never skip, delete or weaken a test,
-add `|| true` or a lint or type ignore: the tamper check in gate-task finds it.
+test outside RED (or outside a test fix) fails gate-task. Report its last line.
+`tamper_check.py seal`, `allow` and `base` are the orchestrator's: sealing and rulings are its
+record of what you handed over.
 
 | You think | Reality |
 |---|---|

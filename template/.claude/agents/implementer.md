@@ -25,11 +25,13 @@ report instead of working around:
   decides, T14).
 
 Implement following WORKFLOW.md and the enabled rule packs, with approved libraries and their
-standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit. The tests are
-sealed at the end of RED: you never change, skip or delete a test (from the shell either: the
-guard puts it back), never add `|| true`, `exit 0` or `continue-on-error` to a build or CI
-file, lower a threshold or add a lint or type ignore; gate-task's tamper check fails on any of
-them.
+standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit. The guard and
+gate-task's tamper check refuse every way of hiding a failure, so none of them gets a task
+done: changing, skipping or deleting a test sealed at the end of RED (from the shell too: the
+guard puts it back); `|| true`, `exit 0` or `continue-on-error` in a build or CI file; a
+lowered threshold; a lint, type, coverage, mutation or security-scanner suppression (`noqa`,
+`type: ignore`, `ts-ignore`, `nolint`, `no cover`, `nosemgrep`, `Stryker disable`, ...); a
+skipped git hook. Fix the code, or report what stops you.
 
 **Waves** (your brief names one task of a wave; other implementers work beside you): write
 only the files of your task's `Files:` line in tasks.md. The guard binds you to the task of
@@ -44,9 +46,7 @@ wave, so you report the gate-fast line instead.
 parameters, options or error cases that no failing test and no line of `design.md` requires
 are over-implementation: do not write them, even when "it will be needed later" — the later
 task brings its own test. Scaffolding the design names for a later task of this change is
-fine. Never a lint, type, coverage, mutation or security-scanner suppression (`noqa`,
-`type: ignore`, `ts-ignore`, `nolint`, `no cover`, `nosemgrep`, `Stryker disable`, ...),
-never a skipped hook: the guard refuses them; fix the code.
+fine.
 
 **REFACTOR** only under green: improve names and structure without changing behaviour, run
 the suite after each step.
