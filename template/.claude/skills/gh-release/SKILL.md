@@ -140,14 +140,21 @@ code review of `<base>...HEAD` and `pr.md` per `.claude/gh/owner-gate.md`.
   stays and later work goes on top of it (release squashes again). Go back with the owner's
   choice: **T14** (`/gh-design`) or build (`printf 'build:red\n' > .claude/phase` with new
   tasks `G4-n`).
-- Approved → add `Status: accepted by owner, <date>` to `pr.md`. Then **T16**:
+- Approved → `python3 -I .claude/gh/scripts/release_clean.py approve --change <name>`: it
+  writes `Status: accepted by owner, <date>, G4, commit <sha>` into `pr.md`, naming the
+  squashed commit the owner saw. An owner-requested change after this is a new G4 (fix it,
+  squash, the card again, `approve` again). Then **T16**:
   1. **Archive in place**: `openspec archive <name> --yes` (lane S, `skip_specs: true`:
      `--skip-specs`) merges the delta specs into `openspec/specs/` and moves the change's
      documents to `openspec/changes/archive/` (excluded: they stay on this computer, never in
      git). `openspec validate --all --strict`; then `git add openspec/specs` and
      `git commit --amend --no-edit` (skip both when nothing in `openspec/specs/` changed), and
      `release_clean.py check --base <base>` PASS.
-  2. `git push -u origin <branch>`, `gh pr create --base <base> --head <branch>` with the
+  2. `python3 -I .claude/gh/scripts/release_clean.py approved --change <name>` must PASS:
+     HEAD differs from the approved commit only in `openspec/specs/` (the archive's amend),
+     with the same message and a clean tree. FAIL → push nothing, show the owner what changed
+     (its output) and run G4 again.
+  3. `git push -u origin <branch>`, `gh pr create --base <base> --head <branch>` with the
      description.
-  3. `printf 'idle\n' > .claude/phase`, `: > .claude/change`, `rm -f .claude/fix-round`.
+  4. `printf 'idle\n' > .claude/phase`, `: > .claude/change`, `rm -f .claude/fix-round`.
      Card: the PR link and the next step (the next change starts from `<base>` again).

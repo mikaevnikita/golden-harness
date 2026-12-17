@@ -460,7 +460,7 @@ the condition.
 | T13 | verify → build:code | G3: fix plan approved | findings → `FIX-n`; fix round + 1; the fixes are checked by the gates (no second review); **at most 2 rounds**, then the owner decides |
 | T14 | build → design / design:plan | owner, on the agent's request | an interface, the DB schema or the contract → `design`, then `design:plan`, G2 for the changed part; only the test plan, the work plan, a stage, a threshold or the TDD cycle → `design:plan`, G2 for the changed part |
 | T15 | design / build / verify → shape | owner | a requirement, a criterion or a check is wrong or ambiguous; `acceptance.md` and the delta specs fixed, G1 again |
-| T16 | release → idle | G4: final code diff, "Try it" per the profile (UI: screenshots or a short video of the flows; smart-contract: the external audit report before mainnet), README/CHANGELOG, PR contents | gate-release green and the branch squashed into one commit before G4; **after** approval: change archived, `openspec validate --all --strict` ok, PR opened, cleanup done |
+| T16 | release → idle | G4: final code diff, "Try it" per the profile (UI: screenshots or a short video of the flows; smart-contract: the external audit report before mainnet), README/CHANGELOG, PR contents | gate-release green and the branch squashed into one commit before G4; the approval names that commit (`release_clean.py approve`); **after** approval: change archived, `openspec validate --all --strict` ok, `release_clean.py approved` (HEAD differs from the approved commit only in `openspec/specs/`, else a new G4), PR opened, cleanup done |
 | T17 | any → idle | owner cancels | change archived as `abandoned` or deleted |
 
 T9 and T10 (the separate security stage of earlier versions) are folded into T6–T8.
@@ -551,7 +551,7 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
     with `git diff --stat`, 3–7 "look here" points with `file:line` and "Try it".
 - Gate acceptance is recorded in the artefact: `Status: accepted by owner, <date>, <gate>` —
   G1 in `acceptance.md`, G2 in `plan.md`, G2s (lane S) in `test-plan.md`, G3 in the fix plan,
-  G4 in `docs/release/<change>/pr.md`.
+  G4 in `docs/release/<change>/pr.md` with the approved commit (`, commit <sha>`).
 - Agents and what they write (path groups from `.claude/gh/paths.ini`): `domain-scaffolder`
   and `implementer` — `code` and `build`; `test-writer` — `tests` (and the component tests'
   visual baselines); `autotest-writer` — `autotests` (black-box through the API or the UI,

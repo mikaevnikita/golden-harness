@@ -27,6 +27,16 @@ script checks what that commit carries.
          openspec/changes yet, as on a new project's first change): the project must build
          and pass without the workflow. Mutation, autotests and load are not rerun: verify ran them on the same
          code, and the release stage changes only docs.
+  approve  --change C [--root DIR]
+         G4 is bound to the commit the owner saw: with a clean working tree, writes
+         `Status: accepted by owner, <date>, G4, commit <HEAD>` into docs/release/C/pr.md and
+         keeps that commit from gc (refs/gh/approved/C).
+  approved --change C [--root DIR]
+         Before the push: HEAD still carries what was approved. The last G4 status line of
+         pr.md names the approved commit; HEAD's tree must equal its tree outside
+         openspec/specs/ (where `openspec archive` writes after approval, amending the commit)
+         and HEAD's message must equal its message; the working tree must be clean. Any other
+         difference fails: the owner sees a new G4.
 
 B: the base branch; default `project.base` of .claude/gh/defaults.ini, else main or master.
 Exclusions: the first fenced block under "## Release exclusions" in .claude/gh/PROJECT.md, one
@@ -36,6 +46,7 @@ any depth. Size limit: the line "File size limit: <n> <B|KiB|MiB>" (default 1 Mi
 Standard library only; run from the repository root.
 """
 import argparse
+import datetime
 import fnmatch
 import os
 import re
@@ -247,6 +258,84 @@ def cmd_verify(args):
     return 1 if problems else 0
 
 
+APPROVED_REF = "refs/gh/approved/{change}"
+PR_FILE = "docs/release/{change}/pr.md"
+# Paths the archive after G4 may change; everything else must match the approved commit.
+AFTER_APPROVAL = ("openspec/specs",)
+G4_STATUS = re.compile(r"^Status:\s*accepted by owner,.*\bG4\b.*?\bcommit\s+([0-9a-f]{7,64})\b",
+                       re.M | re.I)
+
+
+def dirty(root):
+    """What `git add -A` would still take: uncommitted product changes and untracked files."""
+    return run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=root).stdout.strip()
+
+
+def approved_commit(root, change):
+    """The commit of the last G4 status line of pr.md, or None."""
+    try:
+        with open(os.path.join(root, PR_FILE.format(change=change)), encoding="utf-8") as f:
+            found = G4_STATUS.findall(f.read())
+    except FileNotFoundError:
+        return None
+    return found[-1] if found else None
+
+
+def differences(root, approved, head="HEAD"):
+    """Paths that differ between the approved commit and head, outside AFTER_APPROVAL, and
+    whether the commit message changed."""
+    spec = ["--", "."] + [f":(exclude){p}" for p in AFTER_APPROVAL]
+    paths = z(run(["git", "diff", "--name-only", "--no-renames", "-z", approved, head, *spec],
+                  cwd=root).stdout)
+    message = [run(["git", "log", "-1", "--format=%B", c], cwd=root).stdout.strip()
+               for c in (approved, head)]
+    return paths, message[0] != message[1]
+
+
+def cmd_approve(args):
+    root = os.path.abspath(args.root)
+    if dirty(root):
+        print("FAIL uncommitted product changes: squash first (the owner approves one commit)")
+        return 1
+    head = commit_of(root, "HEAD", "HEAD")
+    pr = os.path.join(root, PR_FILE.format(change=args.change))
+    if not os.path.isfile(pr):
+        sys.exit(f"release_clean: {PR_FILE.format(change=args.change)} not found")
+    run(["git", "update-ref", APPROVED_REF.format(change=args.change), head], cwd=root)
+    line = (f"Status: accepted by owner, {datetime.date.today().isoformat()}, G4, "
+            f"commit {head}")
+    with open(pr, encoding="utf-8") as f:
+        text = f.read()
+    with open(pr, "w", encoding="utf-8") as f:
+        f.write(text.rstrip("\n") + "\n\n" + line + "\n")
+    print(line)
+    return 0
+
+
+def cmd_approved(args):
+    root = os.path.abspath(args.root)
+    approved = approved_commit(root, args.change)
+    if not approved:
+        print(f"FAIL {PR_FILE.format(change=args.change)} has no `Status: accepted by owner, "
+              "<date>, G4, commit <sha>` line: record the approval with `release_clean.py approve`")
+        return 1
+    if run(["git", "cat-file", "-e", approved + "^{commit}"], cwd=root, check=False).returncode:
+        print(f"FAIL approved commit {approved} is not in this repository")
+        return 1
+    problems = []
+    if dirty(root):
+        problems.append("uncommitted product changes after the approval")
+    paths, message = differences(root, approved)
+    problems += [f"{p}: changed since the owner approved commit {approved[:12]}" for p in paths]
+    if message:
+        problems.append("the commit message changed since the approval")
+    for p in problems:
+        print(f"FAIL {p}")
+    print(f"approval: {'FAIL (show the owner a new G4)' if problems else 'PASS'} "
+          f"(approved {approved[:12]}, HEAD {commit_of(root, 'HEAD', 'HEAD')[:12]})")
+    return 1 if problems else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -254,9 +343,14 @@ def main(argv=None):
         p = sub.add_parser(name)
         p.add_argument("--base", help="the base branch (default: project.base, else main/master)")
         p.add_argument("--root", default=".", help="the repository root")
+    for name in ("approve", "approved"):
+        p = sub.add_parser(name)
+        p.add_argument("--change", required=True, help="the change's name")
+        p.add_argument("--root", default=".", help="the repository root")
     args = parser.parse_args(argv)
     try:
-        return {"check": cmd_check, "verify": cmd_verify}[args.command](args)
+        return {"check": cmd_check, "verify": cmd_verify, "approve": cmd_approve,
+                "approved": cmd_approved}[args.command](args)
     except subprocess.CalledProcessError as e:
         sys.exit(f"release_clean: `{' '.join(map(str, e.cmd))}` failed ({e.returncode}):\n"
                  f"{(e.stderr or e.stdout or '').strip()}")
