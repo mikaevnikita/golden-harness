@@ -52,7 +52,7 @@ files>"`. Do not commit: the orchestrator does.
 - **Coverage is never bought by lowering the threshold.** Extra tests only to cover domain
   lines, branches or surviving mutants the planned rows leave: these are **technical tests**.
   Add one line per test to `docs/build/<change>/technical-tests.md` (the test name, what it
-  covers, why no planned row does) — the owner sees them on the G4 card as a separate list —
+  covers, why no planned row does) — the owner sees them on the acceptance card as a separate list —
   and mark them in the report. Code no check needs is not covered but reported: review cuts
   it.
 - **UI components** (`web`, `mobile`, `desktop`): the component test setup fails a test on a

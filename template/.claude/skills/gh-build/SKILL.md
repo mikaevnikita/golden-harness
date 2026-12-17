@@ -1,12 +1,13 @@
 ---
 name: gh-build
-description: Stage build - the orchestrated pipeline TDD code (scaffold once, then RED, GREEN, REFACTOR, gate-task per task) then review (plus ui-reviewer for UI components) and security (if approved) side by side with one fix round for both, and autotests with load tests in parallel (if approved). Machine gates only; lane L gets one checkpoint after the first task; the owner sees the code at G4.
+description: Stage build - the orchestrated pipeline TDD code (scaffold once, then RED, GREEN, REFACTOR, gate-task per task) then review (plus ui-reviewer for UI components) and security (if approved) side by side with one fix round for both, and autotests with load tests in parallel (if approved). Machine gates only; the large lane gets one interim demo after the first task or wave; the owner sees the code at acceptance.
 argument-hint: "[task number]"
 disable-model-invocation: true
 ---
 
-Precondition: `.claude/phase` is `build:*`, the change's `plan.md` is accepted (G2), or the
-change is lane S prepared by `/gh-fix`. Otherwise stop.
+Precondition: `.claude/phase` is `build:*`, the change's `plan.md` is accepted at the plan
+review (and at the contract and domain review, when the change has one), or the change is a
+bug lane change prepared by `/gh-fix`. Otherwise stop.
 
 You are the **orchestrator**: subagents write; you switch stages, check results against the
 files, save their reports, keep `tasks.md` current and report to the owner in cards. Give each
@@ -16,10 +17,10 @@ sections it needs, **the profile of the component it works on**
 documents language for its report (`owner.documents`).
 Read the build mode from `test-plan.md`, the stages to run with
 `python3 -I .claude/gh/scripts/trace_check.py stages --change <name>` (the `stages.*` rows of its
-*Quality decisions*; the lane only set their starting values at G2, so the approved rows rule:
-lane Q usually has no security, autotests or load), the TDD cycle with `python3 -I
+*Quality decisions*; the lane only set their starting values at the start of shape, so the approved rows rule:
+the small lane usually has no security, autotests or load), the TDD cycle with `python3 -I
 .claude/gh/scripts/gh_quality.py get process.tdd_cycle --change <name>`, and the lane's steps
-with `gh_quality.py lane get steps` (C1 below). Logs go to
+with `gh_quality.py lane get steps` (`interim-demo` and `build:merge` below). Logs go to
 `docs/build/<name>/` (`make -f .claude/gh/gh.mk gate-task > docs/build/<name>/gate-task-<task>.log 2>&1`); chat
 gets one line per gate.
 
@@ -36,7 +37,7 @@ thresholds, and review comes once, after build.
 without changing what gets built, a refused review finding, an order of tasks — go one line
 each into `<change dir>/notes/rulings.md` (`R<k>: <date> <stage> — <the call> — <why>`) instead
 of a question. Anything that changes behaviour, the contract, the plan, a threshold or the
-stack is not a ruling: ask. The rulings are listed on the G3 and G4 cards so the owner can
+stack is not a ruling: ask. The rulings are listed on the acceptance card so the owner can
 overturn them.
 
 **A linter or type-checker rule that clashes with the design is a ruling, not an owner
@@ -71,10 +72,10 @@ two ways), open a window for exactly those files:
 ruling>"` (run it as its own command). It works only from `build:*`, switches to `build:amend`,
 lets you (not the subagents) write only the named files, and records the ruling itself in
 `notes/rulings.md`. Make the edit, then `python3 -I .claude/gh/scripts/gh_phase.py amend done`
-returns to the stage you were in. After a **design** amend run `plan-checker` with the brief
-`amend` (the amended files, the delta specs, `api/openapi.yaml`): every mismatch it finds
-(e.g. 422 in the design, 409 in the spec) is fixed before the build goes on — by another
-amend, or by the owner if it changes behaviour. Documents and `.claude/phase` change only
+returns to the stage you were in. After a **design** amend check the amended files against the
+delta specs and `api/openapi.yaml` yourself (and `make -f .claude/gh/gh.mk gate-contract` when
+the contract changed): every mismatch (e.g. 422 in the design, 409 in the spec) is fixed before
+the build goes on — by another amend, or by the owner if it changes behaviour. Documents and `.claude/phase` change only
 through `gh_phase.py`, because the guard reverts shell writes into protected documents (`sed -i`, `python3 -`,
 heredocs) and a stage written back to shape or design by hand; going back with the owner
 (T14, T15) is `gh_phase.py set <stage> --reason "<the owner's words>"`. A change of behaviour,
@@ -89,7 +90,7 @@ first unchecked task in `tasks.md`.
    `domain-scaffolder` for the whole change (every interface `design.md` names). Check its
    output against `design.md`; append the interface files it lists to
    `.claude/protected-interfaces.txt` through the shell. Skip when the change adds no interface
-   (lane S usually) and when it is already done (resume, or a fix round).
+   (the bug lane usually) and when it is already done (resume, or a fix round).
 
 **Lookahead (drafts in the background).** Right after the scaffold, start `autotest-writer`
 and `loadtest-writer` with `run_in_background` (each only if its stage is approved), and
@@ -120,8 +121,8 @@ the log's tail) and **seals the tests** (`docs/build/<change>/tests.seal.json`).
 outside RED. **UI components:** component tests, accessibility checks (axe on every screen
 and state of the plan) and E2E of the flows are written here like any test and fail first.
 Visual-regression baselines are the one exception (WORKFLOW.md section 3): `test-writer`
-records them through `make` only for screens the owner approved (the G2 prototype or a
-checkpoint), at every breakpoint of the plan, and says so in its report; it never records a
+records them through `make` only for screens the owner approved (the prototype shown at the plan
+review, or an interim demo), at every breakpoint of the plan, and says so in its report; it never records a
 baseline of a screen that does not match the prototype yet.
 3. **GREEN + REFACTOR** — `printf 'build:green\n' > .claude/phase`; run `implementer`
    (minimum code for the failing tests — over-implementation is caught by review). If it
@@ -139,7 +140,7 @@ baseline of a screen that does not match the prototype yet.
    against the base the guard recorded when the stage first entered build. A finding goes back to the agent that made it; a finding the change really needs (a test
    the plan drops after T14, a test moved and its old file removed) is accepted by a ruling:
    `python3 -I .claude/gh/scripts/tamper_check.py allow --change <change> --id <id> --reason
-   "<why>"` (the main session only; listed on the G3 and G4 cards). Red → back to the agent
+   "<why>"` (the main session only; listed on the acceptance card). Red → back to the agent
    that owns the failure. **Escalation:** after two red
    gate-task runs in a row on the same task where the implementer owns the failure, run
    `implementer` once more on the stronger model — the Agent tool's `model` set to
@@ -150,7 +151,8 @@ baseline of a screen that does not match the prototype yet.
 Iteratively: one line per finished task (task, gate line, next task) and continue. At-once: one
 card after the single gate-task.
 
-**Waves** (build mode `waves`). `python3 -I .claude/gh/scripts/trace_check.py waves --change
+**Waves** (build mode `waves`: the medium and large lanes, when the plan has tasks that do not
+overlap; each wave ends in `build:merge`). `python3 -I .claude/gh/scripts/trace_check.py waves --change
 <change>` prints the waves: at most `build.wave_width` tasks each (`gh_quality.py get
 build.wave_width`); tasks whose `Files:` overlap share a wave only when `Parallel with:` lets
 them, and its `overlap:` lines name the shared files. The foundation task runs first, alone.
@@ -194,17 +196,17 @@ Per wave, its unfinished tasks only:
   file outside its `Files:` is not worked around: fix its `Files:` line through T14
   (`design:plan`) or build it alone after the wave.
 
-**Checkpoint C1 (a lane whose steps have `C1` — lane L; `python3 -I
+**Interim demo (a lane whose steps have `interim-demo` — the large lane; `python3 -I
 .claude/gh/scripts/gh_quality.py lane get steps` — iteratively after the first task only, in
 waves after the first wave only).** Stop with a short card:
 what now works end to end, how to try it (one or two commands), what the next tasks add. UI
 components: screenshots of the new screens next to the prototype. **game**: the playtest
-checkpoint — a build the owner plays, with what to try and the open feel questions of
+demo — a build the owner plays, with what to try and the open feel questions of
 `notes/gdd.md` (`profiles/game.md`); the answers are rulings or, if they change behaviour,
 T15. The
 owner answers "continue", or redirects: a design change is **T14** (`/gh-design`), a spec
-change **T15** (`/gh-shape`). Not a gate: nothing is recorded and no code is reviewed. Lanes S,
-Q and M, and at-once, have no checkpoint.
+change **T15** (`/gh-shape`). Not an approval: nothing is recorded and no code is reviewed.
+The bug, small and medium lanes, and at-once, have no interim demo.
 
 ## 2. build:review (T6): review ∥ security
 
@@ -225,7 +227,7 @@ and `docs/build/<name>/security-<n>.md`.
 its `file:line` (±3) or in the diff. It lists each must-fix as proven or **unproven** (with the
 reason) and writes every finding to `docs/build/<name>/review-ledger.jsonl`. An unproven
 must-fix does not block: no `R-n`, no security candidate; it stays in the ledger and is counted
-on the G4 card. The gate fails only on a report it cannot read (a bad verdict line, a count
+on the acceptance card. The gate fails only on a report it cannot read (a bad verdict line, a count
 that differs from the blocks, a missing severity, a repeated ID): continue that agent with
 SendMessage to rewrite the report in the format (no new review), then run the gate again.
 
@@ -244,7 +246,7 @@ finding or opens a new hole becomes one more `S-n` task, checked by the gates, w
 review. The agent checks each finding before acting and may refuse one with evidence; you
 decide: accept the refusal (a ruling, the finding is closed in the report) or insist (the fix
 goes ahead); a dispute you cannot settle from the documents → the owner. Should and nit stay
-in the report for G4. **Record each outcome** in the ledger:
+in the report for acceptance. **Record each outcome** in the ledger:
 `python3 -I .claude/gh/scripts/review_check.py outcome --change <name> <F-k|U-k|A-k>
 fixed|rejected|wontfix [--note "<R-n, ruling or reason>"]` — `fixed` when its `R-n` (or the
 `S-n` of its candidate) is `[x]` with a green gate, `rejected` for a refusal you accept (with
@@ -308,7 +310,7 @@ fix round of section 2, together with the review's `R-n`.
 `printf 'build:e2e\n' > .claude/phase`. Run (or, if they drafted ahead, continue with
 SendMessage) `autotest-writer`, `loadtest-writer` and `securitytest-writer` **in
 parallel** (one Agent call each, in one message), each only if its stage is approved
-(security tests: `trace_check.py stages` lists `securitytests`, the owner's yes at G2), and each
+(security tests: `trace_check.py stages` lists `securitytests`, the owner's yes at the plan review), and each
 reads the profile for what its stage means (`autotest-writer`: black-box through the API, or
 E2E through the UI for UI profiles; `loadtest-writer`: load scenarios, or the performance
 budgets for UI, game and smart-contract profiles). Then a smoke run: autotests collect and run
@@ -324,5 +326,6 @@ session. T11 and T12 are automatic: do not stop to ask the owner anything betwee
 approved build stage and the verify card, and never ask whether to commit first. Intermediate
 commits on the change's branch happen only when the owner asks or at a gate; release squashes
 the branch into one commit anyway (`/gh-release`).
-The owner's next stop is the verify card (PASS → `/gh-release`, or G3). Lane S: what differs
-is in `/gh-fix` section A.
+The owner's next stop is acceptance (`/gh-release`): verify findings go to the automatic fix
+round (`/gh-fix` B), and the owner is asked earlier only when a fix would change something
+approved or 2 rounds did not fix it. Bug lane: what differs is in `/gh-fix` section A.

@@ -10,7 +10,7 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 1. Stage (`.claude/phase`), change (`.claude/change`), lane and build mode
    (`python3 -I .claude/hooks/session_start.py` prints them, with the lane's steps, builder
    check and verify depth; `python3 -I .claude/gh/scripts/gh_quality.py lane list` for its
-   rough time and the other lanes), fix round; the components with
+   size, owner stops and the other lanes), fix round; the components with
    their profiles and the number of enabled rule packs (the same output, from `.claude/gh/PROJECT.md`),
    and which components the active change touches (from its `design.md` or proposal); the
    models and context windows per step (the `Models` line of the same output; `python3 -I .claude/gh/scripts/gh_models.py
@@ -18,9 +18,10 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
    branch (`git branch --show-current`) and the change's branch
    (`python3 -I .claude/gh/scripts/gh_quality.py branch <name>`), with one line when they differ
    or when the change's work sits on the base branch.
-2. Planning artifacts: `openspec status --change <name> --json` → which are done; which gates
-   are accepted (`Status: accepted by owner` in `acceptance.md` for G1, in `plan.md` for G2,
-   in `test-plan.md` for G2s in lane S); the criteria and mandatory checks
+2. Planning artifacts: `openspec status --change <name> --json` → which are done; which owner
+   stops are passed (`Status: accepted by owner, <date>, plan review` in `plan.md`, in
+   `test-plan.md` in the bug lane; `contract review` in `plan.md` when the change has one;
+   older changes may say `G2` or `G2s`); the criteria and mandatory checks
    (`trace_check.py criteria --change <name>` prints the counts).
 3. Tasks: done / total, the next unchecked task; `R-n`, `S-n`, `FIX-n` still open; the
    number of rulings in `notes/rulings.md`.
@@ -35,10 +36,10 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 | `shape` | `/gh-shape` (resume) |
 | `design`, `design:skeleton`, `design:plan` | `/gh-design` |
 | `build:*` | `/gh-build` |
-| `verify` | `/gh-verify`, or `/gh-fix <IDs>` after a FAIL |
+| `verify` | `/gh-verify` (a FAIL runs the fix round by itself; `/gh-fix <IDs>` to resume it) |
 | `release` | `/gh-release` |
 
-If something is inconsistent (stage says build but no plan is accepted (G2), a change named in
+If something is inconsistent (stage says build but the plan review is not passed, a change named in
 `.claude/change` does not exist), say so in one line and suggest the fix.
 
 **`/gh-status cancel`** (T17): confirm with the owner first, naming the change. Then either

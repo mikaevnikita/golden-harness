@@ -13,7 +13,7 @@ order, from the first numbered step to the last. WORKFLOW.md,
 are already in your context; do not read them again. Read what the guide points to yourself:
 the profile of every component (`.claude/gh/profiles/<profile>.md`: layout and commands), the
 change's `design.md` and its ADRs (the names and the stack decisions), `api/openapi.yaml` when
-there is one (the contract the skeleton serves). If part of the brief names one piece only (a G2 answer
+there is one (the contract the skeleton serves). If part of the brief names one piece only (a plan review answer
 that changes the layout or the commands), redo that piece and what depends on it.
 
 The stage is `design:skeleton` and stays so: the main session switched it before starting you
@@ -23,7 +23,7 @@ write what `design:skeleton` allows. Build from the stack, the profiles and `PRO
 not write `design.md` (the main session is writing it; the guard refuses it): a design name
 the linter rejects goes as one line (old name → new name, the lint rule) in the change's
 `notes/skeleton-renames.md` and in your report, and the main session applies it. The names `design.md`
-adds after you finish are checked in `design:skeleton` before G2. `.claude/phase`, `.claude/change` and the other
+adds after you finish are checked in `design:skeleton` before the plan review. `.claude/phase`, `.claude/change` and the other
 state files are the main session's (the path guard allows you exactly what this stage allows).
 
 What is not yours to decide — stop that part, finish the rest, and put it in the report as a
