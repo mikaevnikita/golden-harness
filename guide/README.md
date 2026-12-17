@@ -73,7 +73,7 @@ From `template/.claude/gh/lanes.ini`. A lane is described by its stops and its s
 | large | 8 or more tasks, several waves | plan review, acceptance, interim demo (not an approval) | full cycle | waves | security, autotests and load yes |
 | chore | 1-3 tasks | acceptance | `/gh-chore`: the existing tests, build and lint green before the change (sealed guard), gate-task, review; no specs, design, RED or verify | iteratively | mutation 0; no security, autotests, load; no plan-checker |
 
-Any lane can add the contract and domain review: the start screen asks, and recommends it
+The small, medium and large lanes can add the contract and domain review: the start screen asks, and recommends it
 when the change adds or changes a public API or business rules about money or access. The
 start screen also lists the checks the lane turns on (security, UI tests through the
 browser, API autotests, load, mutation, parallel build), each with a recommendation; you
