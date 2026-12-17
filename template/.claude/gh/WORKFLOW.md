@@ -57,9 +57,13 @@ the PR).
 ## 1. Non-negotiable rules
 
 <!-- Rules 1-4 adapted from the Karpathy guidelines (MIT), .claude/gh/vendor/karpathy/ -->
-1. **Think before coding.** Never guess silently. State your assumptions; when a request has
-   more than one reading, name the readings and ask; when a simpler approach exists, say so
-   before doing the complex one. If something is unclear, stop and ask.
+1. **Think before coding.** State your assumptions; do not guess silently. Ask the owner when
+   the possible readings would build something different (behaviour, data, an error, a limit,
+   who may do what), or when the answer touches the contract, the plan, a threshold or the
+   stack: name the readings and ask. A smaller ambiguity, one a sensible builder settles
+   without changing what gets built, is a ruling: decide it and record it in
+   `notes/rulings.md` (*Rulings* below). When a simpler approach exists, say so before doing
+   the complex one.
 2. **Simplicity first.** The least code that solves the problem; nothing speculative. No clever
    or rarely used mechanisms: no monkey patching, metaclass magic, obscure library functions,
    exotic database features or undocumented behaviour. Prefer the boring way a reviewer
