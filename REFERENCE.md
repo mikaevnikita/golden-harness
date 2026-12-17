@@ -62,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/mikaevnikita/golden-harness/main/in
 
 It clones the newest release into `~/.golden-harness`, links the global skill `/gh-setup`
 into `~/.claude/skills/` and the command `golden-harness` into `~/.local/bin`. No repository
-is touched. A given release: `… | sh -s -- --ref v3.2.0`. Working on golden-harness itself:
+is touched. A given release: `… | sh -s -- --ref v3.2.1`. Working on golden-harness itself:
 `./install.sh --dev` from a checkout uses that checkout instead.
 
 | Command (terminal) | What it does |
