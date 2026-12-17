@@ -52,6 +52,15 @@ Commands (paths relative to --root, default the current directory):
                          with --verify also mutate and the approved stages' autotests / loadtests
                          (and securitytests when the change turned them on)
 
+  plugins [--change C]   switch the vendored plugins in the settings file (settings_file): the
+                         Trail of Bits security plugins (SECURITY_PLUGINS) on only while the
+                         security step can run — the change's stages.security (C, else
+                         .claude/change; its table, else its starting values), the recorded
+                         project default, or a fintech or crypto pack says yes; the plugins the workflow
+                         only reads by path (READ_BY_PATH_PLUGINS) always off. Prints
+                         `plugins: security on|off` and, when the file changed, that the owner
+                         types /reload-plugins (or starts a new session) before the security step
+
   contracts              the contract files under api/, one per line (any file there except a
                          README and dot files such as .gitkeep); gate-contract runs `contract`
                          only when there is one
@@ -121,6 +130,7 @@ Standard library only.
 """
 import argparse
 import configparser
+import json
 import os
 import re
 import sys
@@ -139,6 +149,14 @@ SECURITY_TESTS = "Security tests"
 DECISION_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?Decision(?:\*\*)?\s*:\s*(?:\*\*)?\s*"
                            r"(yes|no)\b(?:\*\*)?(.*)$", re.M | re.I)
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+# Enabled plugins put their skill, command and agent descriptions into every session, so the
+# security ones are on only while a security step can run (`plugins`); the others are read by
+# path from .claude/gh/vendor/ and stay off.
+SECURITY_PLUGINS = ("insecure-defaults@trailofbits-vendored", "sharp-edges@trailofbits-vendored",
+                    "static-analysis@trailofbits-vendored")
+READ_BY_PATH_PLUGINS = ("fp-check@trailofbits-vendored", "mattpocock@mattpocock-vendored")
+RELOAD_HINT = ("settings changed: the owner types /reload-plugins (or starts a new session) "
+               "before the security step")
 
 OWNER = {"owner.chat": "text", "owner.documents": "text", "owner.commits": "text",
          "owner.channel": ["plannotator", "terminal"]}
@@ -390,6 +408,45 @@ def security_problem(root, values, where):
         return (f"{where}: stages.security must be yes while a fintech or crypto rule pack "
                 f"is enabled ({', '.join(packs)})")
     return None
+
+
+def security_on(root, change=None):
+    """(on, why): whether a security step can run — a fintech or crypto pack, the project
+    default, or the change's stages.security (its table, else its starting values)."""
+    packs = security_required_by(root)
+    if packs:
+        return True, f"pack {', '.join(packs)}"
+    defaults, _, recorded = load(root)
+    if recorded and defaults["stages.security"] == "yes":
+        return True, "project default stages.security = yes"
+    change = change or active_change(root)
+    if not change or not os.path.isdir(os.path.join(root, CHANGES, change)):
+        return False, "no change with stages.security = yes"
+    rows = {k: v for k, v, _ in table(plan_text(root, change))}
+    value = rows.get("stages.security")
+    if value is None:
+        value = change_starts(root, change, lanes(root)[0], defaults)[0].get("stages.security")
+    if value == "yes":
+        return True, f"change {change}: stages.security = yes"
+    return False, f"change {change}: stages.security = {value or 'no'}"
+
+
+def sync_plugins(root, change=None):
+    """(on, why, changed): write the managed plugin switches into the settings file."""
+    on, why = security_on(root, change)
+    path = os.path.join(root, settings_file(root))
+    text = read(path)
+    data = json.loads(text) if text and text.strip() else {}
+    plugins = data.setdefault("enabledPlugins", {})
+    before = dict(plugins)
+    plugins.update({name: on for name in SECURITY_PLUGINS})
+    plugins.update({name: False for name in READ_BY_PATH_PLUGINS})
+    changed = plugins != before
+    if changed:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    return on, why, changed
 
 
 def project_components(root):
@@ -1063,7 +1120,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command",
                         choices=["check", "get", "env", "show", "stages", "table", "set", "record",
-                                 "stubs", "branch", "lane", "contracts"])
+                                 "stubs", "branch", "lane", "contracts", "plugins"])
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("args", nargs="*")
     parser.add_argument("--change")
@@ -1076,6 +1133,16 @@ def main(argv=None):
     if a.command == "contracts":
         for path in contract_files(a.root):
             print(path)
+        return 0
+    if a.command == "plugins":
+        try:
+            on, why, changed = sync_plugins(a.root, a.change)
+        except (configparser.Error, ValueError) as e:
+            print(f"gh-quality: cannot switch the plugins: {e}")
+            return 1
+        print(f"plugins: security {'on' if on else 'off'} ({why})")
+        if changed:
+            print(f"plugins: {RELOAD_HINT}")
         return 0
     if a.command == "lane":
         try:

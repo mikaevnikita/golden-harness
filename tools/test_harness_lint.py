@@ -68,6 +68,15 @@ class HarnessLintTests(unittest.TestCase):
         self.assertIn("frontmatter has no `description`", problems)
         self.assertIn("lines, more than 500", problems)
 
+    def test_long_descriptions_are_reported(self):
+        self.write(".claude/skills/gh-build/SKILL.md",
+                   "---\nname: gh-build\ndescription: " + "x" * 251 + "\n---\n`implementer` `reviewer`\n")
+        self.write(".claude/agents/reviewer.md", AGENT.format(n="reviewer").replace(
+            "description: d", "description: " + "y" * 201))
+        problems = "\n".join(self.lint())
+        self.assertIn("SKILL.md: description has 251 characters, more than 250", problems)
+        self.assertIn("reviewer.md: description has 201 characters, more than 200", problems)
+
     def test_missing_path_is_reported_but_placeholders_and_runtime_files_are_not(self):
         self.write(".claude/gh/WORKFLOW.md",
                    "`/gh-build` reads `.claude/gh/profiles/<profile>.md`, `.claude/change`,\n"
@@ -79,6 +88,17 @@ class HarnessLintTests(unittest.TestCase):
             ".claude/gh/WORKFLOW.md:3: `.claude/gh/vendor/nobody/SKILL.md` does not exist",
             ".claude/gh/WORKFLOW.md:3: `.claude/gh/rules/web/none.md` does not exist",
         ]))
+
+    def test_paths_in_profile_sections_kit_parts_and_skill_references_are_checked(self):
+        self.write(".claude/gh/profiles/web/test-levels.md", "See `.claude/gh/gone-1.md`.\n")
+        self.write(".claude/gh/security-kits/run.md", "See `.claude/gh/gone-2.md`.\n")
+        self.write(".claude/skills/gh-build/SKILL.md", SKILL.format(n="gh-build"))
+        self.write(".claude/skills/gh-build/extra.md", "See `.claude/gh/gone-3.md`.\n")
+        self.assertEqual(sorted(self.lint()), [
+            ".claude/gh/profiles/web/test-levels.md:1: `.claude/gh/gone-1.md` does not exist",
+            ".claude/gh/security-kits/run.md:1: `.claude/gh/gone-2.md` does not exist",
+            ".claude/skills/gh-build/extra.md:1: `.claude/gh/gone-3.md` does not exist",
+        ])
 
     def test_missing_schema_file_is_reported(self):
         self.write(".claude/gh/WORKFLOW.md", "`/gh-build`: `openspec/schemas/tdd-clean/schema.yaml`.\n")
@@ -111,6 +131,14 @@ class HarnessLintTests(unittest.TestCase):
         self.assertEqual(self.lint(), [])
         self.write(".claude/agents/reviewer.md", body.format(n="reviewer", t="Read, Skill", s=""))
         self.assertEqual(self.lint(), [])
+
+    def test_skill_of_a_plugin_that_is_off_is_reported(self):
+        self.write(".claude/settings.json", json.dumps({"enabledPlugins": {"mattpocock@m": False}}))
+        self.write(".claude/skills/gh-fix/SKILL.md",
+                   SKILL.format(n="gh-fix") + "Use the `mattpocock:diagnosing-bugs` skill.\n")
+        self.assertEqual(self.lint(), [".claude/skills/gh-fix/SKILL.md: names skill "
+                                       "`mattpocock:diagnosing-bugs` of a plugin that is off "
+                                       "(read its SKILL.md by path)"])
 
     def test_makefile_script_that_does_not_exist_is_reported(self):
         self.write(".claude/gh/gh.mk", "# .claude/gh/old.py in a comment is fine\nx:\n\t.claude/gh/scripts/y.py\n")

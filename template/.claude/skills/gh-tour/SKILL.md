@@ -1,6 +1,6 @@
 ---
 name: gh-tour
-description: A guided tour of the whole project, one component or one area (payments, web, the API) for a chosen reader - a new developer, a reviewer, or the owner without code depth. Researches each component in parallel, then writes one file in docs/explain/ - a layer map as a Mermaid diagram, a reading order from the domain outward, the main business flows step by step with file:line, terms, where to change what, pitfalls. Records the commit; run again on the same scope, it refreshes only what changed since. Read-only, any stage. Takes what to tour as free text; for one question about how something works use /gh-explain.
+description: A guided tour of the project, a component or an area for a chosen reader - layer map, reading order, main flows with file:line, where to change what. One file in docs/explain/, refreshed on rerun. Read-only, any stage.
 argument-hint: "[what to tour: a component, an area, or nothing for the whole project]"
 disable-model-invocation: true
 ---
@@ -58,8 +58,7 @@ or sub-area; at most 6), started in one message, the Agent tool's `model` =
 `python3 -I .claude/gh/scripts/gh_models.py get explore-model`. Not the built-in `Explore`:
 it cannot write its notes file. Each brief is narrow and names only paths:
 
-- the component (name, paths), its profile (`.claude/gh/profiles/<profile>.md` →
-  *Architecture*: the layer table), the reader, the documents language;
+- the component (name, paths), its profile (`.claude/gh/profiles/<profile>/architecture.md`: the layer table), the reader, the documents language;
 - the sources to use when present, before the code: `openspec/specs/` (scenarios name the
   business flows), `openspec/architecture.md`, `openspec/adr/`, `openspec/glossary.md` (the
   words to use); then the code and tests, and `git log` of the key files;

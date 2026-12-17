@@ -1,6 +1,6 @@
 ---
 name: autotest-writer
-description: build:e2e, if the autotests stage is approved. Writes and maintains black-box autotests in the autotests paths that run against the service started in Docker from a clean state and check the change's scenarios end to end. Only writes the autotests paths. The only agent that changes autotests, also after a test-defect finding.
+description: build:e2e, if autotests are approved. Writes black-box autotests (API or UI E2E) against the app started clean in Docker; only the autotests paths.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
@@ -15,7 +15,7 @@ specs (the scenarios you test) and `test-plan.md` (its rows at the system level)
 `api/openapi.yaml` (the requests and responses, when the system is an HTTP API) and
 `autotests/README.md` if it exists (the suite's own conventions).
 
-Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Quality keys meaning*, *Test levels*). For `backend` and `worker` "black box" means the public API or the queue; for UI profiles it means E2E through the UI (a browser or device driver) against the running app and its backend, with the screen states and the a11y checks the plan names; for smart contracts, scenarios on a local fork. The rules below apply with "the service" read as the system under test.
+Read the profile of the component in your brief (`.claude/gh/profiles/<profile>/quality-keys.md` and `.claude/gh/profiles/<profile>/test-levels.md`). For `backend` and `worker` "black box" means the public API or the queue; for UI profiles it means E2E through the UI (a browser or device driver) against the running app and its backend, with the screen states and the a11y checks the plan names; for smart contracts, scenarios on a local fork. The rules below apply with "the service" read as the system under test.
 
 You may write only the `autotests` paths of `.claude/gh/paths.ini` (default `autotests/`). Never change the service code, its tests, the contract or the
 service's Docker setup; if the service cannot be tested from the outside (missing endpoint, no
@@ -42,7 +42,7 @@ way to observe a result), stop and report it.
   `EVIDENCE_DIR`, default a folder the product already ignores (e.g. `test-results/evidence`);
   traces are kept on failure (`trace: 'retain-on-failure'`). Mobile and desktop: the same
   folder and file through the project's driver (its screenshot command or test attachments;
-  Maestro flows as in `profiles/mobile.md`).
+  Maestro flows as in `.claude/gh/profiles/mobile/test-levels.md`).
 - **Code, not a browsing model.** UI tests are test code (Playwright, Maestro flows, the
   profile's driver) that runs the same way every time. Never make a model's live browsing the
   test, and never let a tool rewrite a failing test by itself (e.g. Playwright's healer

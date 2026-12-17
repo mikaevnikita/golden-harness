@@ -18,7 +18,8 @@ Colleagues get a clean PR that contains no workflow files.
 
 The core (stages, gates, TDD, specs with scenario IDs, review, traceability) is the same for
 every kind of project. Everything kind-specific lives in **profiles**
-(`.claude/gh/profiles/<kind>.md`: layers, stack slices, shape and design additions,
+(`.claude/gh/profiles/<kind>.md`, an index of one file per section in
+`.claude/gh/profiles/<kind>/`: layers, stack slices, shape and design additions,
 test levels, what the quality keys mean, observability, security, "Try it", release) and in
 opt-in **rule packs** (`.claude/gh/rules/`: `common/`, one folder per profile, `domain/fintech`
 and `domain/crypto`). A project lists its **components** in `.claude/gh/PROJECT.md` → *Components* (name,
@@ -174,12 +175,14 @@ The first `/gh-shape` asks which it is.
 │   ├── suppressions.txt      lint suppressions approved by an ADR
 │   ├── adr-format.md         our ADR lines on top of the vendored format: Status, Covers,
 │   │                         Stale when (new ADRs only)
-│   ├── profiles/             backend, worker, web, mobile, desktop, game, smart-contract
+│   ├── profiles/             backend, worker, web, mobile, desktop, game, smart-contract:
+│   │                         <kind>.md (index) + <kind>/ (one file per section)
 │   ├── rules/                opt-in rule packs (README.md: format, enabling, precedence):
 │   │                         common/, backend/, web/, mobile/, desktop/, game/,
 │   │                         smart-contract/, domain/fintech/, domain/crypto/
 │   ├── bootstrap.md          first /gh-shape; skeleton.md (new) and adopt.md (existing)
-│   ├── owner-gate.md         gate protocol; security-kits.md (opt-in security methods)
+│   ├── owner-gate.md         gate protocol; security-kits.md (opt-in security methods:
+│   │                         the catalogue; security-kits/ the part each step reads)
 │   ├── ci/                   ci.yml (project checks, copied with the skeleton)
 │   ├── scripts/              gh_install.py, gh_quality.py, gh_models.py, trace_check.py,
 │   │                         security_check.py, review_check.py (finding evidence and
@@ -246,9 +249,11 @@ version. For the `plannotator` owner channel you also need
    - the skeleton (new project) or the adoption (existing code) right after the first design;
    - tests, thresholds, stages, the TDD cycle and the work plan in `/gh-design` part 2 (the plan review).
      The first change's values become the project defaults.
-4. Check: `/plugin` lists the `trailofbits-vendored` and `mattpocock-vendored` marketplaces. If
-   the same plugins are also installed at user level, uninstall those copies so skill names do
-   not clash.
+4. Check: `/plugin` lists the `trailofbits-vendored` and `mattpocock-vendored` marketplaces. Their
+   plugins stay off (their descriptions would load into every session): the Trail of Bits
+   security plugins are turned on by `gh_quality.py plugins` once a change runs the security
+   step, then `/reload-plugins`. If the same plugins are also installed at user level,
+   uninstall those copies so skill names do not clash.
 
 ### A repository that already uses OpenSpec
 
@@ -426,7 +431,8 @@ engine file are kept as local changes and saved to the backup on update.
 
 - Rules for every project: `.claude/gh/WORKFLOW.md` (always loaded; keep it short) and the
   on-demand parts in `.claude/gh/workflow/`. Kind-specific rules: a profile in
-  `.claude/gh/profiles/` (the 12 sections of the existing ones). Rule packs: a file in
+  `.claude/gh/profiles/`: an index `<kind>.md` (*When*, the section files, *Default rule
+  packs*) and the 12 section files in `<kind>/`, named like the existing ones. Rule packs: a file in
   `.claude/gh/rules/<folder>/` with the four sections *Rules*, *Required tests* (`RT:` IDs),
   *Tooling*, *Review checklist* (`.claude/gh/rules/README.md`).
 - Stage procedures: `.claude/skills/gh-*/SKILL.md`. Gate protocol: `.claude/gh/owner-gate.md`.

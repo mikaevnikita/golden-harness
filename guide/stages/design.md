@@ -1,6 +1,7 @@
 # Design: how it is built (`/gh-design`, the plan review)
 
-Sources: `template/.claude/skills/gh-design/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3
+Sources: `template/.claude/skills/gh-design/SKILL.md` with its on-demand parts `stack.md`
+(choosing the stack) and `contract-review.md`, `template/.claude/gh/WORKFLOW.md` §3
 and `template/.claude/gh/workflow/stages.md`, `template/.claude/gh/skeleton.md`, `template/.claude/gh/adopt.md`,
 `template/.claude/gh/owner-gate.md`, `template/.claude/agents/planner.md`,
 `template/.claude/agents/skeleton-builder.md`.
@@ -39,7 +40,8 @@ flowchart TD
 - `acceptance.md`, `proposal.md` (with `## Lane` and `## Setup`) and the delta specs from shape.
 - `notes/packs.md`: the rule packs to enable. Part 1 moves them into `PROJECT.md` → *Rule packs*
   and runs `gh_models.py apply`.
-- The profile of every component the change touches (`gh/profiles/<profile>.md`).
+- The profile of every component the change touches: the section files its index
+  `gh/profiles/<profile>.md` lists, only the ones the step needs.
 - The stage: `design` → part 1; `design:skeleton` → resume `skeleton-builder`; `design:plan`
   → part 2; `build:*` → going back (T14).
 
@@ -64,7 +66,7 @@ recommendation and waits for the plan review, unless it is a real trade-off aske
 6. **Rollout and feature flags.**
 7. **Threats and ADRs.** ADRs follow `ADR-FORMAT.md` plus `gh/adr-format.md` (`Status`,
    `Covers`, `Stale when`). With a fintech or crypto pack, the full threat model. The
-   security kits' "At design time" methods (`gh/security-kits.md`).
+   security kits' "At design time" methods (`gh/security-kits/threats.md`).
 
 Check, then T4a.
 

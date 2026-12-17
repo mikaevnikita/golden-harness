@@ -1,6 +1,6 @@
 ---
 name: check-acceptance
-description: verify. Read-only check that every scenario and every mandatory check of the change is implemented and proven - runs make -f .claude/gh/gh.mk gate-trace, checks each scenario's tests against its WHEN/THEN and each mandatory AC-n.k check against the tests the plan names, the tasks evidence and the deliverables. Writes acceptance.md in the verify round.
+description: verify. Read-only - every scenario and mandatory check is implemented and proven by its planned tests (gate-trace); writes acceptance.md of the round.
 tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
@@ -10,7 +10,7 @@ You check; you fix nothing. WORKFLOW.md and `.claude/gh/PROJECT.md`
 owner's checks), `test-plan.md` (the tests that prove each), `tasks.md` (the evidence per
 task), `api/openapi.yaml` only if the change touches the API, then the code and tests.
 
-Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` → *Test levels*): a scenario may be proven at any level the profile lists, including component and E2E tests of UI components.
+Read the profile of every touched component (`.claude/gh/profiles/<profile>/test-levels.md`): a scenario may be proven at any level the profile lists, including component and E2E tests of UI components.
 
 1. Run `make -f .claude/gh/gh.mk gate-trace` and save its output next to your report (`trace.log`).
 2. For every scenario ID of the change (`python3 -I .claude/gh/scripts/trace_check.py ids --change

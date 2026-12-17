@@ -1,6 +1,6 @@
 ---
 name: plan-checker
-description: The builder check, run once right before the plan review (brief `plan`) - reads the change's proposal, acceptance criteria, delta specs, the interview record, design, test plan and plan as the engineer who must build from them without talking to their author; checks the criteria against the scenarios, the specs against the owner's interview answers, and that every mandatory check can be tested where the design and plan put it; sorts each finding into what the documents settle and what only the owner can answer. Off in lanes with plan_checker = off (bug, small). The rulings check (brief `rulings`, before acceptance) finds rulings that were in fact the owner's call. Read-only.
+description: Builder check before the plan review (brief plan) - can an engineer build and test from the change's documents alone? Brief rulings - rulings that were the owner's call. Read-only.
 tools: Read, Grep, Glob
 disallowedTools: Agent
 model: inherit
@@ -18,7 +18,7 @@ Read `openspec/glossary.md` (the project's words), the change's `proposal.md`, `
 delta specs (`openspec/changes/<change>/specs/`), the interview record `notes/interview.md`
 (what the owner said), `design.md` (the signatures, the contract files it names),
 `test-plan.md`, `plan.md` and `tasks.md`, and only what they point to. Read the profile of
-every component the change touches (`.claude/gh/profiles/<profile>.md` → *Shape additions*): a
+every component the change touches (`.claude/gh/profiles/<profile>/shape-additions.md`): a
 missing flow, screen state, wireframe or GDD section the profile asks for is a finding too.
 
 Look for:

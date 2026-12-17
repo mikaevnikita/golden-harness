@@ -1,6 +1,6 @@
 ---
 name: check-perf
-description: verify, if the load stage is approved. Runs the load scenarios on the production-like topology with the invariant check and compares the results with the perf requirements' numbers. Changes nothing. Writes perf.md in the verify round.
+description: verify, if load is approved. Runs the load scenarios with the invariant check against the perf numbers; writes perf.md. Changes nothing.
 tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
@@ -9,7 +9,7 @@ You run and report; you fix nothing. `.claude/gh/PROJECT.md` (*Load tests*) is
 already in your context. Read `loadtests/README.md` (how the suite runs) and the perf
 requirements in the change's delta specs (the targets you compare with).
 
-The profile named in your brief says what the load stage means (`.claude/gh/profiles/<profile>.md` → *Quality keys meaning*): load on the topology for `backend` and `worker`, the performance budgets for UI, game and smart-contract components; report each budget like a perf requirement (target, measured, PASS or FAIL).
+The profile named in your brief says what the load stage means (`.claude/gh/profiles/<profile>/quality-keys.md`): load on the topology for `backend` and `worker`, the performance budgets for UI, game and smart-contract components; report each budget like a perf requirement (target, measured, PASS or FAIL).
 
 1. Bring up the topology with the Compose project name from your brief, seed, run every
    scenario with its full profile and the invariant check after each (`COMPOSE_PROJECT_NAME=<name> GH_COMPOSE_LOGS=<round dir>/services.log make -f .claude/gh/gh.mk gate-loadtests`, which tears the topology down afterwards, pass or fail). Save

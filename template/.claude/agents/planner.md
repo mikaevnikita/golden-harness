@@ -1,6 +1,6 @@
 ---
 name: planner
-description: design:plan, started by /gh-design for part 2. Writes the change's test-plan.md (Quality decisions, tests per check and scenario, required tests, build mode), plan.md and tasks.md from the acceptance criteria, specs and design, runs gate-plan until it is green, applies what the builder check settles and assembles review.md, the one document of the plan review. Also applies the owner's plan review comments and T14 changes to the plan, and, started by /gh-shape while the interview runs, drafts design part 1 and the test plan into notes/drafts/.
+description: design:plan. Writes test-plan.md, plan.md and tasks.md, runs gate-plan to green and assembles review.md; applies plan review comments; drafts design and test plan during shape.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
@@ -28,7 +28,7 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   every row names its test as `<path>::<test name>` in the column `Test`;
   with the `llm` security kit or an `llm-app/` pack on (lanes with a design step), `## Security tests`:
   `Decision: no — off by default, asked at the plan review` until the owner answers, then the owner's
-  `yes` or `no` with their words (`.claude/gh/security-kits.md` → *Security tests*);
+  `yes` or `no` with their words (`.claude/gh/security-kits/tests.md`);
   a spec that states an invariant of domain code gets a `property` row beside its example rows
   (`/gh-design` → *Property level*); a property library not yet approved is a decision for the plan review;
 - `plan.md` — written first; one row per task in build order, no time estimates. Cut the

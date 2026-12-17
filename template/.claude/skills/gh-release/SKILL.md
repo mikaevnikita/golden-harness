@@ -1,6 +1,6 @@
 ---
 name: gh-release
-description: Stage release - merge the design delta into the living docs, README and CHANGELOG, run gate-release on the change's branch (nothing of the workflow, no secrets, no workflow words, builds clean), prepare the Try-it commands, write the one commit and a short PR description, squash the branch into that commit. Ends at acceptance, the owner's last stop; archive, push and PR only after approval.
+description: Stage release - living docs, README and CHANGELOG, gate-release on the change's branch, Try-it commands, a short PR text, the branch squashed into one commit. Ends at acceptance; archive, push and PR only after approval.
 disable-model-invocation: true
 ---
 
@@ -69,8 +69,7 @@ written in (`.claude/gh/defaults.ini`).
    workflow word → reword the product file (or a line in `.claude/gh/traces-allow.txt` for a
    real false positive, e.g. "account owner" in the domain); a secret → out of the code. Never
    loosen the exclusions to pass.
-3. **Try it** — what the profile of each touched component says (`.claude/gh/profiles/<profile>.md`
-   → *Try it / Demo*), from the change's branch, built from `.claude/gh/PROJECT.md` →
+3. **Try it** — what the profile of each touched component says (`.claude/gh/profiles/<profile>/try-it.md`), from the change's branch, built from `.claude/gh/PROJECT.md` →
    *Commands*: `backend` / `worker` — 2–5 commands (start, one request or job per new
    behaviour with the expected answer, stop); UI profiles — the start command and URL (or the
    build to install) plus **screenshots or a short video of each new flow**, saved in
@@ -102,12 +101,11 @@ written in (`.claude/gh/defaults.ini`).
      Code's attribution off; keep it off even if the session suggests otherwise, unless the
      owner turned it on).
    **smart-contract, before a mainnet deployment:** the external audit is required
-   (`profiles/smart-contract.md` → *Release*). Ask the owner with `AskUserQuestion` whether the
+   (`.claude/gh/profiles/smart-contract/release.md`). Ask the owner with `AskUserQuestion` whether the
    audit is done, and record the audit report's path (and its findings' status) in `pr.md`;
    without it the change ships to testnet only and the card says so. When the audit is not
    done yet, prepare it: `docs/release/<change>/audit-package.md` for the auditors, from the
-   `audit-prep-assistant` checklist (`.claude/gh/security-kits.md` → `smart-contracts`, *At
-   release*), linked on the card; it only informs, any code change it calls for goes through
+   `audit-prep-assistant` checklist (`.claude/gh/security-kits/release.md`), linked on the card; it only informs, any code change it calls for goes through
    `/gh-fix`.
 
 5. **Squash** — the branch becomes the one commit of `pr.md`, with no other commit and nothing

@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). The start screen: the owner says in a few words what they want; the agent proposes a lane (bug, small, medium, large, chore or the team's own, with its stops and size in plain words) and a setup list with a recommendation each (security check, UI tests through the browser, API autotests, load tests, mutation testing, parallel build, a separate contract and domain review), recorded in proposal.md ## Setup. Then the grill-with-docs interview (the method read from the vendored files) over a tree of the business entities and their lifecycles, with the business edge cases of every requirement (with proposed answers), and a second pass over non-functional requirements, technical edge cases, the enabled packs and the profile's additions; every round offers "Enough questions - decide the rest yourself", and the rest is assumed and listed in acceptance.md. proposal.md, acceptance.md (acceptance criteria in plain words with their checks, the mandatory ones marked), delta specs whose scenarios name their criteria and openspec/glossary.md are written as the interview goes. Ends with one question, "here is what I understood, right?" (not an approval); after the machine checks the change moves on to design by itself.
+description: Stage shape - start a change and work out WHAT and WHY - lane and setup, then the interview over the business entities, edge cases and non-functional needs; writes proposal, acceptance criteria and delta specs. First run sets the repository up.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -70,7 +70,7 @@ settled. The end of the interview only completes them.
 Read `.claude/gh/PROJECT.md`, the task, `openspec/glossary.md`, `openspec/adr/`, the living specs
 (`openspec list --specs`, `openspec/specs/`) and the code the change touches. Name the
 components the change touches (`.claude/gh/PROJECT.md` → *Components*) and **read the profile of each**
-(`.claude/gh/profiles/<profile>.md` → *Shape additions*): it adds what shape must produce for
+(`.claude/gh/profiles/<profile>/shape-additions.md`): it adds what shape must produce for
 that kind (section 2). What they already
 answer is not asked: state it with where you saw it.
 
@@ -86,9 +86,8 @@ a compaction), from `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/`:
 a design tree worked in rounds of its frontier) and `domain-modeling/SKILL.md` (challenge
 terms against the glossary, sharpen fuzzy words, concrete scenarios, check the owner's words
 against the code, ADRs only on its three criteria). Read the files rather than calling the
-Skill tool: the model cannot invoke `grill-with-docs` (`disable-model-invocation`), and
-`grilling` and `domain-modeling` are invocable only while the vendored plugin is enabled and
-loaded; the files are always there. Follow them, with these adaptations, which win where they
+Skill tool: the vendored plugin is off (its descriptions would sit in every session), and the
+files are always there. Follow them, with these adaptations, which win where they
 differ:
 - **Format.** A round is not printed as `grilling`'s numbered ❓/➡️ list: it goes out as
   `AskUserQuestion` calls of up to 4 questions each, one call after another, your recommended
@@ -204,7 +203,7 @@ First the packs, because their rules become questions of this pass:
   (`multiSelect`, each option: the pack and what it guards; `tool-permissions` only when the
   model can call tools or act). After "yes" their `@rules/<path>.md` lines go to `notes/packs.md`, like
   domain packs.
-- **Security kits**: read `.claude/gh/security-kits.md` and match each kit's *Propose when*
+- **Security kits**: read the catalogue `.claude/gh/security-kits.md` and match each kit's *Propose when*
   against the requirements, the components' profiles and the domain packs. Propose the matching
   kits not yet in `.claude/gh/PROJECT.md` → *Security kits* in one `AskUserQuestion` (`multiSelect`, each
   option: the kit, what it adds, why this task needs it; nothing matches → no question). After
@@ -262,16 +261,8 @@ under `## Not needed` in `proposal.md` with the reason. Nothing stays silent.
 
 ## 2a. Profile artefacts
 
-From the answers of the second pass, for each touched component, still WHAT and WHY only:
-- **UI components** (`web`, `mobile`, `desktop`): **low-fi wireframes**, one plain HTML file
-  per screen in
-  `openspec/changes/<name>/notes/wireframes/<screen>.html` (boxes, labels, real text, every
-  state reachable). They are shown at the plan review with the specs. A wireframe shows what is on the
-  screen and what the user can do, never a visual design or a technology.
-- **game**: a short game design document in `openspec/changes/<name>/notes/gdd.md` (the core
-  loop, the goal, controls, what the player sees and feels, win and lose) — the first change
-  writes it, later changes amend it. Game feel that needs playing is marked for the playtest
-  checkpoint.
+When the change touches a UI component (`web`, `mobile`, `desktop`) or a `game`, read
+`.claude/skills/gh-shape/profile-artefacts.md` (wireframes, the game design document).
 
 ## 3. Start screen: lane and setup
 

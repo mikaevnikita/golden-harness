@@ -6,7 +6,7 @@
 
 ## Design by layer
 <!-- The layers below are the backend profile's. For other components use the layer table of
-their profile (.claude/gh/profiles/<profile>.md -> Architecture) and its design topics (e.g.
+their profile (.claude/gh/profiles/<profile>/architecture.md) and its design topics (e.g.
 design system, screens, prototype link for UI). With several components, one subsection per
 component. -->
 

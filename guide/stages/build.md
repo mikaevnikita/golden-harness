@@ -113,7 +113,8 @@ Candidates go to `security-candidates-<n>.md` from:
 2. `/static-analysis:semgrep-scan`;
 3. the `sharp-edges` skill;
 4. `security-auditor` (proven candidates only);
-5. the approved kits and the baseline kit (`gh/security-kits.md`).
+5. the approved kits and the baseline kit (steps in `gh/security-kits/run.md`; the catalogue
+   `gh/security-kits.md` says what each kit is).
 
 Each candidate is verified with the fp-check method read from `.claude/gh/vendor/`: standard,
 or deep with a fintech or crypto pack. On the deep route, phases 1, 2 and 4 may run as

@@ -121,11 +121,11 @@
     }
   },
   "enabledPlugins": {
-    "insecure-defaults@trailofbits-vendored": true,
-    "sharp-edges@trailofbits-vendored": true,
+    "insecure-defaults@trailofbits-vendored": false,
+    "sharp-edges@trailofbits-vendored": false,
     "fp-check@trailofbits-vendored": false,
-    "static-analysis@trailofbits-vendored": true,
-    "mattpocock@mattpocock-vendored": true
+    "static-analysis@trailofbits-vendored": false,
+    "mattpocock@mattpocock-vendored": false
   },
   "attribution": {
     "commit": "",

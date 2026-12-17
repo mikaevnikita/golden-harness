@@ -1,6 +1,7 @@
 # Shape: what and why (`/gh-shape`, no stop)
 
-Sources: `template/.claude/skills/gh-shape/SKILL.md`, `template/.claude/gh/workflow/stages.md`,
+Sources: `template/.claude/skills/gh-shape/SKILL.md` with its on-demand part
+`profile-artefacts.md`, `template/.claude/gh/workflow/stages.md`,
 `template/.claude/gh/owner-gate.md`, `template/.claude/gh/bootstrap.md`,
 `template/.claude/gh/lanes.ini`.
 

@@ -1,6 +1,6 @@
 ---
 name: securitytest-writer
-description: build:e2e, only in a change whose test-plan.md ## Security tests has the owner's `Decision: yes` (an LLM feature). Writes black-box prompt-injection security tests in the securitytests paths that run against the app started locally in Docker, as regression tests, and reports which input surfaces, attack intents and defence layers they cover. Only writes the securitytests paths. Never targets an external or production system.
+description: build:e2e, only after the owner's yes to security tests (LLM feature). Writes prompt-injection tests against the app started locally; only the securitytests paths.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit

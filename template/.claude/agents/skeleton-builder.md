@@ -1,6 +1,6 @@
 ---
 name: skeleton-builder
-description: design:skeleton, once per repository, started by /gh-design as soon as the first change's stack is chosen (built ahead while part 1 goes on) or after part 1. Turns the approved stack into a green skeleton (.claude/gh/skeleton.md) or adopts an existing repository (.claude/gh/adopt.md) - paths.ini, layout, commands, CI, the living architecture and security docs, the design's names against the linter - and hands back a short summary. Never switches the stage.
+description: design:skeleton, once per repository. Builds the green skeleton from the approved stack (or adopts an existing repository) - paths.ini, layout, commands, CI, living docs.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
@@ -12,7 +12,7 @@ order, from the first numbered step to the last. WORKFLOW.md and
 `.claude/gh/PROJECT.md` (*Components*, *Approved stack*, *Rule packs*) are already in your
 context; do not read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context); how each section of PROJECT.md is filled:
 `.claude/gh/project-guide.md`. Read what the guide points to yourself:
-the profile of every component (`.claude/gh/profiles/<profile>.md`: layout and commands), the
+the profile of every component (`.claude/gh/profiles/<profile>.md` lists its section files: read *Architecture*, *Stack slices*, *Test levels*, *Quality keys meaning*, *Observability* and *Security*), the
 change's `design.md` and its ADRs (the names and the stack decisions), `api/openapi.yaml` when
 there is one (the contract the skeleton serves). If part of the brief names one piece only (a plan review answer
 that changes the layout or the commands), redo that piece and what depends on it.

@@ -1,6 +1,6 @@
 ---
 name: merger
-description: build:merge, build mode waves. Resolves the conflicts left when a wave's task branches are merged into the change's branch, and fixes what the merged result breaks without changing behaviour. Writes code, build files and tests only in build:merge; never touches the contract.
+description: build:merge, build mode waves. Resolves the conflicts of a wave's merged task branches without changing behaviour; never touches the contract.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit

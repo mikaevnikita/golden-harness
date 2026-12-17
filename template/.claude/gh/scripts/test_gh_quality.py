@@ -668,6 +668,54 @@ class UiAutotestsTest(unittest.TestCase):
         self.assertEqual(self.run_cmd("get", "stages.autotests")[1], "no")
 
 
+class PluginsTest(unittest.TestCase):
+    """`plugins`: the security plugins follow stages.security, the read-by-path ones stay off."""
+    write, run_cmd, plan = QualityTest.write, QualityTest.run_cmd, QualityTest.plan
+
+    def setUp(self):
+        QualityTest.setUp(self)
+        self.write(gh_quality.INSTALL_FILE, "[install]\nmode = local\n")
+        self.write(".claude/settings.local.json",
+                   '{"enabledPlugins": {"sharp-edges@trailofbits-vendored": true, '
+                   '"mattpocock@mattpocock-vendored": true, "other@elsewhere": true}}')
+
+    def plugins(self):
+        import json
+        with open(os.path.join(self.root, ".claude/settings.local.json"), encoding="utf-8") as f:
+            return json.load(f)["enabledPlugins"]
+
+    def test_off_without_security_and_read_by_path_plugins_off(self):
+        code, out = self.run_cmd("plugins")
+        self.assertEqual(code, 0)
+        self.assertIn("plugins: security off", out)
+        self.assertIn("/reload-plugins", out)
+        found = self.plugins()
+        for name in gh_quality.SECURITY_PLUGINS + gh_quality.READ_BY_PATH_PLUGINS:
+            self.assertFalse(found[name], name)
+        self.assertTrue(found["other@elsewhere"])
+        self.assertNotIn("/reload-plugins", self.run_cmd("plugins")[1])
+
+    def test_on_when_the_change_decides_security(self):
+        self.plan(FULL.replace("| stages.security | no | internal tool |",
+                               "| stages.security | yes | money |"))
+        code, out = self.run_cmd("plugins", "--change", "ch")
+        self.assertEqual(code, 0)
+        self.assertIn("security on (change ch", out)
+        self.assertTrue(all(self.plugins()[n] for n in gh_quality.SECURITY_PLUGINS))
+
+    def test_on_from_the_start_screen_before_the_test_plan(self):
+        self.write("openspec/changes/ch/proposal.md",
+                   "## Setup\n\n| Key | Value | Why |\n|---|---|---|\n"
+                   "| stages.security | yes | access |\n")
+        self.write(".claude/change", "ch\n")
+        self.assertIn("security on", self.run_cmd("plugins")[1])
+
+    def test_on_with_a_fintech_pack(self):
+        self.write(gh_quality.PROJECT_FILE,
+                   "## Rule packs\n\n@rules/domain/fintech/money-ledger.md\n")
+        self.assertIn("security on (pack domain/fintech/money-ledger)", self.run_cmd("plugins")[1])
+
+
 class InstalledFilesTest(unittest.TestCase):
     """The tests pass in a project whose defaults.ini is recorded and commands.mk is filled."""
 

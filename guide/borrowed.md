@@ -6,7 +6,8 @@ It is built only from these files:
 
 - `template/.claude/THIRD_PARTY.md`
 - `template/.claude/gh/vendor/*/NOTICE.md` and `template/.claude/gh/vendor/SOURCES.json`
-- `template/.claude/gh/security-kits.md`
+- `template/.claude/gh/security-kits.md` (the catalogue) and its per-step parts in
+  `template/.claude/gh/security-kits/`
 - the skills in `template/.claude/skills/` and the agents in `template/.claude/agents/`
 
 Paths in the tables are relative to `template/.claude/gh/vendor/`, unless they start with
@@ -20,6 +21,8 @@ this page (`tools/vendor_usage.py`).
 How the workflow uses a vendored unit:
 
 - **Enabled plugin**: Claude Code loads the plugin. The workflow calls its command or skill.
+  An enabled plugin puts its descriptions into every session, so only the security plugins
+  below are ever on, and only while a security step can run (`gh_quality.py plugins`).
 - **Read as a method**: the plugin is not enabled. A skill or agent reads the file and follows
   its steps. Frontmatter, tool grants, agents and hooks in it have no effect
   (`security-kits.md`, top).
@@ -33,16 +36,17 @@ Licence: MIT (`mattpocock/LICENSE`).
 Folder: `mattpocock/`. The skill files are unchanged. Only the packaging
 (`.claude-plugin/marketplace.json`, `plugins/mattpocock/.claude-plugin/plugin.json`) and
 `NOTICE.md` are ours (`mattpocock/NOTICE.md`).
-The plugin is enabled as `mattpocock@mattpocock-vendored` (`template/.claude/settings.json`).
+The plugin is registered as `mattpocock@mattpocock-vendored` but off
+(`template/.claude/settings.json`): every skill reads these files by path.
 
 | Unit | What we take | Where it is used | As-is or adapted | Licence |
 |---|---|---|---|---|
 | `mattpocock/skills/grilling` | the design tree worked in rounds of its frontier (only questions whose premises are decided), a recommended answer each, facts looked up not asked, done when the frontier is empty and the owner confirms | shape interview: `skills/gh-shape` §1 reads the file with Read; `gh/owner-gate.md` §0 | adapted: the numbered ❓/➡️ round becomes `AskUserQuestion` calls of up to 4; a lane may cap the rounds, the rest goes to `acceptance.md` → `## Assumed for you` | MIT |
 | `mattpocock/skills/grill-with-docs` | the interview that checks answers against the docs (joins `grilling` and `domain-modeling`) | shape interview: `skills/gh-shape` §1 reads it with Read (it has `disable-model-invocation`), `gh/workflow/stages.md` table | as-is (read, not invoked) | MIT |
 | `mattpocock/skills/domain-modeling` | glossary format (`GLOSSARY-FORMAT.md`) and ADR format (`ADR-FORMAT.md`) | shape (glossary), design part 1 item 7 (ADRs): `skills/gh-shape`, `skills/gh-design`, `gh/WORKFLOW.md` intro, `gh/adr-format.md` | as-is; `gh/adr-format.md` adds our `Status`, `Covers`, `Stale when` lines | MIT |
-| `mattpocock/skills/diagnosing-bugs` | reproduce, then find the root cause | bug lane diagnosis and the verify triage: `skills/gh-fix` A.2 and B.1 | as-is (enabled skill) | MIT |
-| `mattpocock/skills/tdd` | what makes a good test; test at agreed seams | build:red: `agents/test-writer.md` ("Use the `mattpocock:tdd` skill"); `gh/WORKFLOW.md` §3 | as-is (enabled skill) | MIT |
-| `mattpocock/skills/codebase-design` | vocabulary for modules, interfaces, depth, seams | design part 1: `skills/gh-design` (intro); `gh/WORKFLOW.md` §2 code rules | as-is, used as a reference, not a session | MIT |
+| `mattpocock/skills/diagnosing-bugs` | reproduce, then find the root cause | bug lane diagnosis and the verify triage: `skills/gh-fix` A.2 and B.1 read it with Read | as-is (read, not invoked) | MIT |
+| `mattpocock/skills/tdd` | what makes a good test; test at agreed seams | build:red: `agents/test-writer.md` reads `tests.md` (and `mocking.md` when a test needs a fake); `gh/WORKFLOW.md` §3 is the policy | as-is (read, not invoked) | MIT |
+| `mattpocock/skills/codebase-design` | vocabulary for modules, interfaces, depth, seams | design part 1: `skills/gh-design` (intro) reads it with Read; `gh/WORKFLOW.md` §2 code rules | as-is, used as a reference, not a session | MIT |
 | `mattpocock/reference/code-review` | the review approach | build:review: `agents/reviewer.md` reads `reference/code-review/SKILL.md` | adapted: not enabled, because upstream needs an issue tracker | MIT |
 | `mattpocock/reference/to-tickets` | step 3: tracer-bullet vertical slices, blocking edges, the two questions (granularity, blocking edges) | design part 2: `skills/gh-design`, `agents/planner.md`, the `tdd-clean` schema; asked at the plan review | adapted: not enabled; its tracker publishing is not used, `tasks.md` is the list | MIT |
 | `mattpocock/reference/wait-what` | context first, then Simplified Technical English; the re-pitch when an answer did not land | `/gh-explain` §3 and §4 (`skills/gh-explain`) | adapted: not enabled | MIT |
@@ -73,7 +77,10 @@ The files are unchanged, except that the upstream `tests/` folders are left out.
 ### Enabled plugins: insecure-defaults, sharp-edges, static-analysis
 
 These run in build:review, in the security step, when `stages.security = yes`
-(`skills/gh-build` §3). They are the baseline kit (`security-kits.md` → `baseline`).
+(`skills/gh-build` §3). They are off in `template/.claude/settings.json`;
+`gh_quality.py plugins` turns them on when the change, the recorded project default or a
+fintech or crypto pack says `stages.security = yes` (run by the installer, after the plan
+review and before the security step), and the owner types `/reload-plugins`. They are the baseline kit (`security-kits.md` → `baseline`).
 
 | Unit | What we take | Where it is used | As-is or adapted | Licence |
 |---|---|---|---|---|
@@ -84,7 +91,7 @@ These run in build:review, in the security step, when `stages.security = yes`
 | `sharp-edges/agents/sharp-edges-analyzer.md` | the plugin's analyzer agent | loaded with the plugin; our files name only the skill | as-is | CC-BY-SA-4.0 |
 | `static-analysis/workflows/semgrep-scan.js` | `/static-analysis:semgrep-scan`, mode `important-only` | security step item 2 (`skills/gh-build` §3); `gh/rules/backend/http-api.md` *Tooling* | as-is (enabled plugin) | CC-BY-SA-4.0 |
 | `static-analysis/skills/semgrep` | the Semgrep skill the scan workflow reads | used by the workflow above | as-is | CC-BY-SA-4.0 |
-| `static-analysis/skills/codeql` | the CodeQL method | in place of Semgrep, only when CodeQL is in *Approved stack* (`security-kits.md` → `baseline`) | read as a method; its pack-install, download and data-extension steps are skipped | CC-BY-SA-4.0 |
+| `static-analysis/skills/codeql` | the CodeQL method | in place of Semgrep, only when CodeQL is in *Approved stack* (`security-kits/run.md` → `baseline`) | read as a method; its pack-install, download and data-extension steps are skipped | CC-BY-SA-4.0 |
 | `static-analysis/workflows/codeql-build.js` | the plugin's CodeQL workflow | loaded with the plugin; when approved, CodeQL follows `skills/codeql/SKILL.md` instead | as-is, not called | CC-BY-SA-4.0 |
 | `static-analysis/skills/sarif-parsing` | SARIF parsing | loaded with the plugin; our files do not call it | as-is, not called | CC-BY-SA-4.0 |
 
@@ -166,7 +173,7 @@ Not enabled as plugins. The security kits read their skills and plays as a metho
 | `code-security-skills/data/fiasse` | SSEM attributes | design time checklist | read as data | CC BY-SA 4.0 |
 | `code-security-skills/skills/securability-engineering-review` | the same SSEM checklist | design time | read as a checklist only, no 0–10 scores | CC-BY-4.0 |
 | `code-security-skills/plays/securability-engineering-review.md` | the scored play | not followed (no scores) | kept unchanged | CC-BY-4.0 |
-| `code-security-skills/skills/securability-engineering` | securable code generation | not used: it generates code (`security-kits.md`, *At design time*) | kept unchanged | CC-BY-4.0 |
+| `code-security-skills/skills/securability-engineering` | securable code generation | not used: it generates code (`security-kits/threats.md`) | kept unchanged | CC-BY-4.0 |
 | `code-security-skills/plays/securable-generation.md` | the play for the skill above | not used | kept unchanged | CC-BY-4.0 |
 | `code-security-skills/templates/finding.md` | finding layout | not named by our files; our candidates follow `gh/scripts/security_check.py` | kept unchanged | CC-BY-4.0 |
 | `code-security-skills/templates/report.md` | report layout | not used: kit reports are `kit-<id>-<n>.md` | kept unchanged | CC-BY-4.0 |
@@ -190,7 +197,7 @@ Not enabled as plugins. The security kits read their skills and plays as a metho
 | `ai-security-skills/plays/mcp-server-review.md` | its play | the kit names the skill only | kept unchanged | CC-BY-4.0 |
 | `ai-security-skills/skills/ai-security-verification` | OWASP AISVS categories | `llm` kit: a status table in `kit-llm-<n>.md`; auditor reads the touched categories | read as a method; training, red-team and runtime tests skipped | CC-BY-4.0 |
 | `ai-security-skills/plays/ai-security-verification.md` | the play for the skill above | `llm` kit | read as a method | CC-BY-4.0 |
-| `ai-security-skills/skills/multi-agentic-threat-model` | MAESTRO threat model | design time, two or more agents (`security-kits.md`, *At design time*) | read as a checklist | CC-BY-4.0 |
+| `ai-security-skills/skills/multi-agentic-threat-model` | MAESTRO threat model | design time, two or more agents (`security-kits/threats.md`) | read as a checklist | CC-BY-4.0 |
 | `ai-security-skills/plays/multi-agentic-threat-model.md` | the play for the skill above | design time | read as a checklist | CC-BY-4.0 |
 | `ai-security-skills/skills/prompt-injection-test` | Arcanum PI Taxonomy test method | opt-in security tests: `agents/securitytest-writer.md` in build:e2e; never in the security step | read as a method | CC-BY-4.0; taxonomy CC BY 4.0 |
 | `ai-security-skills/plays/prompt-injection-testing.md` | the play for the skill above | `securitytest-writer` | read as a method | CC-BY-4.0 |
@@ -250,11 +257,11 @@ the output style and `agents/reviewer.md` have none.
 | mattpocock `agents/openai.yaml` files | they are for other agents | `mattpocock/NOTICE.md` |
 | Trail of Bits `tests/` folders of insecure-defaults, static-analysis, entry-point-analyzer | fixtures with insecure code and fake secrets would trip scanners in user projects | `trailofbits/NOTICE.md` |
 | the fp-check plugin itself (as a plugin) | its global Stop/SubagentStop prompt hooks loop; the method is read as files | `trailofbits/NOTICE.md` |
-| Trail of Bits install lines, on-chain or RPC calls, repo-editing steps | kit rules 1–3: read-only, no installs, no network | `security-kits.md`, *Rules for every kit* |
+| Trail of Bits install lines, on-chain or RPC calls, repo-editing steps | kit rules 1–3: read-only, no installs, no network | `security-kits/run.md`, *Rules for every kit* |
 | OWASP: three `references` symlinks, repo-root `data/`, `scripts/`, CI, examples | the symlinks point outside the plugins; the rest is not needed | `owasp/NOTICE.md` |
 | OWASP active-testing sections (live requests, brute force, ZAP/Burp active scans, garak, prompt-injection runs), the OpenCRE lookup, the `ssrf-protect` install hint | the security step reads code only; the one active test is the opt-in security tests | `owasp/NOTICE.md`, `security-kits.md` rule 3 |
 | OWASP plugins as plugins (agents, frontmatter tool grants) | the kits read skills and plays as a method | `owasp/NOTICE.md` |
-| `securability-engineering` (code generation) and its play | the workflow writes code with its own agents | `security-kits.md`, *At design time* |
+| `securability-engineering` (code generation) and its play | the workflow writes code with its own agents | `security-kits/threats.md` |
 | Karpathy as a plugin | its four rules are already rules 1–4 of `WORKFLOW.md` | `karpathy/NOTICE.md` |
 | Understand Anything as a plugin: its knowledge graph and `.ua/` index, the dashboard, hooks, the LLM pipeline on every commit | hooks that start a costly rebuild without asking (SessionStart, after each commit); hundreds of thousands of tokens per build; `.ua/` written into the repository and meant to be committed; Node, pnpm and a viewer fetched from the network at run time. `/gh-tour` takes the method only: no index, no hook, no background process, one file in `docs/explain/` | `skills/gh-tour` |
 | `agamm/claude-code-owasp` | candidate for `web-api`; not vetted and vendored yet | `security-kits.md`, *Candidates not vendored* |
