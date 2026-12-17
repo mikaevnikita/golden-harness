@@ -22,7 +22,9 @@ The same layers as `backend.md`, with the entry points changed:
 | `entrypoints` | the consumer loop, scheduler registration, batch CLI, health endpoint; map a message or tick to a use case | `application`, approved libs |
 
 A message schema (JSON Schema, Avro, Protobuf, or AsyncAPI in `api/asyncapi.yaml`) is the
-contract for messages, decided in design like `api/openapi.yaml`.
+contract for messages, decided in design like `api/openapi.yaml` and kept under `api/` (e.g.
+`api/events/*.json`, `api/proto/*.proto`), where the guard protects it and `gate-contract`
+lints it.
 
 ## Stack slices
 Round 1 is language and runtime. Then:

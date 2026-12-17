@@ -101,12 +101,11 @@ gate-quality:
 	$(PYTHON) .claude/gh/scripts/gh_quality.py check $(if $(CHANGE),--change $(CHANGE))
 	$(PYTHON) .claude/gh/scripts/gh_models.py check
 
-## gate-contract: api/openapi.yaml is a valid OpenAPI document and passes the contract linter
-## (skipped when the project has no contract)
+## gate-contract: every contract file in api/ (OpenAPI, AsyncAPI, message schemas, .proto, ABI)
+## is valid and passes its linter (skipped when api/ holds none: gh_quality.py contracts)
 gate-contract:
-ifneq ($(wildcard api/openapi.yaml),)
-	$(SUB) contract
-endif
+	@found=$$($(PYTHON) .claude/gh/scripts/gh_quality.py contracts) || exit 1; \
+	if [ -n "$$found" ]; then $(SUB) contract; else echo "gate-contract: no contract file in api/ (skipped)"; fi
 
 ## gate-task: end of a task (iteratively), of a wave (waves) or of build:code (at-once); no command target the
 ## quality decisions need is still a stub (gh_quality.py stubs; gate-verify adds mutate and the

@@ -46,8 +46,9 @@ does the steps itself only when the subagent cannot run.
      old modules are listed as allowed exceptions in the contract's own config;
    - `mutate-incr` / `mutate`: on the domain files changed since `$GH_BASE` (both), never the
      whole legacy tree;
-   - `contract`: the linter on `api/openapi.yaml` once a change writes one (lint the existing
-     spec if the repository has one; describing an undocumented API is a change of its own);
+   - `contract`: the linters on the contract files in `api/` once a change writes one (lint
+     the existing specs if the repository has them; describing an undocumented API is a change
+     of its own);
    - `autotests`, `loadtests`, `securitytests`: wait until a G2 turns them on.
    The gates run lint, types, arch, test and mutation at the same time: set `GH_SERIAL` in
    `commands.mk` (its header) to the targets that must run alone — a mutation tool that changes

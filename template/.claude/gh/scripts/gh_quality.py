@@ -43,9 +43,13 @@ Commands (paths relative to --root, default the current directory):
                          the targets of .claude/gh/commands.mk the effective values need that
                          are still stubs (`$(gh-todo)`, empty, a silent `true`, `:`, `exit 0`,
                          or only `echo` without an ADR): build lint types arch test test-fast,
-                         contract when api/openapi.yaml exists, mutate-incr when mutation is on;
+                         contract when api/ holds a contract file, mutate-incr when mutation is on;
                          with --verify also mutate and the approved stages' autotests / loadtests
                          (and securitytests when the change turned them on)
+
+  contracts              the contract files under api/, one per line (any file there except a
+                         README and dot files such as .gitkeep); gate-contract runs `contract`
+                         only when there is one
 
   lane list              every lane (lanes.ini, then the team's own in defaults.ini) with its
                          steps, approvals, rough time, when it fits and its starting values
@@ -162,6 +166,7 @@ STAGES = {"security": "stages.security", "autotests": "stages.autotests",
 # flat: `tdd_cycle`, `mutation`, `security`, ... map back by their last part.
 SHORT = {k.split(".", 1)[1]: k for k in QUALITY}
 COMMANDS_FILE = ".claude/gh/commands.mk"
+CONTRACT_DIR = "api"  # every contract file lives here (WORKFLOW.md rule 7)
 # A recipe line that does nothing: the template's stub, a silent success or a bare echo. An
 # echo that names an ADR is a decided "not used" (adopt.md) and counts as real.
 STUB_LINE = re.compile(r"^[@+-]*\s*(\$\(gh-todo\)|true|:|exit\s+0|(echo|printf)\b.*)?\s*(;\s*(true|exit\s+0))?\s*$")
@@ -486,9 +491,21 @@ def is_stub(lines):
     return all(STUB_LINE.match(l) and not re.search(r"\bADR\b|ADR-\d", l) for l in real)
 
 
+def contract_files(root):
+    """Every contract file under api/ (OpenAPI, AsyncAPI, message schemas, .proto, ABI), as
+    sorted relative paths: any file there except a README and dot files such as .gitkeep."""
+    out = []
+    for dirpath, dirs, files in os.walk(os.path.join(root, CONTRACT_DIR)):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in files:
+            if not name.startswith(".") and not name.upper().startswith("README"):
+                out.append(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
+    return sorted(out)
+
+
 def needed_targets(root, values, verify=False, change=None):
     need = ["build", "lint", "types", "arch", "test", "test-fast"]
-    if os.path.exists(os.path.join(root, "api/openapi.yaml")):
+    if contract_files(root):
         need.append("contract")
     if values["tests.mutation"] != "0":
         need += ["mutate-incr"] + (["mutate"] if verify else [])
@@ -883,7 +900,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command",
                         choices=["check", "get", "env", "show", "stages", "table", "set", "record",
-                                 "stubs", "branch", "lane"])
+                                 "stubs", "branch", "lane", "contracts"])
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("args", nargs="*")
     parser.add_argument("--change")
@@ -893,6 +910,10 @@ def main(argv=None):
         parser.error(f"invalid change name {a.change!r}")
     if a.command in ("stages", "record") and not a.change:
         parser.error("--change is required")
+    if a.command == "contracts":
+        for path in contract_files(a.root):
+            print(path)
+        return 0
     if a.command == "lane":
         try:
             return lane_command(a.root, a.args, a.change)

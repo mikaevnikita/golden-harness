@@ -40,9 +40,13 @@ hand-rolled polling loop with `sleep` (WORKFLOW.md rule 6).
   once.
 - `RT:backend/queues-workers/batch-resume` — a batch killed mid-way resumes from its cursor and
   the result equals an uninterrupted run.
+- `RT:backend/queues-workers/message-schema` — every message the component publishes or
+  consumes validates against its schema in `api/`: the producer's output, and the consumer
+  accepts every version the schema still supports.
 
 ## Tooling
-Review only; the required tests run against the real broker or database in Docker
+Rule 9 and the message schemas: the contract linter (`make -f .claude/gh/gh.mk contract`) and
+`RT:backend/queues-workers/message-schema`. The rest: review only; the required tests run against the real broker or database in Docker
 (`tests.integration = yes`).
 
 ## Review checklist

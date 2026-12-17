@@ -274,6 +274,20 @@ securitytests:
         self.write("api/openapi.yaml", "openapi: 3.1.0\n")
         self.assertIn("make contract", self.run_cmd("stubs")[1])
 
+    def test_any_contract_under_api_needs_the_contract_target(self):
+        self.write(gh_quality.COMMANDS_FILE, self.REAL)
+        self.write("api/README.md", "contracts live here\n")
+        self.write("api/.gitkeep", "")
+        self.assertNotIn("make contract", self.run_cmd("stubs")[1])
+        self.assertEqual(gh_quality.contract_files(self.root), [])
+        self.write("api/events/order-placed.json", "{}\n")
+        self.write("api/proto/orders.proto", 'syntax = "proto3";\n')
+        self.assertIn("make contract", self.run_cmd("stubs")[1])
+        self.assertEqual(gh_quality.contract_files(self.root),
+                         ["api/events/order-placed.json", "api/proto/orders.proto"])
+        self.assertEqual(self.run_cmd("contracts")[1].split(),
+                         ["api/events/order-placed.json", "api/proto/orders.proto"])
+
     def test_template_commands_are_all_stubs(self):
         self.write(gh_quality.COMMANDS_FILE, STUB_COMMANDS)
         out = self.run_cmd("stubs")[1]

@@ -74,7 +74,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   `gh_models.py apply`.
 
 ### gate-contract
-- **Checks:** `api/openapi.yaml` is valid and passes the contract linter (`contract` target).
+- **Checks:** every contract file in `api/` (OpenAPI, AsyncAPI, message schemas, `.proto`, ABI) is valid and passes its linter (`contract` target); skipped while `api/` holds none.
 - **Typical red:** a schema error; a linter rule.
 - **What to do:** fix the contract in design. In build the contract is closed: go back (T14).
 
