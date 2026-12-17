@@ -41,6 +41,9 @@ artifacts:
       Every criterion is carried by at least one spec scenario (`Criterion: AC-n` under the
       scenario) and every scenario names one; `trace_check.py criteria` checks both ways.
       End with `## Status` (G1 is recorded there).
+      Below it, only when you decided something without asking (the lane capped the questions,
+      or the owner left it to you), `## Assumed for you`: one line each, "- <assumption> —
+      <why>"; each one is still a criterion or scenario above (`trace_check.py interview`).
     requires:
       - proposal
 

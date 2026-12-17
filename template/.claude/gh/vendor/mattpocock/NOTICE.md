@@ -11,7 +11,7 @@ notice are ours. Update by re-vendoring from a new pinned commit, never by editi
 | Here | Upstream | Use in the workflow |
 |---|---|---|
 | `plugins/mattpocock/skills/grilling/` | `skills/productivity/grilling/` | interview primitive (`/gh-shape`) |
-| `plugins/mattpocock/skills/grill-with-docs/` | `skills/engineering/grill-with-docs/` | main shape interview; `/gh-shape` loads `grilling` + `domain-modeling` directly |
+| `plugins/mattpocock/skills/grill-with-docs/` | `skills/engineering/grill-with-docs/` | main shape interview; `/gh-shape` reads it, `grilling` and `domain-modeling` with the Read tool (it has `disable-model-invocation`) |
 | `plugins/mattpocock/skills/domain-modeling/` | `skills/engineering/domain-modeling/` | `GLOSSARY.md`, ADR format |
 | `plugins/mattpocock/skills/diagnosing-bugs/` | `skills/engineering/diagnosing-bugs/` | lane S, triage of verify failures |
 | `plugins/mattpocock/skills/tdd/` | `skills/engineering/tdd/` | reference for `test-writer` |

@@ -87,7 +87,8 @@ the PR).
 9. **Gate cards.** Every message to the owner follows the output style `owner-brief`: the
    conclusion first, at most 5 one-line bullets, decisions with a recommendation,
    links to files, about 15 lines. **Every question to the owner goes through `AskUserQuestion`**
-   (at most 4 per call, recommendation first; `.claude/gh/owner-gate.md` section 0), never as a
+   (at most 4 per call, only questions whose premises are decided, recommendation first;
+   `.claude/gh/owner-gate.md` section 0), never as a
    numbered list to answer by typing. Details, logs and subagent reports go to files.
    Before a blocking question, start in the background the work that does not depend on the
    answer, and say on the card what runs meanwhile. Ask nothing new until the open question
@@ -106,7 +107,9 @@ the PR).
    its tail and the failing lines only. A subagent hands back at most about 15 lines (status or
    verdict, counts, file paths); its full report is a file. The shape interview keeps its
    running record in `<change>/notes/interview.md` (question, answer, decision per round,
-   written after each round), so a session resumes from files after a compaction.
+   written after each round; every decision names where it landed — `AC-n`, a scenario ID or
+   `Not needed: <reason>` — checked by `trace_check.py interview` at G1), so a session resumes
+   from files after a compaction.
 11. **The orchestrator writes no product code.** In `build:*` stages, code, tests and the files
    the guard protects are written by the subagent of the step (`implementer`, `test-writer`,
    `domain-scaffolder`, …), even a one-line fix: the orchestrator briefs, checks the claim
@@ -291,7 +294,7 @@ stage.
 
 | Command | Stage | Output | Gate |
 |---|---|---|---|
-| `/gh-shape` | `init` (first run only: OpenSpec, components and profiles — `.claude/gh/bootstrap.md`, no gate) → `shape` | interview (`grill-with-docs`) with the business edge cases of each requirement, then one batch of non-functional requirements and technical edge cases with proposed values; the profile's shape additions (UI: flows, screen list, states, low-fi wireframes; game: a short GDD); `proposal.md` with lane, `acceptance.md` (criteria and their checks in plain words, the mandatory ones marked), delta specs whose scenarios name their criteria, `openspec/glossary.md`; the builder check (`plan-checker`) and the drafts of design and test plan (`notes/drafts/`) run while the owner reads | G1 |
+| `/gh-shape` | `init` (first run only: OpenSpec, components and profiles — `.claude/gh/bootstrap.md`, no gate) → `shape` | interview by the vendored `grill-with-docs` method (read from `.claude/gh/vendor/`; rounds of independent questions over a tree of the business entities and their lifecycles) with the business edge cases of each requirement, then a second pass of non-functional requirements, technical edge cases and the rules of the enabled packs with proposed values, until no open question is left and the owner confirms; what a capped lane leaves unasked goes to `acceptance.md` → `## Assumed for you`; the profile's shape additions (UI: flows, screen list, states, low-fi wireframes; game: a short GDD); `proposal.md` with lane, `acceptance.md` (criteria and their checks in plain words, the mandatory ones marked), delta specs whose scenarios name their criteria, `openspec/glossary.md`; the builder check (`plan-checker`) and the drafts of design and test plan (`notes/drafts/`) run while the owner reads | G1 |
 | `/gh-design` part 1 | `design` | the stack per component (first change: language, then each slice of the profile with options, pros and cons, asked interactively), domain model, interface signatures, the profile's topics (backend: DB schema, transactions, contract `api/openapi.yaml`; UI: design system, screens, a clickable prototype; …), observability, rollout and the feature flag, threats, ADRs — in `design.md`; the decisions wait for G2 | — |
 | (skeleton) | `design:skeleton` (built ahead in `design` once the stack is chosen) | once, while there is none: `paths.ini`, layout, `make` commands, CI, a green skeleton (`.claude/gh/skeleton.md`); an existing repository is adopted instead: its own commands, a green baseline, quality on changed code (`.claude/gh/adopt.md`) | machine checks, shown at G2 |
 | `/gh-design` part 2 | `design:plan` | `test-plan.md` built from the checks (Quality decisions: test scope, integration, thresholds, mutation, security / autotests / load, TDD cycle; tests per check and scenario; build mode), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it with a `Demo:` per task; the builder check of the plan runs while the owner reads | G2 (design and plan, one card) |
@@ -326,14 +329,14 @@ off (`plan_checker = off`, lane Q).
 | Lane | When | Path |
 |---|---|---|
 | **S** | defect, slow query or endpoint, small fix, refactor without behaviour change | `/gh-fix` — a bugfix change with a short plan at **G2s** and the code at G4; the steps are in `.claude/skills/gh-fix/SKILL.md` (section A) only; starts with no autotests or load |
-| **Q** | a small, low-risk feature or tweak with a time budget; about an hour | G1, G2, G4 as in M, but one round of questions in shape, at most 8 scenarios, no builder check, verify = `gate-trace` only; starts with mutation 0 and no security, autotests or load |
+| **Q** | a small, low-risk feature or tweak with a time budget; about an hour | G1, G2, G4 as in M, but one round of up to 8 questions in shape (the rest assumed, listed in `acceptance.md` → `## Assumed for you` and approved with G1), at most 8 scenarios, no builder check, verify = `gate-trace` only; starts with mutation 0 and no security, autotests or load |
 | **M** | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 (UI E2E starts on for a UI component) |
 | **L** | new project or a large feature | full cycle (the first change of a new project also chooses the stack and builds the skeleton); all verification stages proposed by default; checkpoint C1 |
 
 Each lane is described in `.claude/gh/lanes.ini`: its steps (stages and gates), the quality
 values it starts the change's *Quality decisions* with (they replace the project defaults in
 `gh_quality.py table --change`; a fintech or crypto pack keeps security on; `record` leaves
-them out of the project defaults), shape depth (`shape_rounds`, `scenario_budget`), the
+them out of the project defaults), shape depth (`shape_rounds`, `shape_questions`, `scenario_budget`), the
 builder check (`plan_checker`), verify depth (`full` | `trace`), rough time and when it fits.
 The change's lane is the `## Lane` line of its `proposal.md` (`gh_quality.py lane set|get`);
 `/gh-shape` asks it first, each option with its steps, approvals, time and fit, and
@@ -420,7 +423,7 @@ the condition.
 |---|---|---|---|
 | T1 | init → idle | first `/gh-shape` | languages, channel, the models preset and the agents' context windows in `defaults.ini` (asked by `/gh-setup`); OpenSpec >= 2.3 found or installed; `tdd-clean` schema valid (`openspec/config.yaml` is never changed) |
 | T2 | idle → shape | `/gh-shape` (no arguments needed) | the agent proposes the scope and the name, owner confirms; change created by the OpenSpec CLI; its branch cut from the base (§5); lane proposed, owner confirms; the main session's context window asked in the same call (`gh_models.py window main`) |
-| T3 | shape → design | G1: the acceptance criteria and their checks (the mandatory ones marked) accepted, with the proposal and specs behind them | `openspec validate <change> --strict`; `trace_check.py criteria` (no scenario without a criterion, no criterion without a scenario, no more scenarios than the lane's `scenario_budget`); the builder check done and its owner questions answered in the same round (unless the lane turns it off); no open questions; every requirement has a scenario; no technology in specs; `Status` in `acceptance.md` |
+| T3 | shape → design | G1: the acceptance criteria and their checks (the mandatory ones marked) accepted, with the proposal and specs behind them | `openspec validate <change> --strict`; `trace_check.py criteria` (no scenario without a criterion, no criterion without a scenario, no more scenarios than the lane's `scenario_budget`); `trace_check.py interview` (every decision of `notes/interview.md` names its criterion, check, scenario or `Not needed`, no question left open, every assumption with its reason); the builder check done and its owner questions answered in the same round (unless the lane turns it off); no open questions; every requirement has a scenario; no technology in specs; `Status` in `acceptance.md` |
 | T4a | design → design:skeleton / design:plan | auto | `design.md` complete (first change: the stack chosen with the owner, rule 5); `openspec validate <change> --strict`; the contract lints. To `design:skeleton` while the skeleton is not checked green (none yet, or built ahead in `design` by `skeleton-builder`) |
 | T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, gate-traces, `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
 | T4b | design:plan → build:scaffold | G2: the design (domain model, interface signatures, the profile's topics, contract, observability, rollout and flag, threats, ADRs) and the plan (quality decisions, test plan, `plan.md` with order, parallel work and time, build mode) — one card, one batch of decisions, looser-than-default values named | `make -f .claude/gh/gh.mk gate-plan`; the builder check of the plan done and its owner questions answered in the same round (unless the lane turns it off); `Status` in `plan.md`; first change: `gh_quality.py record` writes the project defaults. A design decision changed at G2 → back to `design` for it, then `design:plan`, and the card again with what changed |

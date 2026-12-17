@@ -57,7 +57,8 @@ code in build.
   Lane Q (`plan_checker = off`) turns off only the checks beside G1 and G2; the rulings and
   amend checks run in every lane. Its prompt also names G2s in lane S, but `/gh-fix` does not
   start it there.
-- **Reads:** the gate's documents, as the engineer who must build from them.
+- **Reads:** the gate's documents, as the engineer who must build from them; beside G1 also
+  `notes/interview.md`, to find an owner's answer the specs softened or dropped.
 - **Writes:** nothing (tools `Read, Grep, Glob`). It hands back questions, sorted by the main
   session.
 - **Never:** settles a call that belongs to the owner (a status code, a limit, a threshold the

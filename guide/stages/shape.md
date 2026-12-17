@@ -8,12 +8,13 @@ Sources: `template/.claude/skills/gh-shape/SKILL.md`, `template/.claude/gh/WORKF
 flowchart TD
   A[/gh-shape/] --> P{stage}
   P -- init --> B[bootstrap.md: OpenSpec, components, profiles] --> I
-  P -- idle --> N[name and scope, change, branch] --> I
+  P -- idle --> N[name and scope, change, branch]
   P -- shape --> R[resume from notes/interview.md] --> I
   P -- design / build / verify --> T15[T15: gh_phase.py set shape] --> I
-  I[interview: grill-with-docs] --> S2[second pass: NFRs, technical edge cases]
-  S2 --> L[lane and main context window]
-  L --> W[proposal, acceptance, delta specs, glossary]
+  N --> L[lane and main context window] --> I
+  I[interview: grill-with-docs method, read from vendor] --> S2[second pass: packs, NFRs, technical edge cases, profile]
+  S2 --> CF{tree empty and owner confirms, or lane cap}
+  CF --> W[proposal, acceptance with Assumed for you, delta specs, glossary]
   W --> C[checks: validate, trace_check]
   C --> G1[G1 card]
   G1 -.background.-> PC[plan-checker, change name only]
@@ -40,19 +41,32 @@ All steps are done by the main session, except where an agent is named.
 
 1. **Start (T2).** The agent proposes the scope and a name. The owner confirms. The OpenSpec CLI
    creates the change, and the change's branch is cut from the base (`WORKFLOW.md` §5).
-2. **Interview** (§1). It uses `mattpocock:grill-with-docs` with `mattpocock:grilling` and
-   `mattpocock:domain-modeling`. One question at a time, through `AskUserQuestion`. It asks the
-   business edge cases of each requirement. After each round it writes question, answer and
-   decision to `notes/interview.md`. Other notes go to `notes/task.md`, `notes/for-design.md`
-   and `notes/adr-drafts.md`.
-3. **Second pass** (§2). One batch of non-functional requirements and technical edge cases,
-   each with a proposed value.
-4. **Profile additions** (§2a). UI profiles: flows, screens, states and low-fi wireframes in
-   `notes/wireframes/*.html`. Game: a short GDD in `notes/gdd.md`.
-5. **Lane and window** (§3). The lane is asked first among the decisions, each option with its
-   steps, approvals, time and fit, and a recommendation with the reason. The main session's
-   context window (200k, 400k or 1m) is asked in the same call (`gh_models.py window main`).
-6. **Write** (§4):
+2. **Lane and window** (Start step 5, §3), before the interview, because the lane sets how
+   deep shape goes. Each lane option comes with its steps, approvals, time and fit, and a
+   recommendation with the reason. The main session's context window (200k, 400k or 1m) is
+   asked in the same call (`gh_models.py window main`).
+3. **Interview** (§1). Before the first question the agent reads the vendored method with the
+   Read tool: `grill-with-docs`, `grilling` and `domain-modeling` under
+   `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/` (Read, not the Skill tool:
+   `grill-with-docs` cannot be invoked by the model, and the plugin may not be loaded). It
+   works a design tree whose roots are the business entities and their lifecycles, in rounds:
+   each round is the questions whose premises are decided, sent as `AskUserQuestion` calls of
+   up to 4 with a recommendation each (instead of `grilling`'s numbered list); follow-ups wait
+   for the next call. Facts are looked up, not asked. It asks the business edge cases of each
+   requirement. After each round it writes question, answer, decision and `Open:` to
+   `notes/interview.md`. Other notes go to `notes/task.md`, `notes/for-design.md` and
+   `notes/adr-drafts.md`; settled terms go to `openspec/glossary.md` at once.
+4. **Second pass** (§2), part of the same tree. First the domain packs, LLM packs and security
+   kits are proposed, so their rules become questions of this pass; then non-functional
+   requirements, technical edge cases and the profile's shape additions, each with a proposed
+   value, in rounds like the interview.
+5. **End of the interview.** When no open question is left (last `Open: none`) and the owner
+   confirms in one last question that nothing is missing. A lane cap (`shape_rounds`,
+   `shape_questions`) ends it earlier: what is left is decided by the agent and listed in
+   `acceptance.md` → `## Assumed for you`, one line each with the reason.
+6. **Profile artefacts** (§2a). UI profiles: low-fi wireframes in `notes/wireframes/*.html`.
+   Game: a short GDD in `notes/gdd.md`.
+7. **Write** (§4):
    - `proposal.md` with `## Ticket`, `## Lane`, `## Components`, `## Not needed`.
    - `acceptance.md`: 10–20 criteria `AC-n` grouped by what the user does, one line and an
      example each. Under each, its checks `AC-n.k`. `[x]` marks the mandatory ones. One line
@@ -60,16 +74,20 @@ All steps are done by the main session, except where an agent is named.
    - Delta specs. Each scenario names its criterion (`Criterion: AC-n`). Each Purpose is at
      least 50 characters.
    - `openspec/glossary.md`, only when the domain has terms that needed settling.
-7. **Check.** See below.
-8. **G1 card.** Then, in the same message, two background agents:
+   - `notes/interview.md`: each `Decision:` gets where it landed (`AC-n`, `AC-n.k`, a
+     scenario ID, or `Not needed: <reason>`).
+8. **Check.** See below.
+9. **G1 card.** Then, in the same message, two background agents:
    - `plan-checker` (no brief, only the change name) reads the same documents and checks
-     that each criterion and its scenarios say the same thing. Not in lane Q.
+     that each criterion and its scenarios say the same thing, and that every interview
+     answer reached its target unchanged (no number, prohibition or order softened). Not in
+     lane Q.
    - `planner` (brief `drafts`) writes only `notes/drafts/design.md` and
      `notes/drafts/test-plan.md`. Lane Q gets the drafts too.
-9. **Builder check answers.** The plan-checker's questions are sorted: answered by the
+10. **Builder check answers.** The plan-checker's questions are sorted: answered by the
    documents, a minor one (a ruling in `notes/rulings.md`), or the owner's. The owner's go
    under `## Questions` in the same round. There is no separate round.
-10. **After approval.** `Status: accepted by owner, <date>, G1` in `acceptance.md`, then
+11. **After approval.** `Status: accepted by owner, <date>, G1` in `acceptance.md`, then
     `printf 'design\n' > .claude/phase` (T3). Drafts are discarded if the answer changed
     what they rest on.
 
@@ -78,6 +96,10 @@ All steps are done by the main session, except where an agent is named.
 - `openspec validate <change> --strict`.
 - `trace_check.py ids` and `trace_check.py criteria`: no scenario without a criterion, no
   criterion without a scenario, no more scenarios than the lane's `scenario_budget`.
+- `trace_check.py interview`: every `Decision:` of `notes/interview.md` names an existing
+  criterion, check or scenario, or `Not needed: <reason>`; the last `Open:` is none; every
+  `## Assumed for you` line has its reason. Run at G1 only, not in `gate-plan`, so changes
+  already past shape are not rechecked; an older log gets its targets added in place.
 - No technology in specs.
 - Every second-pass item is in the specs or in `## Not needed`.
 - Every requirement has a scenario. No open questions.
@@ -88,7 +110,7 @@ All steps are done by the main session, except where an agent is named.
 | File | Notes |
 |---|---|
 | `openspec/changes/<change>/proposal.md` | lane, components, not needed |
-| `openspec/changes/<change>/acceptance.md` | criteria and checks; G1 `Status` |
+| `openspec/changes/<change>/acceptance.md` | criteria and checks; G1 `Status`; `## Assumed for you` when something was not asked |
 | `openspec/changes/<change>/specs/<capability>/spec.md` | delta specs |
 | `openspec/glossary.md` | only when needed |
 | `openspec/changes/<change>/notes/{task,interview,for-design,adr-drafts}.md` | working notes |
@@ -102,7 +124,8 @@ All of these stay on this computer (`.git/info/exclude`), except `openspec/gloss
 
 A card in the `owner-brief` style: the conclusion first, at most 5 bullets, about 15 lines
 (`owner-gate.md` §1). It names the lane, the counts per user action, the NFRs, the risks, the
-rulings, the line "UI E2E tests: on/off", and the decision on the mandatory marks.
+rulings, the number of assumptions with a link to `acceptance.md#assumed-for-you` (approving
+G1 accepts them), the line "UI E2E tests: on/off", and the decision on the mandatory marks.
 Then the decisions come through `AskUserQuestion`, and the last question is
 "Approve G1?" (`owner-gate.md` §0, §3). With channel `plannotator` the documents open in an
 annotate session and decisions are `:::question` blocks (§2).
@@ -146,6 +169,6 @@ Files: openspec/changes/add-refunds/{acceptance,proposal}.md, specs/
 | Lane | Change in shape |
 |---|---|
 | S | no shape stage. `/gh-fix` writes `proposal.md` with `Lane: S` and goes to design (`guide/stages/fix.md`) |
-| Q | `shape_rounds = 1` (one round of questions), `scenario_budget = 8`, `plan_checker = off` (no builder check). The drafts are still written |
-| M | full interview, builder check on |
-| L | full interview, builder check on; all verification stages proposed later |
+| Q | `shape_rounds = 1`, `shape_questions = 8` (one round of up to 8 questions in two `AskUserQuestion` calls; the rest in `## Assumed for you`), `scenario_budget = 8`, `plan_checker = off` (no builder check). The drafts are still written |
+| M | full interview until the tree is empty and you confirm, builder check on |
+| L | full interview until the tree is empty and you confirm, builder check on; all verification stages proposed later |

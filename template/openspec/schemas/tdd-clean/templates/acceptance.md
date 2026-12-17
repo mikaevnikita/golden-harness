@@ -15,3 +15,9 @@ proposes the marks; the owner changes them at G1. Each spec scenario names its c
 
 ## Status
 <!-- accepted by owner, <date>, G1 -->
+
+## Assumed for you
+<!-- Only when the agent decided something without asking (the lane's question cap, or the
+owner said "you decide"); otherwise delete this section. One line each:
+- <the assumption, in behaviour words> — <why: the task, the domain, what is typical>
+Each one is also a criterion or scenario above; approving G1 accepts them. -->
