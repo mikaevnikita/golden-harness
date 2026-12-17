@@ -256,6 +256,7 @@ class DiffEvidenceTests(unittest.TestCase):
         self.git("config", "user.email", "t@example.com")
         self.git("config", "user.name", "t")
         self.write("src/pay.py", CODE + "def old():\n    return legacy_value()\n")
+        self.write("src/other.py", "def other():\n    return 1\n")
         self.git("add", ".")
         self.git("commit", "-qm", "base")
         self.base = self.git("rev-parse", "HEAD").strip()
@@ -285,9 +286,45 @@ class DiffEvidenceTests(unittest.TestCase):
         self.assertEqual(code, 0, out.getvalue())
         self.assertIn("must-fix  F-1", out.getvalue())
 
+    def report_with_pre_existing(self, item):
+        self.write("docs/build/ch/review-1.md", "clean\n\n## Pre-existing\n\n" + item + "\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = review_check.main(["--root", self.root, "report", "--change", "ch",
+                                      "--base", self.base])
+        return code, out.getvalue()
+
+    def test_pre_existing_item_on_a_changed_line_fails(self):
+        self.write("src/pay.py", CODE.replace("total < limit", "total <= limit"))
+        code, out = self.report_with_pre_existing(
+            "- `src/pay.py:2` — the limit is off by one; follow-up: fix it")
+        self.assertEqual(code, 1, out)
+        self.assertIn("Pre-existing item `src/pay.py:2` is in this change", out)
+        self.assertIn("it must be a finding", out)
+
+    def test_pre_existing_item_on_an_untouched_line_passes(self):
+        self.write("src/pay.py", CODE.replace("total < limit", "total <= limit"))
+        code, out = self.report_with_pre_existing(
+            "- `src/pay.py:4` — `return False` hides a failed charge; follow-up: log it")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 pre-existing in the base", out)
+
+    def test_pre_existing_item_in_an_untouched_file_passes(self):
+        code, out = self.report_with_pre_existing(
+            "- `src/other.py:2` — returns a magic number; follow-up: name it")
+        self.assertEqual(code, 0, out)
+
+    def test_pre_existing_item_naming_a_new_file_without_a_line_fails(self):
+        self.write("src/new.py", "def new():\n    return 2\n")
+        self.git("add", "src/new.py")
+        code, out = self.report_with_pre_existing("- `src/new.py` — no docstring; follow-up: add")
+        self.assertEqual(code, 1, out)
+        self.assertIn("Pre-existing item `src/new.py` is in this change", out)
+
     def test_diff_lines_number_removed_lines_by_the_old_file(self):
         diff = "@@ -5,2 +5,1 @@\n keep\n-gone\n+new\n"
         self.assertEqual(review_check.diff_lines(diff), [(5, "keep"), (6, "gone"), (6, "new")])
+        self.assertEqual(review_check.diff_lines(diff, sign="+"), [(6, "new")])
 
 
 if __name__ == "__main__":
