@@ -20,6 +20,9 @@ What it checks:
   the path guard has a file, and every agent file is named in WORKFLOW.md or a skill;
 - every rule pack has a title and the sections *Rules*, *Required tests*, *Tooling* and
   *Review checklist* in this order, and its `RT:` IDs start with the pack's own path;
+- every plugin skill an agent names (`<plugin>:<skill>`, for a plugin of `enabledPlugins`) is
+  preloaded in its `skills:` or reachable through `Skill` in its `tools` (a subagent cannot
+  invoke a skill otherwise);
 - every `/gh-*` command the documents name is a skill.
 
 It checks the template, for the maintainers of this repository only: it is not installed
@@ -349,6 +352,35 @@ def check_rule_packs(root):
     return problems
 
 
+def listed(value):
+    """The entries of a frontmatter list: `a, b` or `[a, b]`."""
+    return [v.strip().strip("\"'") for v in (value or "").strip("[]").split(",") if v.strip()]
+
+
+def check_agent_skills(root, agents):
+    """An agent that names a plugin skill (`mattpocock:tdd`) preloads it or has `Skill`."""
+    path = os.path.join(root, ".claude/settings.json")
+    try:
+        enabled = json.loads(read(path)).get("enabledPlugins") or {}
+    except (OSError, ValueError):
+        return []
+    plugins = sorted({key.partition("@")[0] for key in enabled})
+    if not plugins:
+        return []
+    ref = re.compile(r"`((?:%s):[\w-]+)`" % "|".join(map(re.escape, plugins)))
+    problems = []
+    for name, path in agents.items():
+        text = read(path)
+        meta = frontmatter(text) or {}
+        if "Skill" in listed(meta.get("tools")) and "Skill" not in listed(meta.get("disallowedTools")):
+            continue
+        preloaded = set(listed(meta.get("skills")))
+        for skill in sorted(set(ref.findall(text)) - preloaded):
+            problems.append(f"{rel(root, path)}: names skill `{skill}` but neither preloads it "
+                            f"(`skills:`) nor has the `Skill` tool")
+    return problems
+
+
 def documents(root, agents, skills):
     """The workflow's own documents whose paths are checked (vendored files are not ours)."""
     docs = list(agents.values()) + list(skills.values())
@@ -369,7 +401,8 @@ def lint(root, extra_skills=None):
     return (check_agents(root, agents) + check_skills(root, skills)
             + check_paths(root, docs) + check_commands(root, docs, skills)
             + check_settings(root) + check_makefile(root)
-            + check_agent_names(root, agents, skills) + check_rule_packs(root))
+            + check_agent_names(root, agents, skills) + check_rule_packs(root)
+            + check_agent_skills(root, agents))
 
 
 def default_extra(root):
