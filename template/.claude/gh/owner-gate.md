@@ -99,7 +99,9 @@ smart contract the commands on a local fork or testnet.
 
 - Record it in the gate artefact: `Status: accepted by owner, <YYYY-MM-DD>, <gate>` (G1:
   `## Status` of `acceptance.md`; G2: `## Status` of `plan.md`; G2s: `## Status` of
-  `test-plan.md`; G3: the fix plan; G4: `docs/release/<change>/pr.md`).
+  `test-plan.md`; G3: the fix plan; G4: `docs/release/<change>/pr.md`). G4 also names the
+  approved commit (`release_clean.py approve`: `..., G4, commit <sha>`); the push goes only
+  while HEAD still carries that code (`release_clean.py approved`), else G4 again.
 - Switch the stage through the shell (`printf '<stage>\n' > .claude/phase`) and name the next
   command in one line.
 - Commit only if the owner asks or the command says so.

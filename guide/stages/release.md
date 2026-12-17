@@ -47,12 +47,18 @@ All by the main session.
 5. **Squash**: `git add -A`, `git reset --soft $(git merge-base <base> HEAD)`,
    `git commit -F docs/release/<change>/commit.txt`, then `release_clean.py check` again. A
    new project's skeleton committed at G2 stays its own commit.
-6. **G4 card.**
+6. **G4 card.** It lists every exception the change added to `suppressions.txt`, one line
+   each with its ADR (`suppressions_diff.py added`).
 7. **After approval (T16):**
-   1. `openspec archive <change> --yes` (`--skip-specs` in lane S), `openspec validate --all
+   1. `release_clean.py approve --change <change>` writes the G4 `Status` into `pr.md` with
+      the SHA of the commit you approved.
+   2. `openspec archive <change> --yes` (`--skip-specs` in lane S), `openspec validate --all
       --strict`, `git commit --amend` to add the merged specs.
-   2. Push and `gh pr create`.
-   3. Set the stage to `idle` and clear the state files.
+   3. `release_clean.py approved --change <change>`: the commit may differ from the approved
+      one only in `openspec/specs/`, with the same message. Any other difference stops the
+      push and you see G4 again. A change you ask for after approval is a new G4 too.
+   4. Push and `gh pr create`.
+   5. Set the stage to `idle` and clear the state files.
 
 ## What goes to the PR
 
@@ -89,7 +95,8 @@ you already set one, is kept). To turn it off everywhere, put
 - `gate-release` (with `gate-traces` and `gate-living`), `release_clean.py check` after the
   squash. See `guide/gates.md`.
 - Gate **G4** (owner): the code is reviewed once, over the full diff of the squashed commit.
-  `Status` goes in `docs/release/<change>/pr.md`.
+  `Status` goes in `docs/release/<change>/pr.md` and names the approved commit; nothing is
+  pushed while the code differs from it.
 
 ## Files produced
 

@@ -251,5 +251,119 @@ class CheckTests(unittest.TestCase):
             rc.main(["build", "--change", "add-pay", "--base", "main"])
 
 
+class ApprovalTests(unittest.TestCase):
+    """G4 names the squashed commit; the push goes only when HEAD still carries it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = os.path.join(self.tmp.name, "proj")
+        os.makedirs(self.repo)
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "t")
+        self.write("src/pay.py", "old\n")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", "base")
+        git(self.repo, "checkout", "-qb", "feature/add-pay")
+        with open(os.path.join(self.repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write("docs/release/\nopenspec/changes/\n")
+        self.write("src/pay.py", "new\n")
+        self.write("openspec/changes/add-pay/specs/pay/spec.md", "delta\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "feat(pay): pay")
+        self.write("docs/release/add-pay/pr.md", "# PR\n\nStatus: accepted by owner, "
+                   "2026-01-01, G1\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel, text):
+        path = os.path.join(self.repo, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def quiet(self, *argv):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = rc.main([*argv, "--change", "add-pay", "--root", self.repo])
+        return code, out.getvalue()
+
+    def approve(self):
+        code, out = self.quiet("approve")
+        self.assertEqual(code, 0, out)
+        return git(self.repo, "rev-parse", "HEAD").strip()
+
+    def test_approve_names_the_commit_and_keeps_it(self):
+        head = self.approve()
+        with open(os.path.join(self.repo, "docs/release/add-pay/pr.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertRegex(text, rf"Status: accepted by owner, \d{{4}}-\d\d-\d\d, G4, commit {head}\n$")
+        self.assertEqual(git(self.repo, "rev-parse", "refs/gh/approved/add-pay").strip(), head)
+        self.assertEqual(rc.approved_commit(self.repo, "add-pay"), head)
+
+    def test_approve_refuses_uncommitted_work(self):
+        self.write("src/pay.py", "newer\n")
+        code, out = self.quiet("approve")
+        self.assertEqual(code, 1)
+        self.assertIn("uncommitted product changes", out)
+
+    def test_passes_when_nothing_changed(self):
+        self.approve()
+        code, out = self.quiet("approved")
+        self.assertEqual(code, 0, out)
+
+    def test_the_archive_amend_of_living_specs_is_allowed(self):
+        self.approve()
+        self.write("openspec/specs/pay/spec.md", "living\n")
+        git(self.repo, "add", "openspec/specs")
+        git(self.repo, "commit", "-q", "--amend", "--no-edit")
+        code, out = self.quiet("approved")
+        self.assertEqual(code, 0, out)
+
+    def test_a_code_change_after_approval_fails(self):
+        self.approve()
+        self.write("src/pay.py", "sneaky\n")
+        self.write("openspec/specs/pay/spec.md", "living\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--amend", "--no-edit")
+        code, out = self.quiet("approved")
+        self.assertEqual(code, 1)
+        self.assertIn("src/pay.py: changed since the owner approved", out)
+        self.assertNotIn("openspec/specs", out)
+        self.assertIn("show the owner a new G4", out)
+
+    def test_a_new_commit_on_top_fails(self):
+        self.approve()
+        self.write("src/extra.py", "x\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "more")
+        code, out = self.quiet("approved")
+        self.assertEqual(code, 1)
+        self.assertIn("src/extra.py", out)
+        self.assertIn("commit message changed", out)
+
+    def test_uncommitted_work_fails(self):
+        self.approve()
+        self.write("src/pay.py", "dirty\n")
+        code, out = self.quiet("approved")
+        self.assertEqual(code, 1)
+        self.assertIn("uncommitted product changes", out)
+
+    def test_an_approval_without_a_commit_fails(self):
+        code, out = self.quiet("approved")
+        self.assertEqual(code, 1)
+        self.assertIn("has no `Status: accepted by owner", out)
+
+    def test_the_last_g4_line_counts(self):
+        first = self.approve()
+        self.write("src/pay.py", "v2\n")
+        git(self.repo, "commit", "-qam", "feat(pay): pay v2")
+        self.assertEqual(self.quiet("approved")[0], 1)
+        second = self.approve()
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.quiet("approved")[0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

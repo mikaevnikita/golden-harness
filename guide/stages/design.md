@@ -87,6 +87,9 @@ decisions.
     `Decision: yes|no — <owner's words>`.
   - One row per test, from `acceptance.md`: the check (`AC-n.k` or `tech`), the scenario, the
     level. `RT:` required tests of the enabled packs, each naming its test. The build mode.
+  - Optional level `property`: when a spec states an invariant of domain code, the planner
+    adds a row that checks it on many generated inputs, beside the example rows. It uses the
+    stack's property library. A library not yet approved is a G2 decision.
 - `plan.md`, written first: what works after each task, the order, what runs in parallel, a
   rough time.
 - `tasks.md`, from `plan.md`, by the `to-tickets` rules: tracer-bullet vertical slices, a
@@ -121,7 +124,9 @@ decisions.
 During part 1, interactive questions with the recommendation first. At the end, one G2 card
 with three blocks (`skills/gh-design/SKILL.md`):
 
-- **Design**: signatures, profile topics, observability, rollout, stack, ADRs.
+- **Design**: signatures, profile topics, observability, rollout, stack, ADRs, and every
+  exception the change added to `suppressions.txt`, one line each with its ADR
+  (`suppressions_diff.py added`), so you see them without opening the ADRs.
 - **Plan**: at most 12 tasks, test counts, the two `to-tickets` questions (granularity and
   blocking edges), the quality values with the looser ones named, security tests.
 - **Infrastructure**: containers, tools, stubs (`gh_quality.py stubs --verify`), run time.

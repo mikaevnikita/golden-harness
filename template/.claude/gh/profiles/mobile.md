@@ -88,6 +88,7 @@ Design part 1, topic 4:
 | E2E | Maestro (the default), or Detox, XCUITest, Espresso, Patrol, on a simulator/emulator against the backend in Docker or a mock server | when `stages.autotests = yes`; scenario IDs apply |
 | accessibility | the platform's accessibility audit in UI tests | no failures on key screens |
 | performance | startup time, frame drops on lists, app size, memory | when `stages.load = yes` |
+| property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. SwiftCheck, Kotest property testing, fast-check); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
 **Evidence per step.** An E2E test of a scenario takes a screenshot after each WHEN and THEN
 step with the driver's own means (a screenshot command, test attachments, or `xcrun simctl io
