@@ -1,11 +1,21 @@
-# Owner gate protocol
+# Owner stop protocol
 
-Every `/gh-*` command that ends at an owner gate runs it this way. A change has three
-approvals: **G1** (acceptance criteria and their mandatory checks, `/gh-shape`), **G2** (design
-and plan on one card, `/gh-design`), **G4** (the code, `/gh-release`); G3 only for a fix plan
-after verify findings, G2s instead of G2 in lane S (`/gh-fix`).
+Every `/gh-*` command that ends at an owner stop runs it this way. A change has at most three
+stops:
+
+- **Plan review** (`/gh-design`; the short version in the `bug` lane, `/gh-fix`): one
+  document, `openspec/changes/<change>/review.md`, over what is built, how and in what order.
+- **Contract and domain review** (optional, chosen in the setup at the start of `/gh-shape`):
+  after the plan review, the API contract (`api/…`) and the domain model, summed up in
+  `<change>/contract-review.md`.
+- **Acceptance** (`/gh-release`): the code.
+
+The `large` lane adds an **interim demo** in build (not an approval: the owner says "continue"
+or redirects). Shape ends with one "here is what I understood, right?" question, not an
+approval; verify findings are fixed in automatic rounds, and the owner is asked only when a fix
+would change something approved or 2 rounds did not fix it.
 The channel is `owner.channel` in `.claude/gh/defaults.ini` (`python3 .claude/gh/scripts/gh_quality.py get
-owner.channel`). Only an explicit approval passes a gate. The same holds for the path guard:
+owner.channel`). Only an explicit approval passes a stop. The same holds for the path guard:
 `gh_guard.py unlock` runs only when the owner asked for it in their own words, quoted in
 `--reason` (WORKFLOW.md section 4, *The owner's unlock of the guard*); a refusal is reported
 on a card, never unlocked to save a question. An open unlock is a line on every card until it
@@ -15,8 +25,8 @@ closes (`python3 -I .claude/gh/scripts/gh_guard.py status --short`).
 
 Every question to the owner in this chat goes through the `AskUserQuestion` tool, in both
 channels: the bootstrap questions, the change's scope and name, every interview question,
-business edge cases, non-functional values, builder-check questions, and the gate decisions
-in the `terminal` channel. A question to the owner is not written as a numbered list in the
+business edge cases, non-functional values, and the decisions of a stop in the `terminal`
+channel. A question to the owner is not written as a numbered list in the
 message: answers typed back (`ok, 2: B`) are easy to misread and are not recorded. This is
 about questions to the owner only; a list in a document or a report is fine.
 
@@ -38,21 +48,23 @@ about questions to the owner only; a list in a document or a report is fine.
 - An open question ("what do we build?") still gets 2–4 likely options drawn from the task;
   the owner picks one or types under Other.
 - An answer that changes earlier answers → say so in one line and ask only what is now open.
-- Gate approval in the `terminal` channel: after the card, one `AskUserQuestion` call with the
-  gate's decisions (each as above) and a last question "Approve <gate>?" with
-  `Approve (Recommended)` / `Changes needed`. In the `plannotator` channel the gate documents
-  carry the decisions as `:::question` blocks (section 2); questions in chat still use the tool.
+- **Enough questions.** Every interview round offers, in every lane, the option "Enough
+  questions — decide the rest yourself". Picked → no more rounds: the agent decides what is
+  left and lists it in `acceptance.md` → `## Assumed for you` (shown in the plan review under
+  *Decided for you*).
+- Approval in the `terminal` channel: after the card, one `AskUserQuestion` call with the
+  stop's decisions (each as above) and a last question "Approve the <stop>?" with
+  `Approve (Recommended)` / `Changes needed`. In the `plannotator` channel the documents carry
+  the decisions as `:::question` blocks (section 2); questions in chat still use the tool.
 
 ## 1. Card first
 
-**A check beside the gate.** At G1 and G2 the card and the documents go out first; the builder
-check (`plan-checker`) starts in the background right after, while the owner reads (unless
-the change's lane turns it off). Its questions for the owner join the same gate: added to the
-gate document as `:::question` blocks (`plannotator`: open the gate session once the check is
-back) or asked in the approval's `AskUserQuestion` call before "Approve <gate>?" (`terminal`).
-Never a separate round of questions.
+**The builder check runs before the plan review, once.** `plan-checker` reads the finished
+documents right before `review.md` is assembled (unless the lane turns it off). What the
+documents settle, the agent fixes and records as a ruling; what needs the owner goes to the
+top of `review.md`, under *Decisions waiting for you*. Never a separate round of questions.
 
-Send a gate card (output style `owner-brief`) in the chat language: line 1 = what is ready and
+Send a card (output style `owner-brief`) in the chat language: line 1 = what is ready and
 what you need; at most 5 one-line bullets; the decisions; the files to open. About 15 lines.
 Reports, logs and evidence stay in files.
 
@@ -60,7 +72,7 @@ Reports, logs and evidence stay in files.
 asked as described in section 0 (`terminal`) or as `:::question` blocks in the document
 (`plannotator`).
 
-**G4 also has "Try it"**: 2–5 copy-pasteable commands from a clean checkout that show the
+**Acceptance also has "Try it"**: 2–5 copy-pasteable commands from a clean checkout that show the
 change working (start the service, one request per new behaviour with the expected answer,
 stop), taken from `.claude/gh/PROJECT.md` → *Commands* and checked by you before the card.
 The first command reproduces the spec's example exactly (with the parameters that make it
@@ -69,17 +81,18 @@ follow on a second line. Other profiles
 show what their *Try it / Demo* says: for UI components the start command and URL (or the
 build) plus the link to the E2E evidence `index.md` (`.claude/gh/scripts/evidence_index.py`)
 with at most 3 key screenshots inline, or screenshots or a short video of each new flow when
-there is no E2E evidence; G3 links the same `index.md` of the round; for a game a build to play; for a
+there is no E2E evidence; for a game a build to play; for a
 smart contract the commands on a local fork or testnet.
 
 ## 2. Channel `plannotator`
 
-- Documents (G1, G2, G2s, G3): the `plannotator` tool with
+- Documents (the plan review: `review.md`; the contract and domain review:
+  `contract-review.md` and the `api/` files): the `plannotator` tool with
   `{"action": "annotate", "target": [<files>], "gate": true}`. CLI fallback:
   `plannotator annotate <files> --gate --json`. Put each pending decision into the main document
   as a `:::question` block (choices in natural order, `Recommended: <label>` on its own line).
   Approving the document without answering a question accepts its recommendation.
-- Code (G4): the `plannotator` tool with `{"action": "review", "gate": true}`, run so the diff
+- Code (acceptance): the `plannotator` tool with `{"action": "review", "gate": true}`, run so the diff
   shown is exactly the PR: the change's branch against its base (`<base>...HEAD`, the one
   squashed commit of `/gh-release`). CLI fallback: `plannotator review --gate`.
 - The call returns at once: end your turn and wait for the decision. Approved → continue.
@@ -90,18 +103,25 @@ smart contract the commands on a local fork or testnet.
 
 - Documents: the card plus the file paths; the owner opens them in their editor.
 - Decisions and the approval: `AskUserQuestion`, as in section 0.
-- Code (G4): the card with `git diff --stat <base>...` for the PR, 3–7 "look here" points with
-  `file:line`, "Try it" and the risks.
+- Code (acceptance): the card with `git diff --stat <base>...` for the PR, 3–7 "look here"
+  points with `file:line`, "Try it", the check results, the review findings, "verify found N,
+  fixed in K rounds", what the agent decided, and the risks.
 - Approval is the answer `Approve` (overridden decisions included). `Changes needed` or any
-  typed note is feedback: address it and show the card again.
+  typed note is feedback. At the plan review: **one agent** updates the sources, gate-plan runs
+  again (and `plan-checker` when on), `review.md` is assembled again, the chat gets a short
+  "what I changed", and build starts; the owner is asked again only when the fix brings
+  something new (a new library, a contract change). At acceptance: address it and show the
+  card again.
 
 ## 4. After approval
 
-- Record it in the gate artefact: `Status: accepted by owner, <YYYY-MM-DD>, <gate>` (G1:
-  `## Status` of `acceptance.md`; G2: `## Status` of `plan.md`; G2s: `## Status` of
-  `test-plan.md`; G3: the fix plan; G4: `docs/release/<change>/pr.md`). G4 also names the
-  approved commit (`release_clean.py approve`: `..., G4, commit <sha>`); the push goes only
-  while HEAD still carries that code (`release_clean.py approved`), else G4 again.
-- Switch the stage through the shell (`printf '<stage>\n' > .claude/phase`) and name the next
-  command in one line.
+- Record it in the artefact: `Status: accepted by owner, <YYYY-MM-DD>, <stop>` (plan review:
+  `## Status` of `plan.md`, in the `bug` lane of `test-plan.md`; contract review: `## Status`
+  of `plan.md`; acceptance: `docs/release/<change>/pr.md`). Acceptance also names the approved
+  commit (`release_clean.py approve`: `..., acceptance, commit <sha>`); the push goes only
+  while HEAD still carries that code (`release_clean.py approved`), else a new acceptance.
+  Status lines of older changes that name `G1`, `G2`, `G2s` or `G4` still read.
+- Switch the stage through `python3 -I .claude/gh/scripts/gh_phase.py set <stage>` (or the
+  shell, `printf '<stage>\n' > .claude/phase`, for a forward move) and name the next command in
+  one line.
 - Commit only if the owner asks or the command says so.
