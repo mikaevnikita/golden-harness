@@ -97,19 +97,60 @@ flowchart LR
   fails closed, and only you can unlock it, with `gh_guard.py unlock` and a reason in your own
   words. Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation,
   spec validation. "Done" means the gate is green.
-- The process scales with the change. You pick a lane and a setup list on the start screen:
-  - bug, for a defect, a slow query or a refactor: `/gh-fix` with a short plan review.
-  - small, 1-3 tasks: a fast verify that still proves the planned tests ran.
-  - medium, 3-8 tasks: the full cycle, parallel waves when tasks do not overlap.
-  - large, 8 or more tasks in several waves, with an interim demo after the first.
-  - chore, for work no user sees (a dependency, CI, a linter, docs, a Docker image):
-    `/gh-chore`. The existing tests, build and lint pass before and after, and acceptance is
-    the only stop.
+- The process scales with the change. Each change runs in one of five lanes, described
+  below. The interview offers "Enough questions — decide the rest yourself" in every round.
 
-  The interview offers "Enough questions — decide the rest yourself" in every round. Your own
-  lanes go in `defaults.ini` (`gh_quality.py lane define`). No lane can drop the minimum: the
-  plan review, acceptance, RED → GREEN, the gate, one review and a clean branch. A chore
-  keeps acceptance, the guard, the gate, one review and a clean branch.
+### Lanes
+
+A lane sets how much process a change gets: which steps run, where you stop and which checks
+start on. In the diagram, gold hexagons are your stops and grey boxes run on their own. A
+dashed hexagon is optional. A dashed box shows work in progress and approves nothing.
+
+```mermaid
+flowchart LR
+    C0["<b>chore</b><br/>/gh-chore"] --> C1["one or two<br/>questions"] --> C2["existing tests,<br/>build and lint<br/>green before"] --> C3["build<br/>small tasks"] --> C4["review"] --> C5{{"acceptance"}}
+
+    B0["<b>bug</b><br/>/gh-fix"] --> B1["diagnose:<br/>reproduce or measure"] --> B2{{"short<br/>plan review"}} --> B3["failing test first,<br/>then the fix<br/>refactor: guard tests"] --> B4["review"] --> B5["verify"] --> B6{{"acceptance"}}
+
+    S0["<b>small</b><br/>/gh-shape"] --> S1["interview"] --> S2["design<br/>and plan"] --> S3{{"plan review"}} --> S4["build<br/>all at once"] --> S5["review"] --> S6["fast verify"] --> S7{{"acceptance"}}
+
+    M0["<b>medium</b><br/>/gh-shape"] --> M1["interview"] --> M2["design, plan<br/>and plan check"] --> M3{{"plan review"}} --> M5["build in<br/>parallel waves"] --> M6["review"] --> M7["full verify"] --> M8{{"acceptance"}}
+    M3 -.->|"if chosen"| M4{{"contract and<br/>domain review"}} -.-> M5
+
+    L0["<b>large</b><br/>/gh-shape"] --> L1["interview"] --> L2["design, plan<br/>and plan check"] --> L3{{"plan review"}} --> L5["build in<br/>parallel waves"] --> L9["interim demo<br/>after the first wave"] --> L6["review"] --> L7["full verify,<br/>every check"] --> L8{{"acceptance"}}
+    L3 -.->|"if chosen"| L4{{"contract and<br/>domain review"}} -.-> L5
+
+    classDef lane fill:#2B2B2B,color:#fff,stroke:#2B2B2B
+    classDef owner fill:#B8862B,color:#fff,stroke:#7A5A1C
+    classDef optional fill:#fff,color:#7A5A1C,stroke:#B8862B,stroke-dasharray:5 4
+    classDef demo fill:#fff,color:#222,stroke:#999,stroke-dasharray:5 4
+    classDef step fill:#F2F2F2,color:#222,stroke:#BBB
+    class C0,B0,S0,M0,L0 lane
+    class C5,B2,B6,S3,S7,M3,M8,L3,L8 owner
+    class M4,L4 optional
+    class L9 demo
+    class C1,C2,C3,C4,B1,B3,B4,B5,S1,S2,S4,S5,S6,M1,M2,M5,M6,M7,L1,L2,L5,L6,L7 step
+```
+
+| Lane | Fits | Your stops | Size | On by default | Moves to another lane when |
+|---|---|---|---|---|---|
+| chore | Work no user sees: a dependency update, a CI fix, a linter or its config, moved config files, docs or the README, a Docker image. Started with `/gh-chore`. | Acceptance only. | 1-3 tasks | The existing tests, build and lint pass before the change and after it. The tests stay unchanged. One review pass. There are no specs, design, plan review, failing test first or verify. | The work turns out to change behaviour. The agent stops and proposes bug or small. |
+| bug | A defect, a slow query or endpoint, a small fix, or a refactor that keeps behaviour. Started with `/gh-fix`. | A short plan review and acceptance. | One fix, 1-2 tasks | A test that fails on the current code comes first. A slow thing is measured before and after. A refactor has no failing test: the tests that cover the code pass before it and stay unchanged. Full verify. No plan check, parallel waves, UI tests or load tests. | The bug shows a gap in the specs, or the refactor would change behaviour. The agent proposes medium. |
+| small | A small, low-risk feature or tweak with no money or access rules. | Plan review and acceptance. | 1-3 tasks | A fast verify: every scenario has a test, and the planned tests ran and passed. Tasks are built at once. Plan check, parallel waves, mutation testing, security check, UI tests and load tests start off. | The change touches money, access or personal data. The agent proposes medium. |
+| medium | New or changed behaviour in an existing system. | Plan review and acceptance. | 3-8 tasks | Plan check, parallel waves for tasks that share no file, full verify. UI tests through the browser when a web, mobile or desktop component is touched. API autotests are recommended for a backend with an API. Other checks follow the project defaults. | — |
+| large | A new project or a large feature. | Plan review and acceptance. An interim demo after the first wave shows progress and approves nothing. | 8 or more tasks in several waves | Plan check, parallel waves, full verify, security check, autotests and load tests. | — |
+
+The plan check is an agent that reads the finished plan once, right before your plan review.
+It looks for criteria and test scenarios that disagree and checks that can't be tested
+where the plan puts them. In small, medium and large you can add a separate contract and
+domain review after the plan review. It is recommended when the change adds or changes a
+public API, or business rules about money or access.
+
+The start screen of `/gh-shape` proposes a lane and the checks for it, each with a
+recommendation. You can turn any check on or off, or save your choice as your own lane
+(`gh_quality.py lane define`). No lane can drop the minimum: the plan review, acceptance, a
+failing test first, the gate after each task, one review and a clean branch. A chore keeps
+acceptance, the green checks before the change, the gate, one review and a clean branch.
 
 ## Features
 
