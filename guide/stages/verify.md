@@ -1,7 +1,7 @@
 # Verify: is it what was accepted? (`/gh-verify`, no stop)
 
 Sources: `template/.claude/skills/gh-verify/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3
-and §4, `template/.claude/agents/check-*.md`, `template/.claude/agents/ui-reviewer.md`.
+and `template/.claude/gh/workflow/stages.md`, `template/.claude/agents/check-*.md`, `template/.claude/agents/ui-reviewer.md`.
 
 ```mermaid
 flowchart TD

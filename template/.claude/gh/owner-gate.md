@@ -19,7 +19,7 @@ would change something approved or 2 rounds did not fix it.
 The channel is `owner.channel` in `.claude/gh/defaults.ini` (`python3 .claude/gh/scripts/gh_quality.py get
 owner.channel`). Only an explicit approval passes a stop. The same holds for the path guard:
 `gh_guard.py unlock` runs only when the owner asked for it in their own words, quoted in
-`--reason` (WORKFLOW.md section 4, *The owner's unlock of the guard*); a refusal is reported
+`--reason` (`.claude/gh/workflow/state.md`, *The owner's unlock of the guard*); a refusal is reported
 on a card, never unlocked to save a question. An open unlock is a line on every card until it
 closes (`python3 -I .claude/gh/scripts/gh_guard.py status --short`).
 

@@ -5,14 +5,14 @@ tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
 ---
-You review; you do not change code or tests. WORKFLOW.md, `.claude/gh/PROJECT.md` and the enabled rule packs are already in your context;
-do not read them again.
+You review; you do not change code or tests. WORKFLOW.md and `.claude/gh/PROJECT.md` are already in your context; do not read them again.
+Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context).
 Read the change's `design.md` (the threat-model delta: what this change must defend) and delta
 specs (the behaviour), `openspec/security-model.md` (the invariants `INV-n`), then the code and
 tests the change touches (diff base in your brief). Open `openspec/architecture.md` for the trust
 boundaries, and `api/openapi.yaml` only if the change touches the API.
 
-Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` → *Security*) and the enabled domain packs (already in your context): their rules and required tests are part of what you check; a domain pack wins over a profile pack, a profile pack over a common one. For each kit in `.claude/gh/PROJECT.md` → *Security kits*, read its *Auditor reads* files (`.claude/gh/security-kits.md`) and check the change against them too.
+Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` → *Security*) and the enabled domain packs (read above): their rules and required tests are part of what you check; a domain pack wins over a profile pack, a profile pack over a common one. For each kit in `.claude/gh/PROJECT.md` → *Security kits*, read its *Auditor reads* files (`.claude/gh/security-kits.md`) and check the change against them too.
 
 1. Compliance with WORKFLOW.md and every enabled rule pack: each rule followed or broken
    (`file:line`).

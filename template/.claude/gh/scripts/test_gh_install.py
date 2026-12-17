@@ -274,6 +274,35 @@ class InstallTest(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/scripts/new.py")))
         self.assertIn("version = 3.1.0", read(self.repo, gh_install.INSTALL_FILE))
 
+    OLD_PROJECT = ("# our project\n\n## Rule packs\n\nKeep the import line.\n\n"
+                   "@rules/common/observability.md\n  @rules/backend/http-api.md\n"
+                   "`@rules/web/a11y.md`\n\n## Commands\n\n@rules/not/a-pack-section.md\n")
+
+    def test_update_rewrites_imported_rule_pack_lines_as_code_spans(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/PROJECT.md", self.OLD_PROJECT)
+        self.assertIn("2 rule pack(s)", self.cli("doctor")[1])
+        put(self.src, ".claude/gh/VERSION", "3.1.0\n")
+        code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 rule pack line(s) rewritten", out)
+        text = read(self.repo, ".claude/gh/PROJECT.md")
+        self.assertIn("\n`@rules/common/observability.md`\n", text)
+        self.assertIn("\n`@rules/backend/http-api.md`\n", text)
+        self.assertIn("\n`@rules/web/a11y.md`\n", text)
+        self.assertIn("\n@rules/not/a-pack-section.md\n", text)  # outside the section: untouched
+        self.assertNotIn("rule pack", self.cli("doctor")[1])
+
+    def test_pack_line_migration_is_idempotent_and_keeps_the_enabled_packs(self):
+        import gh_quality
+        once, count = gh_install.migrate_pack_lines(self.OLD_PROJECT)
+        self.assertEqual(count, 2)
+        self.assertEqual(gh_install.migrate_pack_lines(once), (once, 0))
+        before = gh_quality.PACK_LINE.findall(gh_quality.section(self.OLD_PROJECT, "Rule packs"))
+        after = gh_quality.PACK_LINE.findall(gh_quality.section(once, "Rule packs"))
+        self.assertEqual(sorted(before), sorted(after))
+        self.assertEqual(len(after), 3)
+
     def update_with_settings(self, settings, models=None):
         """An install whose settings.local.json and [models] look like 2.x left them, updated."""
         self.assertEqual(self.cli("apply")[0], 0)

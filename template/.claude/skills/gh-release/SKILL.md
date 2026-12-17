@@ -4,6 +4,8 @@ description: Stage release - merge the design delta into the living docs, README
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate); they are not in your context. `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 Precondition: `.claude/phase` is `release` and the latest `docs/verify/<name>/round-N/summary.md`
 is PASS (or the owner accepted what remains; the chore lane has no verify, see below). Base branch `<base>`: the one the PR goes to
 (`project.base` of `defaults.ini`, else `main`; ask if neither fits). The change's branch

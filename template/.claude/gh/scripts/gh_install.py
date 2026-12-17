@@ -429,6 +429,29 @@ def detect(target):
     }
 
 
+# ------------------------------------------------------------------------- rule pack lines
+
+# Before 3.4 PROJECT.md enabled rule packs with bare `@rules/<pack>.md` lines, which Claude Code
+# imported into every session and subagent. Since 3.4 the line is a code span (not imported):
+# the agents read the packs they need. gh_quality still reads both forms.
+BARE_PACK_LINE = re.compile(r"^[ \t]*(@rules/[a-z0-9][a-z0-9/_-]*\.md)[ \t]*$", re.M)
+PROJECT_MD = ".claude/gh/PROJECT.md"
+
+
+def migrate_pack_lines(text):
+    """(new text, count): bare `@rules/x.md` lines of `## Rule packs` written as code spans."""
+    m = re.search(r"^##\s+Rule packs\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    if not m:
+        return text, 0
+    body, count = BARE_PACK_LINE.subn(r"`\1`", m.group(1))
+    return text[:m.start(1)] + body + text[m.end(1):], count
+
+
+def bare_pack_lines(target):
+    """How many bare (imported) rule pack lines the project's PROJECT.md still has."""
+    return migrate_pack_lines(read_text(os.path.join(target, PROJECT_MD)) or "")[1]
+
+
 # ----------------------------------------------------------------------------------- plan
 
 def make_plan(target, source, action="apply", allow_dirty=False):
@@ -522,6 +545,11 @@ def make_plan(target, source, action="apply", allow_dirty=False):
                      f"in one commit of their own: {untrack_command(tracked_files)}")
     if team_claude:
         notes.append(".claude/ already has committed files of the team: they stay as they are")
+    bare = bare_pack_lines(target)
+    if bare:
+        notes.append(f"{PROJECT_MD}: {bare} rule pack line(s) rewritten as `@rules/...` code "
+                     "spans (the packs stay enabled; agents read them instead of every context "
+                     "importing them)")
     return {
         "action": action, "target": target, "source": source, "mode": "local",
         "version": version_of(source),
@@ -641,6 +669,12 @@ def run_apply(plan):
     remove_empty_dirs(target, e["remove"])
     for rel in plan["project"]["create"]:
         copy(source, target, rel)
+    project_md = os.path.join(target, PROJECT_MD)
+    text = read_text(project_md)
+    if text is not None:
+        new, count = migrate_pack_lines(text)
+        if count:
+            write_text(project_md, new)
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
     rel = SETTINGS_FILE
     current = json.loads(read_text(os.path.join(target, rel)) or "{}")
@@ -709,6 +743,10 @@ def doctor(target):
     entry = read_text(os.path.join(target, ".claude", "rules", "golden-harness.md")) or ""
     if "@../gh/WORKFLOW.md" not in entry:
         fails.append(".claude/rules/golden-harness.md does not import ../gh/WORKFLOW.md")
+    bare = bare_pack_lines(target)
+    if bare:
+        warns.append(f"{PROJECT_MD} imports {bare} rule pack(s) into every context with bare "
+                     "`@rules/...` lines: run /gh-setup update (it writes them as code spans)")
     settings_rel = SETTINGS_FILE
     try:
         settings = json.loads(read_text(os.path.join(target, settings_rel)) or "{}")

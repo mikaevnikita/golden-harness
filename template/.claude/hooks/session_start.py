@@ -154,7 +154,7 @@ def summary():
     if change and not gh_quality.CHANGE_NAME.match(change):
         change = ""
     lines = [*guard_lines(),
-             f"Workflow stage: {phase} (WORKFLOW.md section 4; /gh-status for the next step).",
+             f"Workflow stage: {phase} (.claude/gh/workflow/stages.md; /gh-status for the next step).",
              *settings(change or None), *project_lines()]
     if phase == "build:amend":
         lines.append("Amend window open (gh_phase.py amend): finish the named files, then "

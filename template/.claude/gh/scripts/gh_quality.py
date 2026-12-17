@@ -100,7 +100,7 @@ rule off. A change that touches a UI component and still decides `no` gets a not
 review.
 
 Rule packs: the packs enabled in `.claude/gh/PROJECT.md` -> `## Rule packs` (its `@rules/<pack>.md`
-import lines, also inside a code span) are read by `enabled_packs`. When any
+lines, written as code spans, or bare import lines of an install before 3.4) are read by `enabled_packs`. When any
 `.claude/gh/rules/domain/fintech/` or `.claude/gh/rules/domain/crypto/` pack is enabled, `stages.security` must be
 `yes`: `check` (and `trace_check.py plan`) fails otherwise, for the defaults and for the change.
 
@@ -129,8 +129,8 @@ DEFAULTS_FILE = ".claude/gh/defaults.ini"
 INSTALL_FILE = ".claude/gh/install.ini"  # written by gh_install.py: mode, version, source
 CHANGES = "openspec/changes"
 PROJECT_FILE = ".claude/gh/PROJECT.md"
-# An enabled pack: an `@rules/<path>.md` import line in .claude/gh/PROJECT.md -> ## Rule packs, or the
-# same inside a code span (a pack loaded path-scoped from .claude/rules/, .claude/gh/rules/README.md).
+# An enabled pack: a `@rules/<path>.md` line in .claude/gh/PROJECT.md -> ## Rule packs, written as a code
+# span (not imported into context; the agents read the packs) or, before 3.4, as a bare import line.
 PACK_LINE = re.compile(r"^\s*`?@rules/([a-z0-9][a-z0-9/_-]*)\.md\b", re.M)
 SECURITY_PACKS = ("domain/fintech/", "domain/crypto/")
 KIT_LINE = re.compile(r"^\s*[-*]\s+`([a-z0-9][a-z0-9-]*)`", re.M)

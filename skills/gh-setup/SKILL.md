@@ -107,7 +107,8 @@ run `/gh-setup update` again); stop. Else: the uncommitted-changes check of sect
 updated, which locally changed engine files are saved to `.claude/gh/backup/<old version>/`
 before being replaced, what is removed), ask "Update?", then `gh_install.py update --target .`
 and `doctor`. Project files (`PROJECT.md`, `defaults.ini`, `paths.ini`, `commands.mk`, ...) are
-never replaced.
+never replaced; the one edit is in `PROJECT.md` → *Rule packs*: bare `@rules/...` import lines
+of an install before 3.4 become code spans (the card's note counts them; the packs stay enabled).
 
 When the plan's `tracked_workflow_files` is
 not empty, those files are still in git (colleagues see them): name how many and a few, and

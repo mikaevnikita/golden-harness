@@ -3,7 +3,7 @@
 What stops an agent from skipping a step, faking a green run or leaking the workflow into the
 product. Moved from `REFERENCE.md` (*Guardrails*). Sources:
 `template/.claude/hooks/guard_paths.py`, `template/.claude/hooks/done_gate.py`,
-`template/.claude/gh/scripts/tamper_check.py`, `template/.claude/gh/WORKFLOW.md` §3 and §4.
+`template/.claude/gh/scripts/tamper_check.py`, `template/.claude/gh/WORKFLOW.md` §3 and `template/.claude/gh/workflow/state.md`.
 The gates named here are described in [gates.md](gates.md).
 
 - **Stages and the path guard.** `.claude/phase` holds the stage, and `guard_paths.py` allows

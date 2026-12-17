@@ -412,8 +412,8 @@ Run `/gh-remove` in the repository, then `golden-harness uninstall` on the machi
   and what we borrowed.
 - [REFERENCE.md](REFERENCE.md): install options, what is added to a repository, every command,
   lanes, the guardrails, customising.
-- [`WORKFLOW.md`](template/.claude/gh/WORKFLOW.md): the rules the agents follow, with stages,
-  transitions and the quality bar.
+- [`WORKFLOW.md`](template/.claude/gh/WORKFLOW.md): the rules the agents follow and the quality
+  bar; stages, transitions and gates in [`workflow/`](template/.claude/gh/workflow/).
 - [Profiles](template/.claude/gh/profiles/), [rule packs](template/.claude/gh/rules/) and
   [security kits](template/.claude/gh/security-kits.md).
 

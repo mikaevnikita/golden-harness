@@ -8,7 +8,7 @@ otherwise. Three questions to the owner (four when the components cannot be dete
 is checked quietly. No gate: the owner sees the
 result in the first lines of the interview.
 
-Read `WORKFLOW.md`, `.claude/gh/PROJECT.md` and look at the repository: empty, or existing code with its own
+Read `.claude/gh/project-guide.md` (what goes in each section of `PROJECT.md`) and look at the repository: empty, or existing code with its own
 tests, Makefile and CI? Existing code and docs are kept; the workflow is added around them.
 `python3 -I .claude/gh/scripts/gh_install.py plan --target . --json` → `detect` lists the stack,
 build files, commands and CI it found (installed by `/gh-setup`: nothing of the workflow is
@@ -143,7 +143,7 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    For each component: read its profile (`.claude/gh/profiles/<profile>.md`); write the row
    (default paths: `.` for a single component, else `services/<name>/`, `web/`, `mobile/`,
    `desktop/`, `game/`, `contracts/`, `workers/<name>/`); put the profile's *Default rule
-   packs* as `@rules/<path>.md` lines in *Rule packs* (once each; keep the common ones). Domain
+   packs* as `` `@rules/<path>.md` `` lines (code spans) in *Rule packs* (once each; keep the common ones). Domain
    packs (`.claude/gh/rules/domain/fintech/`, `.claude/gh/rules/domain/crypto/`) are proposed in shape when the task
    is about money or a chain, and enabled after the owner's "yes"; they make
    `stages.security = yes` and raise the review and security models (`gh_models.py apply`).

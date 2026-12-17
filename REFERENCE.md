@@ -106,8 +106,10 @@ files, your CI and your `.claude/settings.json` stay as they are. The workflow a
 - `.claude/gh/` — the engine: rules (`WORKFLOW.md`), profiles, rule packs, gates (`gh.mk`),
   scripts, vendored skills, and the project files (`PROJECT.md`, `defaults.ini`, `paths.ini`,
   `commands.mk`);
-- `.claude/rules/golden-harness.md` — one line that loads `.claude/gh/WORKFLOW.md` into every
-  session (Claude Code reads `.claude/rules/` next to your own `CLAUDE.md`);
+- `.claude/rules/golden-harness.md` — one line that loads `.claude/gh/WORKFLOW.md` and
+  `PROJECT.md` into every session, about 8k tokens (Claude Code reads `.claude/rules/` next to
+  your own `CLAUDE.md`); the stages, build pipeline, state rules, gates and rule packs are
+  files the skills and agents read when they need them;
 - `.claude/agents/` (15 agents), `.claude/skills/gh-*` (the `/gh-*` commands),
   `.claude/hooks/`, `.claude/output-styles/owner-brief.md`;
 - `openspec/schemas/tdd-clean/` — the OpenSpec schema of our changes.
@@ -150,9 +152,12 @@ The first `/gh-shape` asks which it is.
 ├── rules/golden-harness.md   loads the workflow into every session
 ├── gh/
 │   ├── WORKFLOW.md           rules: Karpathy principles, clean architecture, quality bar,
-│   │                         stages, transitions T1–T17, owner stops, git
-│   ├── PROJECT.md            per project: task, components, rule packs, approved stack,
-│   │                         commands, autotests/load setup, release exclusions
+│   │                         owner stops, git; an index of workflow/
+│   ├── workflow/             read on demand: stages.md (stages, lanes, T1–T17), build.md,
+│   │                         state.md (state, guard, rulings), gates.md
+│   ├── PROJECT.md            per project (data only): task, components, rule packs, approved
+│   │                         stack, commands, autotests/load setup, release exclusions
+│   ├── project-guide.md      how each section of PROJECT.md is filled
 │   ├── commands.mk           project targets: build lint types arch test test-fast mutate
 │   │                         mutate-incr autotests loadtests securitytests (may call your own build)
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
@@ -321,7 +326,7 @@ Details: [guide/stages/release.md](guide/stages/release.md#what-goes-to-the-pr).
 
 T13 (verify findings, `/gh-fix`), T14 (back to design or the plan during build), T15 (back to
 shape for a wrong requirement), T17 (`/gh-status cancel`). The table:
-[guide/README.md](guide/README.md#going-back); all transitions: `.claude/gh/WORKFLOW.md` §4.
+[guide/README.md](guide/README.md#going-back); all transitions: `.claude/gh/workflow/stages.md`.
 
 ### Owner channel
 
@@ -419,7 +424,8 @@ Edit the template in `template/` of a golden-harness checkout and install from i
 (start Claude Code with `GOLDEN_HARNESS_DIR=<checkout>` set, then `/gh-setup update`); changes made in a project's copy of an
 engine file are kept as local changes and saved to the backup on update.
 
-- Rules for every project: `.claude/gh/WORKFLOW.md`. Kind-specific rules: a profile in
+- Rules for every project: `.claude/gh/WORKFLOW.md` (always loaded; keep it short) and the
+  on-demand parts in `.claude/gh/workflow/`. Kind-specific rules: a profile in
   `.claude/gh/profiles/` (the 12 sections of the existing ones). Rule packs: a file in
   `.claude/gh/rules/<folder>/` with the four sections *Rules*, *Required tests* (`RT:` IDs),
   *Tooling*, *Review checklist* (`.claude/gh/rules/README.md`).

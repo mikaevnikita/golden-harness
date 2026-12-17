@@ -5,9 +5,11 @@ argument-hint: "[what to do, in any words]"
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate) and `.claude/gh/workflow/build.md` (the pipeline it reuses); they are not in your context. `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 ## Chore lane — `/gh-chore "<what to do>"` in stage `idle`
 
-The only description of the chore lane: WORKFLOW.md, the README and `/gh-shape` point here.
+The only description of the chore lane: `.claude/gh/workflow/stages.md`, the README and `/gh-shape` point here.
 The owner stops once, at **acceptance**. Steps: `guard gate-task review acceptance
 branch-check` (`.claude/gh/lanes.ini` → `[chore]`): no RED, no plan-checker, no verify.
 

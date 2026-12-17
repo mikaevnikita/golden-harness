@@ -36,7 +36,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    layer table of the component), and the architecture contracts (the layer rules as a
    machine check, per component); `openspec/architecture.md` (components, layout, layers,
    conventions) and `openspec/security-model.md` (trust boundaries, invariants `INV-n`) from
-   the approved design. Check that `.claude/gh/PROJECT.md` → *Rule packs* has the `@rules/<path>.md` line
+   the approved design. Check that `.claude/gh/PROJECT.md` → *Rule packs* has the `` `@rules/<path>.md` `` line
    of every pack that applies (each profile's *Default rule packs*; `.claude/gh/rules/README.md`).
 3. **Commands** — two files with different readers. The product's own build (a `Makefile`,
    `package.json` scripts, gradle tasks: what the stack uses) is for developers and goes to

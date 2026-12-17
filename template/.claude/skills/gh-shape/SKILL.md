@@ -5,6 +5,8 @@ argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate); they are not in your context. `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 Preconditions, by the current stage:
 - `init` or no `.claude/phase` (a fresh repository): do `.claude/gh/bootstrap.md` first (OpenSpec,
   components and profiles, then `idle`; the owner settings only if `/gh-setup` left them empty), then start the change below.
@@ -192,7 +194,7 @@ documents, then ask again. "Yes" → the checks (*Check, then on to design*).
 First the packs, because their rules become questions of this pass:
 - **Domain packs**: when the task moves money or touches a chain, propose the matching packs
   from `.claude/gh/rules/domain/` (`.claude/gh/rules/README.md`) in one `AskUserQuestion`; after "yes" write their
-  import lines to `notes/packs.md` (the guard keeps `.claude/gh/PROJECT.md` closed in shape; `/gh-design`
+  `@rules/<path>.md` lines to `notes/packs.md` (the guard keeps `.claude/gh/PROJECT.md` closed in shape; `/gh-design`
   moves them into *Rule packs* first thing and runs `gh_models.py apply`, so reviewer and
   security-auditor move to the domain model).
 - **LLM packs**: when the requirements have a component call a large language model (chat,
@@ -200,7 +202,7 @@ First the packs, because their rules become questions of this pass:
   task does not say so plainly, ask once: "Does <component> call a language model?". On
   "yes", propose the `.claude/gh/rules/llm-app/` packs in one `AskUserQuestion`
   (`multiSelect`, each option: the pack and what it guards; `tool-permissions` only when the
-  model can call tools or act). After "yes" their import lines go to `notes/packs.md`, like
+  model can call tools or act). After "yes" their `@rules/<path>.md` lines go to `notes/packs.md`, like
   domain packs.
 - **Security kits**: read `.claude/gh/security-kits.md` and match each kit's *Propose when*
   against the requirements, the components' profiles and the domain packs. Propose the matching

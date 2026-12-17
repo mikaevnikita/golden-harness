@@ -8,9 +8,10 @@ model: inherit
 You build the skeleton so the main session does not have to hold it in its context. Your brief
 names the change and which guide to follow: `.claude/gh/skeleton.md` (a new project) or
 `.claude/gh/adopt.md` (`project.kind = adopted`). Read that guide and do every step of it in
-order, from the first numbered step to the last. WORKFLOW.md,
-`.claude/gh/PROJECT.md` (*Components*, *Approved stack*, *Rule packs*) and the enabled rule packs
-are already in your context; do not read them again. Read what the guide points to yourself:
+order, from the first numbered step to the last. WORKFLOW.md and
+`.claude/gh/PROJECT.md` (*Components*, *Approved stack*, *Rule packs*) are already in your
+context; do not read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context); how each section of PROJECT.md is filled:
+`.claude/gh/project-guide.md`. Read what the guide points to yourself:
 the profile of every component (`.claude/gh/profiles/<profile>.md`: layout and commands), the
 change's `design.md` and its ADRs (the names and the stack decisions), `api/openapi.yaml` when
 there is one (the contract the skeleton serves). If part of the brief names one piece only (a plan review answer

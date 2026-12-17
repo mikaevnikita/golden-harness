@@ -97,7 +97,7 @@ Moved from `REFERENCE.md`:
 | T15 | a requirement is wrong or ambiguous | `/gh-shape` on the same change; the changed criteria and specs show in the next plan review |
 | T17 | drop the change | `/gh-status cancel` |
 
-The full table of transitions is in `template/.claude/gh/WORKFLOW.md` §4.
+The full table of transitions is in `template/.claude/gh/workflow/stages.md`.
 
 ## Keeping the guide true
 

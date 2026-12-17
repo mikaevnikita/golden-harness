@@ -6,8 +6,8 @@ disallowedTools: Agent
 skills: [mattpocock:tdd]
 model: inherit
 ---
-WORKFLOW.md (section 3 is the test policy), `.claude/gh/PROJECT.md` (scenario ID marker) and the
-enabled rule packs are already in your context; do not read them again. Read the rows of
+WORKFLOW.md (section 3 is the test policy) and `.claude/gh/PROJECT.md` (scenario ID marker) are
+already in your context; do not read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context). Read the rows of
 `test-plan.md` and the delta-spec scenarios of your task, your task's row in `tasks.md`, the
 section of `design.md` for your task (the seams to test through) and the scaffolded code you
 test. Open `openspec/security-model.md` when a row tests an invariant, and `api/openapi.yaml`

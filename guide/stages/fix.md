@@ -1,6 +1,6 @@
 # Fix: bug lane fixes and verify fix rounds (`/gh-fix`)
 
-Sources: `template/.claude/skills/gh-fix/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §4,
+Sources: `template/.claude/skills/gh-fix/SKILL.md`, `template/.claude/gh/workflow/stages.md`,
 `template/.claude/gh/lanes.ini` → `[bug]`.
 
 `/gh-fix` has two uses:

@@ -23,7 +23,10 @@ What it checks:
 - every plugin skill an agent names (`<plugin>:<skill>`, for a plugin of `enabledPlugins`) is
   preloaded in its `skills:` or reachable through `Skill` in its `tools` (a subagent cannot
   invoke a skill otherwise);
-- every `/gh-*` command the documents name is a skill.
+- every `/gh-*` command the documents name is a skill;
+- the memory every session and subagent loads (`.claude/rules/*.md` and the files they import
+  with `@`, recursively) stays within CHAIN_BUDGET bytes, and PROJECT.md lists its rule packs
+  as code spans, never as `@rules/...` import lines.
 
 It checks the template, for the maintainers of this repository only: it is not installed
 into projects. CI runs it from test_harness_lint.py (`python3 -m unittest discover -s tools`).
@@ -46,6 +49,8 @@ SPAWN_TOOLS = {"Agent", "Task"}  # the tool that spawns subagents (`Task` is its
 SKILL_KEYS = ("name", "description")
 SKILL_MAX_LINES = 500
 PACK_SECTIONS = ["Rules", "Required tests", "Tooling", "Review checklist"]
+CHAIN_BUDGET = 32000  # bytes, about 8k tokens at 4 bytes a token
+IMPORT_LINE = re.compile(r"^[ \t]*@(\S+\.md)[ \t]*$", re.M)
 
 # Files the workflow writes while it runs, outside the template: named in the documents, never
 # shipped. A path matches an entry or lies under it.
@@ -282,7 +287,10 @@ def check_agent_names(root, agents, skills):
     """Agents named anywhere have a file; every agent file is named in WORKFLOW.md or a skill."""
     problems = []
     workflow = os.path.join(root, ".claude/gh/WORKFLOW.md")
+    parts = os.path.join(root, ".claude/gh/workflow")
     docs = ([workflow] if os.path.exists(workflow) else []) + list(skills.values())
+    if os.path.isdir(parts):
+        docs += [os.path.join(parts, n) for n in sorted(os.listdir(parts)) if n.endswith(".md")]
     named = set()
     for doc in docs:
         for number, line in enumerate(read(doc).splitlines(), 1):
@@ -385,7 +393,8 @@ def check_agent_skills(root, agents):
 def documents(root, agents, skills):
     """The workflow's own documents whose paths are checked (vendored files are not ours)."""
     docs = list(agents.values()) + list(skills.values())
-    for folder in (".claude/gh", ".claude/gh/profiles", ".claude/rules", ".claude/output-styles"):
+    for folder in (".claude/gh", ".claude/gh/workflow", ".claude/gh/profiles", ".claude/rules",
+                   ".claude/output-styles"):
         full = os.path.join(root, folder)
         if os.path.isdir(full):
             docs += [os.path.join(full, n) for n in sorted(os.listdir(full)) if n.endswith(".md")]
@@ -393,6 +402,41 @@ def documents(root, agents, skills):
     for dirpath, _, names in sorted(os.walk(rules)):
         docs += [os.path.join(dirpath, n) for n in sorted(names) if n.endswith(".md")]
     return docs
+
+
+def loaded_chain(root):
+    """The files Claude Code loads into every context: `.claude/rules/*.md` without `paths:`
+    frontmatter, and every file they import with an `@` line (outside code spans), recursively."""
+    base = os.path.join(root, ".claude/rules")
+    todo = [os.path.join(base, n) for n in sorted(os.listdir(base))
+            if n.endswith(".md")] if os.path.isdir(base) else []
+    todo = [p for p in todo if "paths" not in (frontmatter(read(p)) or {})]
+    seen = []
+    while todo:
+        path = os.path.normpath(todo.pop(0))
+        if path in seen or not os.path.isfile(path):
+            continue
+        seen.append(path)
+        text = re.sub(r"```.*?```", "", read(path), flags=re.S)
+        todo += [os.path.join(os.path.dirname(path), m) for m in IMPORT_LINE.findall(text)]
+    return seen
+
+
+def check_loaded_chain(root, budget=CHAIN_BUDGET):
+    chain = loaded_chain(root)
+    size = sum(os.path.getsize(p) for p in chain)
+    problems = []
+    if size > budget:
+        problems.append(f"always-loaded memory is {size} bytes (~{size // 4} tokens), over "
+                        f"{budget}: " + ", ".join(rel(root, p) for p in chain)
+                        + " (move rarely needed parts to on-demand files)")
+    project = os.path.join(root, ".claude/gh/PROJECT.md")
+    if os.path.exists(project):
+        for number, line in enumerate(read(project).splitlines(), 1):
+            if re.match(r"^\s*@rules/", line):
+                problems.append(f".claude/gh/PROJECT.md:{number}: rule pack imported into every "
+                                "context; list it as a code span (`@rules/<pack>.md`)")
+    return problems
 
 
 def lint(root, extra_skills=None):
@@ -403,7 +447,7 @@ def lint(root, extra_skills=None):
             + check_paths(root, docs) + check_commands(root, docs, skills)
             + check_settings(root) + check_makefile(root)
             + check_agent_names(root, agents, skills) + check_rule_packs(root)
-            + check_agent_skills(root, agents))
+            + check_agent_skills(root, agents) + check_loaded_chain(root))
 
 
 def default_extra(root):

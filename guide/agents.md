@@ -2,7 +2,7 @@
 
 Fifteen subagents live in `template/.claude/agents/`. This page says, for each, when it runs,
 what it reads, what it may write, what it must never do, and its model and window keys.
-Sources: each agent file, `template/.claude/gh/WORKFLOW.md` §4 (*State and invariants*),
+Sources: each agent file, `template/.claude/gh/workflow/state.md`,
 `template/.claude/hooks/guard_paths.py`, `template/.claude/gh/scripts/gh_models.py`.
 
 ## How models and windows are set
@@ -117,7 +117,7 @@ code in build.
 
 ### reviewer
 - **When:** `build:review`, once per change, after every build task is done.
-- **Reads:** the diff, `WORKFLOW.md`, the enabled rule packs, the delta specs, the test plan,
+- **Reads:** the diff, `WORKFLOW.md`, the rule packs of the touched components, the delta specs, the test plan,
   the `code-review` reference.
 - **Writes:** its report only (`docs/build/<change>/review-<n>.md`); a dependency added or
   upgraded is checked against its changelog and the lock-file diff; defects the base already
@@ -140,7 +140,7 @@ code in build.
 ### security-auditor
 - **When:** `build:review`, beside the reviewer, when security is approved; `fix-check` of the
   `S-n` diff with a fintech or crypto pack.
-- **Reads:** `WORKFLOW.md`, `PROJECT.md`, the delta specs, `openspec/security-model.md`, the
+- **Reads:** `WORKFLOW.md`, `PROJECT.md`, the rule packs of the touched components, the delta specs, `openspec/security-model.md`, the
   kits' data (`guide/borrowed.md`).
 - **Writes:** candidates only, in its report; `security-fix-check.md`.
 - **Never:** changes code or tests; assigns final verdicts (the orchestrator verifies every

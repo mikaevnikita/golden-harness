@@ -1,6 +1,6 @@
 # Shape: what and why (`/gh-shape`, no stop)
 
-Sources: `template/.claude/skills/gh-shape/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §4,
+Sources: `template/.claude/skills/gh-shape/SKILL.md`, `template/.claude/gh/workflow/stages.md`,
 `template/.claude/gh/owner-gate.md`, `template/.claude/gh/bootstrap.md`,
 `template/.claude/gh/lanes.ini`.
 
@@ -111,7 +111,7 @@ All steps are done by the main session, except where an agent is named.
 - No technology in specs.
 - Every second-pass item is in the specs or in `## Not needed`.
 - Every requirement has a scenario. No open questions.
-- No owner gate. Conditions of the move to design in `WORKFLOW.md` §4, T3.
+- No owner gate. Conditions of the move to design in `workflow/stages.md`, T3.
 
 ## Files produced
 
@@ -163,7 +163,7 @@ The criteria look like this (`skills/gh-shape/SKILL.md` §4):
 
 - From design, build or verify, a wrong or ambiguous requirement, criterion or check comes
   back here (T15): `gh_phase.py set shape --reason "…"`, fix `acceptance.md` and the delta
-  specs; the change shows in the next plan review (`WORKFLOW.md` §4).
+  specs; the change shows in the next plan review (`workflow/stages.md`).
 - A bug lane fix that shows a spec gap moves the change to the medium lane through T15.
 - To drop the change: `/gh-status cancel` (T17).
 

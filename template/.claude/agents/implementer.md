@@ -5,8 +5,8 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
 ---
-WORKFLOW.md, `.claude/gh/PROJECT.md` and the enabled rule packs are already in your context;
-do not read them again. Read the section of the change's `design.md` for your task, your
+WORKFLOW.md and `.claude/gh/PROJECT.md` are already in your context; do not read them again.
+Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context). Read the section of the change's `design.md` for your task, your
 task's row in `tasks.md`, then the scaffold and the tests of your task. Open the others only for
 what they answer: `openspec/architecture.md` for where code goes, `openspec/security-model.md`
 when your code touches an invariant, `openspec/glossary.md` when you name things,
