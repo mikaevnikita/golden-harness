@@ -111,10 +111,11 @@ the PR).
    (`make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`); a log
    over about 50 lines is read by its tail and the failing lines, a shorter one whole.
    A subagent hands back at most about 15 lines (status or verdict, counts, file paths); its
-   full report is a file. The shape interview keeps its running record in `<change>/notes/interview.md` (question, answer, decision per round,
-   written after each round; every decision names where it landed — `AC-n`, a scenario ID or
-   `Not needed: <reason>` — checked by `trace_check.py interview` at G1), so a session resumes
-   from files after a compaction.
+   full report is a file. The shape interview keeps its running record in
+   `<change>/notes/interview.md` (question, answer, decision per round, written after each
+   round; every decision names where it landed — `AC-n`, a scenario ID or `Not needed:
+   <reason>` — checked by `trace_check.py interview` at G1), so a session resumes from files
+   after a compaction.
 11. **The orchestrator writes no product code.** In `build:*` stages, code, tests and the files
    the guard protects are written by the subagent of the step (`implementer`, `test-writer`,
    `domain-scaffolder`, …), even a one-line fix: the orchestrator briefs, checks the claim
@@ -376,8 +377,9 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    that needs one runs alone in its wave. Integration tests on one database get a schema per
    agent or run one by one in the wave's gate-task (`.claude/gh/skeleton.md`). TDD cycle `test` (G2): inside a task, RED → GREEN
    one test-plan row at a time, the same two agents continued. Every subagent ends with a
-   status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`); the orchestrator checks
-   the claim against files and gates before marking a task. After two red gate-task runs in a
+   status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`); the orchestrator proves a
+   `DONE` with one gate-task run of its own before marking the task (no re-read of the diff,
+   no extra checking agent). After two red gate-task runs in a
    row on one task by the implementer's fault, it reruns `implementer` once on the stronger
    model (`gh_models.py get escalation`) and records a ruling.
 2. **Checkpoint C1** (lane L, iteratively or waves): after the first task (waves: the first wave), a card with what now works end
