@@ -2,7 +2,7 @@
 # Install golden-harness on this machine.
 #
 #   curl -fsSL https://raw.githubusercontent.com/mikaevnikita/golden-harness/main/install.sh | sh
-#   curl -fsSL …/install.sh | sh -s -- --ref v3.0.1      a given release
+#   curl -fsSL …/install.sh | sh -s -- --ref v3.1.0      a given release
 #   ./install.sh --dev                                   use this checkout (for working on it)
 #
 # What it does: clones the repository at its newest release tag into $GOLDEN_HARNESS_HOME

@@ -270,6 +270,37 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
+## What's new in 3.1
+
+**Sharper interviews, a guard that fails closed, fewer ways to cheat a gate.**
+- `/gh-shape` reads Matt Pocock's grilling method from `vendor/` before the first question,
+  asks only independent questions per round, stops when nothing is open and every fact is
+  looked up, and roots the question tree in the business entities and their lifecycles.
+  Every decision of `notes/interview.md` must land in a criterion, a check, a scenario or
+  `Not needed: <reason>` (`trace_check.py interview` at G1); `plan-checker` reads the log.
+- Lane Q asks up to 8 questions; what it decides for you is listed in `acceptance.md` →
+  `## Assumed for you`, each with its reason, and approved with G1.
+- `acceptance.md` gets a required `## Out of scope` (`- none` when nothing is left out).
+- **The guard fails closed**: an error inside it blocks with what broke, and the hooks block
+  on a crash or a timeout. A second, static lock (`permissions.deny`) keeps Edit and Write off
+  the hooks, the workflow scripts, `vendor/` and the settings. Only you lift them:
+  `gh_guard.py unlock --paths … --reason "<your words>"`, printed at session start and on the
+  G4 card, closed when the stage changes.
+- Subagents cannot start their own agents (`disallowedTools: Agent`, checked by
+  `harness_lint`).
+- More suppression markers refused (`biome-ignore`, `gitleaks:allow`, `Stryker disable`, …).
+- Review: a dependency upgrade is checked against its changelog and the lock diff, one
+  upgrade per task; defects the base already had go to `## Pre-existing` and never block.
+- New `web/visual-consistency` pack, default for web, mobile and desktop.
+- Matt Pocock's skills re-vendored at `0cf239c`.
+
+### Upgrading to 3.1
+
+Run `golden-harness update`: it merges the new deny rules and hook settings into your
+`.claude/settings.json`, keeping your own entries. The `onFailure` hook setting needs Claude Code
+2.1.295 or newer. A change already past shape keeps working, but `trace_check.py criteria`
+now wants `## Out of scope` in its `acceptance.md`: add the section (or `- none`).
+
 ## What's new in 3.0
 
 **Less of what the harness already does, more of the best practices we vendor.** Goals and
