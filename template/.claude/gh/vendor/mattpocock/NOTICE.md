@@ -1,7 +1,7 @@
 # Vendored: mattpocock/skills
 
 - Upstream: https://github.com/mattpocock/skills
-- Pinned commit: `3744ea927a04433bce380acf70dcb4e7aa18c217` (2026-12-07)
+- Pinned commit: `0cf239c83ccd814b53e8d526dd7bef0e9a49aca3` (2026-12-16)
 - License: MIT (see `LICENSE`, copied unchanged)
 
 Skill files are copied **unchanged** from the upstream paths below. Only the packaging
@@ -11,7 +11,7 @@ notice are ours. Update by re-vendoring from a new pinned commit, never by editi
 | Here | Upstream | Use in the workflow |
 |---|---|---|
 | `plugins/mattpocock/skills/grilling/` | `skills/productivity/grilling/` | interview primitive (`/gh-shape`) |
-| `plugins/mattpocock/skills/grill-with-docs/` | `skills/engineering/grill-with-docs/` | main shape interview; `/gh-shape` loads `grilling` + `domain-modeling` directly |
+| `plugins/mattpocock/skills/grill-with-docs/` | `skills/engineering/grill-with-docs/` | main shape interview; `/gh-shape` reads it, `grilling` and `domain-modeling` with the Read tool (it has `disable-model-invocation`) |
 | `plugins/mattpocock/skills/domain-modeling/` | `skills/engineering/domain-modeling/` | `GLOSSARY.md`, ADR format |
 | `plugins/mattpocock/skills/diagnosing-bugs/` | `skills/engineering/diagnosing-bugs/` | lane S, triage of verify failures |
 | `plugins/mattpocock/skills/tdd/` | `skills/engineering/tdd/` | reference for `test-writer` |

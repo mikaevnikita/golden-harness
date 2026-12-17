@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements and technical edge cases (one batch with proposed values) - one round in lane Q; the lane (S, Q, M, L or the team's own, each with steps, approvals, time and fit) and the main session's context window, proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview (the method read from the vendored files) over a tree of the business entities and their lifecycles, with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements, technical edge cases, the enabled packs and the profile's additions (rounds with proposed values) until no open question is left and the owner confirms - one round of up to 8 questions in lane Q, the rest assumed and listed in acceptance.md; the lane (S, Q, M, L or the team's own, each with steps, approvals, time and fit) and the main session's context window, proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -49,20 +49,47 @@ The owner never has to name the change. Find out what it is about, then name it 
 
 ## 1. Interview: business requirements and business edge cases
 
-A lane with `shape_rounds` 1 (Q) asks sections 1 and 2 together in one round (section 3).
+A lane with `shape_rounds` 1 (Q) asks sections 1 and 2 together in one round of at most
+`shape_questions` questions (section 3).
 
 Read `.claude/gh/PROJECT.md`, the task, `openspec/glossary.md`, `openspec/adr/`, the living specs
 (`openspec list --specs`, `openspec/specs/`) and the code the change touches. Name the
 components the change touches (`.claude/gh/PROJECT.md` → *Components*) and **read the profile of each**
 (`.claude/gh/profiles/<profile>.md` → *Shape additions*): it adds what shape must produce for
-that kind (section 2a below). What they already
+that kind (section 2). What they already
 answer is not asked: state it with where you saw it.
 
-Run the interview as the `mattpocock:grill-with-docs` skill describes. It refers to two
-skills by short name; they are `mattpocock:grilling` (one question at a time, with your
-recommended answer) and `mattpocock:domain-modeling` (glossary and ADR formats). Paths in this
-project: the glossary is `openspec/glossary.md`; decisions that come up are written as
-**drafts** in `openspec/changes/<name>/notes/adr-drafts.md` — they become ADRs in design.
+**Read the method before the first question.** With the Read tool, read in full (again after
+a compaction), from `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/`:
+`grill-with-docs/SKILL.md` (it only joins the two below), `grilling/SKILL.md` (the interview:
+a design tree worked in rounds of its frontier) and `domain-modeling/SKILL.md` (challenge
+terms against the glossary, sharpen fuzzy words, concrete scenarios, check the owner's words
+against the code, ADRs only on its three criteria). Read the files rather than calling the
+Skill tool: the model cannot invoke `grill-with-docs` (`disable-model-invocation`), and
+`grilling` and `domain-modeling` are invocable only while the vendored plugin is enabled and
+loaded; the files are always there. Follow them, with these adaptations, which win where they
+differ:
+- **Format.** A round is not printed as `grilling`'s numbered ❓/➡️ list: it goes out as
+  `AskUserQuestion` calls of up to 4 questions each, one call after another, your recommended
+  answer the first option of every question (`.claude/gh/owner-gate.md` section 0). The
+  frontier rule stands: a call holds only questions whose premises are already decided.
+- **Facts are yours.** Look them up in the files and the code before asking; a lookup that
+  needs much reading goes to an `Explore` subagent. Never ask the owner what you can find.
+- **Paths.** The glossary is `openspec/glossary.md` (a term is written there as soon as it
+  settles, format `domain-modeling/GLOSSARY-FORMAT.md`); decisions that come up are
+  **drafts** in `openspec/changes/<name>/notes/adr-drafts.md` — they become ADRs in design
+  (`domain-modeling/ADR-FORMAT.md`). Never a root `GLOSSARY.md` or `docs/adr/`.
+- **Scope.** The tree holds WHAT and WHY only (below).
+
+**The design tree.** Its roots are the business entities the change creates or changes (a
+payment, a bulk payment, an order filter) and the **lifecycle** of each: the states it passes
+through, what the user sees in each, who moves it on, how it ends (done, cancelled, failed,
+partly done, expired). Under each root the branches: its rules and limits; who may do what;
+the business edge cases (below); a partial outcome and a retry; cancelling or undoing; how it
+meets the rules that already exist (when the owner's words contradict what the code does, ask
+which behaviour is right — `domain-modeling`'s cross-reference, still a question about
+behaviour); approval by a second person where the domain has one; and what this change
+explicitly does not do. A branch is closed when its answer is decided or found in the files.
 
 **Where shape notes go.** Everything you jot down in shape lives in the change's
 `openspec/changes/<name>/notes/` folder: `notes/task.md` (what the task says for this change,
@@ -70,9 +97,16 @@ your summary of it), `notes/interview.md`, `notes/for-design.md`, `notes/adr-dra
 **`notes/interview.md` is the interview's running record**, so the session can resume from
 files after a compaction instead of from memory: append to it **after every round**, before
 the next question, one block per round — `## Round N (<section>)`, then per question
-`Q:` the question, `A:` the owner's answer (or "from the task: …"), `Decision:` what it settles
-and where it goes (a criterion, a scenario, `for-design.md`, an ADR draft); end the block with
-`Open:` the questions still to ask. Keep the owner's answers there, not only in your head.
+`Q:` the question, `A:` the owner's answer (or "from the task: …"), `Decision:` what it
+settles `→` where it landed; end the block with `Open:` the questions still to ask (`Open:
+none` when the tree has none left). **Every `Decision:` names where it landed:** a criterion
+or check (`AC-3`, `AC-3.2`), a scenario ID (`<capability>/<requirement>/<scenario>`), or `Not
+needed: <reason>` (also for what went to `## Not needed`, the glossary, `for-design.md` or an
+ADR draft: say which). The numbers do not exist yet while you ask: write `→ ?` and fill the
+target in when you write the documents (section 4); `trace_check.py interview` fails on a
+decision without one. A log from before this rule (decisions without a target) keeps its
+blocks: add the target to each old `Decision:` line, never rewrite the answers. Keep the
+owner's answers there, not only in your head.
 Never write notes into
 `.claude/gh/PROJECT.md`: its *Task* and *Domain notes* are filled only by
 `.claude/gh/bootstrap.md` on the first run, and the guard refuses that file in shape.
@@ -80,15 +114,17 @@ Never write notes into
 **Shape asks only WHAT and WHY, never HOW.** Every question is about behaviour the owner or a
 user of the service can see: rules, limits, who may do what, what the user gets in each case.
 Never ask about tables, columns, the DB schema, indexes, locks, endpoints and their paths,
-status codes, libraries, layers or the code structure: they are decided in `/gh-design`
+headers, status codes, libraries, layers or the code structure: they are decided in `/gh-design`
 (G2), where you propose them yourself. If such a question comes to mind, rephrase it as
 behaviour ("may two people book the same seat?", not "a unique index on seat_id?"); if it
 cannot be rephrased, write it to `openspec/changes/<name>/notes/for-design.md` and do not ask.
-If the owner volunteers a technical detail, note it there too. Read the code only to know
-what already exists, not to ask about it.
+If the owner volunteers a technical detail, note it there too. Read the code to know what
+already exists and to catch where the owner's words and the code disagree.
 
 **Every question goes through `AskUserQuestion`** in both channels (`.claude/gh/owner-gate.md`
-section 0): up to 4 related questions per call, your recommended answer the first option
+section 0): up to 4 questions per call, **only questions whose premises are decided** — a
+question whose wording or answer depends on another question still open (in the same call or
+not yet asked) waits for the next round; your recommended answer the first option
 marked " (Recommended)", the other real alternatives after it, each option's description
 saying what follows for the user. Before the first call, list in two or
 three lines what the task already answers. Never print the questions as a numbered list to be
@@ -100,28 +136,70 @@ case does not hold — each case one question in `AskUserQuestion`, your propose
 recommended option. Typical ones: more than allowed (refund more than paid, withdraw more
 than the balance), the wrong state (cancel an order already shipped), the same party on both
 sides (a transfer to oneself), zero and limits (an amount of 0, the maximum per day),
-duplicates in the business sense (two orders for the same cart), who may do it. Example:
+duplicates in the business sense (two orders for the same cart), who may do it. Example: the
+first two questions of round 2 read differently when refunds come in parts ("more than is
+left", not "more than was paid"), so they wait for the answer to [Partial]:
 
 ```
-AskUserQuestion, one call for the refund requirement:
-- [Over paid] "A refund asks for more than was paid for the order. What happens?"
-    Reject, nothing changes (Recommended) | Refund up to the paid amount
-- [Refunded] "The order is already refunded in full and a new refund comes. What happens?"
-    Reject (Recommended) | Accept and change nothing
-- [Zero] "A refund of 0 arrives. What happens?"
-    Reject as invalid (Recommended) | Accept and change nothing
+Round 1, AskUserQuestion, one call for the refund requirement:
 - [Partial] "May an order be refunded in several parts?"
     Yes, while their sum ≤ the paid amount (Recommended) | No, one refund per order
+- [Zero] "A refund of 0 arrives. What happens?"
+    Reject as invalid (Recommended) | Accept and change nothing
+- [Who] "Who may refund an order?"
+    Support staff only (Recommended) | Support staff and the payer
+Round 2, after "Yes, in parts":
+- [Over left] "A refund asks for more than is still refundable (paid minus the refunds so
+  far). What happens?"
+    Reject, nothing changes (Recommended) | Refund what is left
+- [Nothing left] "Nothing is left to refund and a new refund comes. What happens?"
+    Reject (Recommended) | Accept and change nothing
 ```
 
 Each accepted case becomes a scenario of that requirement.
 
-## 2. Second pass: non-functional requirements and technical edge cases (mandatory)
+**When the interview ends.** Not when you have "enough": when the tree has no open question
+left — every root and branch visited (the second pass included), every fact looked up, the
+last `Open:` of the log `none` — **and the owner confirms**. Put the confirmation as the last
+question of the last call (or one call of its own): "[Covered] That is everything I would
+build from; anything to add before I write the documents?", the 3–5 line summary of what
+you will write in its context, options `Nothing, write them (Recommended)` / `One more topic`.
+A lane that caps the rounds or the questions (`shape_rounds`, `shape_questions`) ends at its
+cap instead: what is still open is not dropped and not decided silently — decide each item
+yourself and list it in `acceptance.md` → `## Assumed for you` (section 4), and the G1
+approval is the confirmation.
 
-After the interview, one batch for what the change touches, every item with a **proposed
-value and why** (the task, the domain, what is typical), asked through `AskUserQuestion` in
-rounds of up to 4 (the proposed value the recommended option, one or two alternatives). From the second change on, the values the earlier changes settled (in
-`openspec/specs/`) are the baseline: propose them unless this change gives a reason not to.
+## 2. Second pass: non-functional requirements, technical edge cases, packs and profile (mandatory)
+
+First the packs, because their rules become questions of this pass:
+- **Domain packs**: when the task moves money or touches a chain, propose the matching packs
+  from `.claude/gh/rules/domain/` (`.claude/gh/rules/README.md`) in one `AskUserQuestion`; after "yes" write their
+  import lines to `notes/packs.md` (the guard keeps `.claude/gh/PROJECT.md` closed in shape; `/gh-design`
+  moves them into *Rule packs* first thing and runs `gh_models.py apply`, so reviewer and
+  security-auditor move to the domain model).
+- **LLM packs**: when the requirements have a component call a large language model (chat,
+  generation, summarising, classification by a model, retrieval, an agent with tools) and the
+  task does not say so plainly, ask once: "Does <component> call a language model?". On
+  "yes", propose the `.claude/gh/rules/llm-app/` packs in one `AskUserQuestion`
+  (`multiSelect`, each option: the pack and what it guards; `tool-permissions` only when the
+  model can call tools or act). After "yes" their import lines go to `notes/packs.md`, like
+  domain packs.
+- **Security kits**: read `.claude/gh/security-kits.md` and match each kit's *Propose when*
+  against the requirements, the components' profiles and the domain packs. Propose the matching
+  kits not yet in `.claude/gh/PROJECT.md` → *Security kits* in one `AskUserQuestion` (`multiSelect`, each
+  option: the kit, what it adds, why this task needs it; nothing matches → no question). After
+  "yes": one line per kit, and the kit's sources, in `notes/packs.md`; `/gh-design` moves them into
+  *Security kits* and *Approved stack* (rule 5).
+  A kit whose tools are not installed (e.g. Slither) names them; they are approved in design
+  with the stack. Kits only add methods to the security step; they never enable a plugin or a hook.
+
+Then the pass itself, for what the change touches, every item with a **proposed value and
+why** (the task, the domain, what is typical), asked through `AskUserQuestion` in rounds like
+the interview (up to 4 per call, the proposed value the recommended option, one or two
+alternatives; an answer that opens a follow-up — "a dependency is down → we queue it" → what
+the user sees meanwhile, how long, what when it expires — gets it in the next round). From
+the second change on, the values the earlier changes settled (in `openspec/specs/`) are the
+baseline: propose them unless this change gives a reason not to. The pass covers:
 
 - **Non-functional:** response time and throughput (p95, requests per second, data volume);
   availability and what happens when a dependency is down; who may do what (authorisation);
@@ -135,13 +213,24 @@ rounds of up to 4 (the proposed value the recommended option, one or two alterna
 - **Edge cases of behaviour** (asked as what the user sees, not how it is built): concurrent operations on the same data; a repeated or retried
   request; partial failure in the middle of an operation; what the user sees for each error;
   time (time zones, the day boundary, expiry) where it matters.
+- **The rules of the enabled packs**, in business words: domain packs (rounding, refunds, the
+  moment a transfer is final, what may never happen to funds); LLM packs (what the user sees
+  when the model fails or is slow, which actions need the user's confirmation, which personal
+  data may go to the model provider, the spending limit per day).
+- **The profile's shape additions** of every touched component, as questions about what the
+  user sees: UI components (`web`, `mobile`, `desktop`) — the user flows, the screen list,
+  the states of every screen (normal, empty, loading, error, no access, offline) and the
+  profile's non-functional items (browsers and devices, accessibility, budgets); **worker**
+  and **smart-contract** — the profile's extra questions (delivery and retries as the
+  business sees them; who may call what, what may never happen to funds); **game** — the core
+  loop, the goal, controls, win and lose.
 
 ```
 AskUserQuestion, round 1 of the non-functional pass:
 - [Latency] "What response time do we promise? The task gives no numbers."
     p95 ≤ 300 ms at 100 RPS (Recommended) | p95 ≤ 1 s at 20 RPS | No promise
-- [Retry] "POST /refunds is repeated with the same Idempotency-Key. What happens?"
-    The same answer, no second refund (Recommended) | Rejected as a duplicate
+- [Retry] "The same refund request arrives twice (the payer's app retried). What happens?"
+    The same answer, no second refund (Recommended) | The second is rejected as a duplicate
 - [Concurrent] "Two refunds of one order arrive at once. What must hold?"
     Their sum never exceeds the paid amount (Recommended) | Last one wins
 - [Retention] "How long are refunds kept?"
@@ -151,13 +240,11 @@ AskUserQuestion, round 1 of the non-functional pass:
 Each item ends in one of two ways: a requirement or scenario with numbers in THEN, or a line
 under `## Not needed` in `proposal.md` with the reason. Nothing stays silent.
 
-## 2a. Profile shape additions
+## 2a. Profile artefacts
 
-For each touched component, do its profile's *Shape additions*, still WHAT and WHY only and
-every question through `AskUserQuestion`:
-- **UI components** (`web`, `mobile`, `desktop`): user flows, the screen list, the states of
-  every screen (normal, empty, loading, error, no access, offline) asked as what the user sees,
-  and **low-fi wireframes**: one plain HTML file per screen in
+From the answers of the second pass, for each touched component, still WHAT and WHY only:
+- **UI components** (`web`, `mobile`, `desktop`): **low-fi wireframes**, one plain HTML file
+  per screen in
   `openspec/changes/<name>/notes/wireframes/<screen>.html` (boxes, labels, real text, every
   state reachable). They are shown at G1 with the specs. A wireframe shows what is on the
   screen and what the user can do, never a visual design or a technology.
@@ -165,31 +252,6 @@ every question through `AskUserQuestion`:
   loop, the goal, controls, what the player sees and feels, win and lose) — the first change
   writes it, later changes amend it. Game feel that needs playing is marked for the playtest
   checkpoint.
-- **worker**, **smart-contract**: the profile's extra questions (delivery and retries as the
-  business sees them; who may call what, what may never happen to funds).
-- **Domain packs**: when the task moves money or touches a chain, propose the matching packs
-  from `.claude/gh/rules/domain/` (`.claude/gh/rules/README.md`) in one `AskUserQuestion`; after "yes" write their
-  import lines to `notes/packs.md` (the guard keeps `.claude/gh/PROJECT.md` closed in shape; `/gh-design`
-  moves them into *Rule packs* first thing and runs `gh_models.py apply`, so reviewer and
-  security-auditor move to the domain model). Their rules turn into questions of the second
-  pass (for example rounding, refunds, the moment a transfer is final).
-- **LLM packs**: when the requirements have a component call a large language model (chat,
-  generation, summarising, classification by a model, retrieval, an agent with tools) and the
-  task does not say so plainly, ask once: "Does <component> call a language model?". On
-  "yes", propose the `.claude/gh/rules/llm-app/` packs in one `AskUserQuestion`
-  (`multiSelect`, each option: the pack and what it guards; `tool-permissions` only when the
-  model can call tools or act). After "yes" their import lines go to `notes/packs.md`, like
-  domain packs. Their rules turn into questions of the second pass in business words: what
-  the user sees when the model fails or is slow, which actions need the user's confirmation,
-  which personal data may go to the model provider, the spending limit per day.
-- **Security kits**: read `.claude/gh/security-kits.md` and match each kit's *Propose when*
-  against the requirements, the components' profiles and the domain packs. Propose the matching
-  kits not yet in `.claude/gh/PROJECT.md` → *Security kits* in one `AskUserQuestion` (`multiSelect`, each
-  option: the kit, what it adds, why this task needs it; nothing matches → no question). After
-  "yes": one line per kit, and the kit's sources, in `notes/packs.md`; `/gh-design` moves them into
-  *Security kits* and *Approved stack* (rule 5).
-  A kit whose tools are not installed (e.g. Slither) names them; they are approved in design
-  with the stack. Kits only add methods to the security step; they never enable a plugin or a hook.
 
 ## 3. Lane
 
@@ -201,7 +263,8 @@ team's own from `defaults.ini` — with its steps, approvals, rough time and whe
 One `AskUserQuestion`, one option per lane (S only when the request may be a bug), your
 recommendation first and marked " (Recommended)". Each option's description says, in plain
 words, what the owner gets: the steps in one line, the number of approvals, the rough time,
-when it fits, and what is lighter (Q: one round of questions, at most 8 scenarios, no builder
+when it fits, and what is lighter (Q: one round of up to 8 questions, the rest assumed
+for you and listed for G1, at most 8 scenarios, no builder
 check, verify only checks every scenario has a test; no mutation, security, UI E2E or load
 tests to start with; S also starts without UI E2E). When the change touches a UI component,
 the M and L options say "UI E2E tests on: a test per scenario that clicks through the app and
@@ -226,10 +289,15 @@ it). The agents' windows are not asked here (`/gh-setup`, `gh_models.py window`)
 
 After the answer: `python3 -I .claude/gh/scripts/gh_quality.py lane set <lane> "<one line why>"`
 once `proposal.md` exists (write it with that line otherwise). The lane's shape depth from now
-on: `lane get shape_rounds` (0 = the full interview and second pass; 1 = the business
-questions, the business edge cases and the non-functional values together in **one**
-`AskUserQuestion` round of up to 4 questions — what is left gets your proposed value, listed
-on the G1 card) and `lane get scenario_budget` (0 = no limit; else at most that many
+on: `lane get shape_rounds` (0 = the full interview and second pass, until the tree is
+empty; 1 = the business questions, the business edge cases and the non-functional values
+together in **one** round) and `lane get shape_questions` (0 = no limit; Q: 8, sent as two
+`AskUserQuestion` calls of up to 4 — the first with the roots that decide the most, the
+second with what their answers opened, the edge cases and the non-functional values that
+matter most; every question still independent within its call). What the capped round leaves
+unasked is decided by you, never silently: each item a line in `acceptance.md` → `## Assumed
+for you` (section 4), counted on the G1 card; G1 approval covers them, and the owner may
+overturn any. And `lane get scenario_budget` (0 = no limit; else at most that many
 scenarios in the delta specs: merge or move the rest under `## Not needed` with the reason;
 `trace_check.py criteria` fails over the budget — cut scenarios, or propose lane M to the
 owner and `lane set M` after the answer). Q still writes `acceptance.md` and passes
@@ -291,6 +359,15 @@ are constraints, not text to copy). In the documents language:
   names. In a Russian spec the headings, SHALL / MUST and **WHEN** / **THEN** / **AND** stay
   English ("Система SHALL …"); the capability directory is English kebab-case; requirement and
   scenario names are short English phrases (they give the IDs); the text under them is in the documents language.
+- `## Assumed for you` in `acceptance.md` (last section, after `## Status`) — what you
+  decided without asking, because a lane's cap ended the interview or the owner left it to
+  you ("you decide"): one line each, `- <the assumption, in behaviour words> — <why: the task,
+  the domain, what is typical>`, e.g. `- A refund of 0 is refused as invalid — nothing to pay
+  back; usual for payment systems`. Each assumption that sets behaviour still becomes a
+  criterion or scenario like any answer; the section only says it was not asked. No `AC-n`
+  is defined in it. Leave the section out when nothing was assumed.
+- `notes/interview.md` — replace each `→ ?` with where the decision landed (`AC-n`,
+  `AC-n.k`, a scenario ID, or `Not needed: <reason>`).
 - `openspec/glossary.md` — only when the interview settled a domain term that is ambiguous or
   means something special here (created with the first such term); ordinary words stay out.
 
@@ -305,6 +382,10 @@ are constraints, not text to copy). In the documents language:
   `scenario_budget`.
 - Every new capability has a `## Purpose` of at least 50 characters (strict validation of
   the living spec rejects a missing or shorter one after archive).
+- `python3 -I .claude/gh/scripts/trace_check.py interview --change <name>` passes: every
+  `Decision:` of `notes/interview.md` names an existing criterion, check or scenario, or
+  `Not needed: <reason>`; the last `Open:` is `none`; every `## Assumed for you` line gives
+  its reason.
 - No open questions remain; no technology names in the specs.
 - Every profile shape addition of the touched components exists (UI: flows, screen list,
   states, wireframes in `notes/wireframes/`; game: `notes/gdd.md`).
@@ -314,8 +395,10 @@ are constraints, not text to copy). In the documents language:
 `acceptance.md`; `proposal.md`, the delta specs, `openspec/glossary.md` and, for UI
 components, the wireframes (`notes/wireframes/*.html`; in `terminal` the card lists them with
 `open <path>`) are behind it. Card: lane, the number of criteria and of mandatory checks per
-user action, what is out of scope (the lines of `## Out of scope`, or "nothing left out"), the
-non-functional requirements with their numbers and the ones marked not needed, open risks, the rulings made so far; for a change touching a UI component one line
+user action, what is out of scope (the lines of `## Out of scope`, or "nothing left out"), the non-functional requirements with their numbers and the ones marked not
+needed, open risks, the rulings made so far, the assumptions as one line with a link
+("Assumed for you: 5, see acceptance.md#assumed-for-you — approving G1 accepts them; say which
+to change"; no line when there are none); for a change touching a UI component one line
 "UI E2E tests: on" (or "off: lane S / Q" or "off: turned off for the project"; settled at G2);
 the decision "the mandatory checks as marked / change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
 **before** the builder check, so the owner reads while it runs.
@@ -338,7 +421,7 @@ The owner's pile joins **the same G1 round**: append it to `acceptance.md` under
 `AskUserQuestion` of the approval in `terminal` (the questions first, "Approve G1?" last), the
 gate session of `acceptance.md` in `plannotator` (open it once the check is back). There is no
 separate round of questions; `nothing important left` → the approval alone. Rerun `criteria`
-after any edit.
+and `interview` after any edit.
 
 **Drafts while the owner reads** (WORKFLOW.md rule 9). In the same message as `plan-checker`,
 start the `planner` agent with `run_in_background`, brief `drafts`: the change name, and that

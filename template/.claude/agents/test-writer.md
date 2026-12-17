@@ -51,7 +51,9 @@ task's files>"`.
   (`<evidence dir>/<scenario-id>/`, a screenshot per WHEN and THEN, `evidence.json`; format in
   `.claude/gh/scripts/evidence_index.py`), through one shared helper.
 - **Mock only boundaries** (clock, network, ports in unit tests); the domain and the database
-  are real. A test that needs many mocks says the design is wrong: report it.
+  are real. A test that needs many mocks says the design is wrong: report it. A boundary mock
+  returns, raises and writes only what the real dependency would (taken from the contract, its
+  docs or types, or a recorded response), never what makes the test easy (mock drift).
 - **No tautological tests.** A test must be able to fail when the behaviour is wrong. Not
   allowed: asserting that a mock returns what it was told to return; computing the expected
   value with the code under test (or a copy of its formula); asserting only "no exception" or

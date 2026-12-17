@@ -259,7 +259,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 
 | Command | Stage | You do | Result |
 |---|---|---|---|
-| `/gh-shape` | init (first run) → shape | first run: language and channel; then the interview with business edge cases, one batch of non-functional requirements and technical edge cases with proposed values, the lane and the main session's context window (200k, 400k or 1m), the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md`; while you read, drafts of the design and the test plan in `notes/drafts/` (discarded if your answer changes their basis) |
+| `/gh-shape` | init (first run) → shape | first run: language and channel; then the lane and the main session's context window (200k, 400k or 1m), then the interview (the vendored `grill-with-docs` method: rounds of independent questions over the business entities and their lifecycles, each with a recommendation) with business edge cases, the second pass of non-functional requirements, technical edge cases and the enabled packs' rules with proposed values, until nothing is open and you confirm; the builder check's questions (in the same round as G1) | **G1**: `acceptance.md` (10–20 criteria `AC-n` grouped by what the user does, each with an example and its checks in plain words; you mark the mandatory checks; `## Assumed for you` lists what was decided without asking), `proposal.md` with lane, delta specs whose scenarios name their criteria, `openspec/glossary.md`; while you read, drafts of the design and the test plan in `notes/drafts/` (discarded if your answer changes their basis) |
 | `/gh-design` (part 1) | design | answer the interactive questions (the recommendation is the first option) | no gate of its own, shown at G2: `design.md` (first change: the stack, chosen slice by slice; domain model, interfaces, DB schema, transactions, observability, rollout and the feature flag, threats), ADRs, `api/openapi.yaml` |
 | (automatic, once) | design:skeleton | nothing | layout, `make` targets, CI, green skeleton (built in the background as soon as the stack is chosen); shown on the G2 card |
 | `/gh-design` (part 2) | design:plan | answer the interactive questions | **G2** (design and plan, one card): `test-plan.md` (Quality decisions: tests, thresholds, stages, TDD cycle; one test per mandatory check, technical tests apart; build mode: iteratively, at-once or waves), `plan.md` (what starts working after each task, order, what runs in parallel, rough time), `tasks.md` derived from it, cut as tracer-bullet vertical slices (mattpocock `to-tickets`), with a `Demo:`, `blocked by:` and `Files:` per task (`trace_check.py waves` groups them into parallel waves) |
@@ -280,7 +280,7 @@ the review and security agents hold quality.
 | Lane | When | Path |
 |---|---|---|
 | S | defect, slow query or endpoint, small fix, refactor | `/gh-fix` (it asks what is broken): a short plan at G2s, then the code at G4; starts with no autotests or load; steps in `.claude/skills/gh-fix/SKILL.md` |
-| Q | a small, low-risk feature with a time budget ("in an hour") | full order with three approvals (G1, G2, G4), but one round of questions, at most 8 scenarios, no builder check, verify only checks that every scenario has a test; starts with no mutation, security, autotests or load; about an hour |
+| Q | a small, low-risk feature with a time budget ("in an hour") | full order with three approvals (G1, G2, G4), but one round of up to 8 questions (what is not asked is listed under `## Assumed for you` in `acceptance.md`, approved with G1), at most 8 scenarios, no builder check, verify only checks that every scenario has a test; starts with no mutation, security, autotests or load; about an hour |
 | M | new or changed behaviour in an existing system | full cycle; verification stages as approved at G2 (UI E2E starts on for a UI component) |
 | L | new project or large feature | full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed; checkpoint C1 after the first vertical slice |
 
@@ -318,8 +318,8 @@ shape for a wrong requirement), T17 (`/gh-status cancel`). The table:
 `python3 .claude/gh/scripts/gh_quality.py set owner.channel terminal` (or `plannotator`).
 
 Every question in the chat — the interview, edge cases, non-functional values, gate decisions
-— comes as Claude Code's interactive picker (`AskUserQuestion`, up to 4 at a time, the
-recommendation first, "Other" to type your own), never as a list you answer by typing.
+— comes as Claude Code's interactive picker (`AskUserQuestion`, up to 4 at a time, only
+questions that do not depend on each other's answers, the recommendation first, "Other" to type your own), never as a list you answer by typing.
 
 - **plannotator**: documents open in an annotate session, the code at G4 in a review session.
   Decisions appear as `:::question` blocks. Only Approve passes the gate.

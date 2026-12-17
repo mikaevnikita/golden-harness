@@ -411,6 +411,9 @@ class LaneTest(unittest.TestCase):
         self.assertIn("<!-- S | Q | M | L -->", text)
         self.assertEqual(self.run_cmd("lane", "get", "verify")[1], "trace")
         self.assertEqual(self.run_cmd("lane", "get", "plan_checker")[1], "off")
+        self.assertEqual(self.run_cmd("lane", "get", "shape_rounds")[1], "1")
+        self.assertEqual(self.run_cmd("lane", "get", "shape_questions")[1], "8")
+        self.assertIn("shape rounds: 1 of up to 8 questions", self.run_cmd("lane", "list")[1])
         self.assertEqual(self.run_cmd("lane", "get", "mutation")[1], "0")
         self.assertEqual(self.run_cmd("lane", "get", "stages.security")[1], "no")
         self.assertIn("| tests.mutation | 0 | lane Q starting value |",

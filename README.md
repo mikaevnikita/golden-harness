@@ -95,7 +95,8 @@ flowchart LR
   Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation, spec
   validation. "Done" means the gate is green.
 - **Size-aware.** Four lanes: **S** for a bug or a slow query (`/gh-fix`, a short plan), **Q**
-  for a small feature in about an hour (one round of questions, at most 8 scenarios, checked
+  for a small feature in about an hour (one round of up to 8 questions, the rest assumed and
+  listed for you, at most 8 scenarios, checked
   by a script), **M** for new behaviour, **L** for a new project or a large feature (parallel
   waves, a checkpoint after the first one). Your own lanes go in `defaults.ini`; none of them
   can drop the minimum: your approvals, RED → GREEN, the gate, one review, a clean branch.

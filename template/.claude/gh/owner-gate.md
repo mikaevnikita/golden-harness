@@ -15,9 +15,14 @@ business edge cases, non-functional values, builder-check questions, and the gat
 in the `terminal` channel. Never write questions as a numbered list in the message for the
 owner to answer by typing (`ok, 2: B`).
 
-- **At most 4 questions per call.** More → the next call right after the answers (round 2,
-  3, …), most important first. What the files already answer is not asked: say it in two or
-  three short lines before the call, with where you saw it.
+- **At most 4 questions per call, all independent.** A call holds only questions whose
+  premises are already decided: none of them reads differently or loses its sense depending on
+  the answer to another question of the same call or one not yet asked ("more than is left"
+  waits for "may it be refunded in parts?"). More independent questions, or the follow-ups an
+  answer opens → the next call right after the answers (round 2, 3, …). This is the
+  frontier rule of `grilling`, which the shape interview follows; its numbered ❓/➡️ round
+  format is replaced by these calls. What the files already answer is not asked: say it in
+  two or three short lines before the call, with where you saw it.
 - **Each question stands alone**: one full sentence ending with "?", plus the context needed to
   answer it cold (one or two sentences) in the same text. `header` ≤ 12 characters
   (`Zero bal.`, `Self pay`).
