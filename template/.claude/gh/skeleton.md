@@ -95,7 +95,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    an unused import or a style violation; `types.patch` a type error; `arch.patch` an import
    from the domain into an outer layer; `test.patch` a failing assertion; `coverage.patch` an
    uncovered branch in the domain (target `test`); `mutate.patch` a domain test weakened so a
-   mutant survives (unless `mutation = 0`); `contract.patch` an invalid `api/openapi.yaml`;
+   mutant survives (unless `mutation = 0`); `contract.patch` an invalid contract file in `api/` (when there is one);
    `autotests` / `securitytests` a broken expectation, only when those stages are on. A
    canary is a unified diff against the skeleton (`<gate>.patch`) or a whole file
    (`<gate>.file` with a `path:` line); header lines first (`why:`, optional `target:`), a

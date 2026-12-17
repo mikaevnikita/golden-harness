@@ -61,13 +61,18 @@
 
 GH_SERIAL = mutate-incr mutate
 
-.PHONY: build lint types arch test test-fast mutate mutate-incr autotests loadtests securitytests
+.PHONY: build lint contract types arch test test-fast mutate mutate-incr autotests loadtests securitytests
 
 gh-todo = @echo "make $@: not configured yet (built with the skeleton after the first design)"; exit 1
 
 build:        ## build the service image
 	$(gh-todo)
 lint:         ## lint + format check
+	$(gh-todo)
+# contract: one approved linter per kind of contract in api/, e.g. redocly or spectral for
+# OpenAPI and AsyncAPI, a JSON Schema validator (check-jsonschema) for message schemas, buf lint
+# for .proto; gate-contract runs it once api/ holds a contract file
+contract:     ## validate and lint every contract file in api/
 	$(gh-todo)
 types:        ## type check
 	$(gh-todo)

@@ -106,7 +106,7 @@ variable and no workflow path (`make -f .claude/gh/gh.mk gate-traces`).
 |---|---|
 | `build` | <build every component (service image, web bundle, app build, contracts)> |
 | `lint` | <lint + format check> |
-| `contract` | <validate and lint `api/openapi.yaml` (e.g. `redocly lint`, `spectral lint`, `openapi-spec-validator`); run by `gate-contract` in gate-plan and gate-task> |
+| `contract` | <validate and lint every contract file in `api/` (e.g. `redocly lint` or `spectral lint` for OpenAPI and AsyncAPI, `check-jsonschema` for message schemas, `buf lint` for `.proto`); run by `gate-contract` in gate-plan and gate-task once `api/` holds a contract file> |
 | `types` | <type check> |
 | `arch` | <architecture contracts> |
 | `test` | <all tests, coverage per layer: domain >= `$GH_COVERAGE_DOMAIN` % line + branch, the rest >= `$GH_COVERAGE_OTHER` % (0 = off); unit tests of every module when `$GH_TEST_SCOPE` = all; integration tests when `$GH_INTEGRATION` = yes> |

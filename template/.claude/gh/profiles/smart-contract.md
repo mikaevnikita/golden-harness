@@ -9,7 +9,8 @@ on Solana.
 - Off-chain parts (an indexer, a relayer, a keeper) are a `worker` component. The UI is a
   `web` component. Both talk to the contracts through the ABI/IDL, which plays the role of
   `api/openapi.yaml` (generated bindings: wagmi/viem codegen, typechain, abigen, the Anchor
-  IDL client).
+  IDL client). Its approved snapshot lives under `api/` (e.g. `api/abi/<Contract>.json`), like
+  every contract file.
 
 ## Architecture
 On-chain code is small and flat. Layers are replaced by these rules:

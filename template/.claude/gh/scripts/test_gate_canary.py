@@ -174,6 +174,18 @@ class GateCanaryTest(unittest.TestCase):
             self.assertIn(f"{gate}: missing", out)
         self.assertNotIn("arch: missing", out)
 
+    def test_any_contract_under_api_needs_the_contract_canary(self):
+        self.good_canaries()
+        self.write(".claude/gh/commands.mk", COMMANDS + "contract:\n\t@test -d api\n")
+        self.write("api/README.md", "contracts live here\n")
+        ok, out = self.run_gc()
+        self.assertTrue(ok, out)
+        self.assertNotIn("contract: missing", out)
+        self.write("api/events/order-placed.json", "{}\n")
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertIn("contract: missing", out)
+
     def test_no_canaries_fails(self):
         self.write(".claude/gh/commands.mk", "gh-todo = @exit 1\nlint:\n\t$(gh-todo)\n")
         ok, out = self.run_gc()

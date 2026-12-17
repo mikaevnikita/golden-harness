@@ -55,10 +55,10 @@ gate, the patch does not apply, a coverage, mutate or arch canary without `expec
 `timed out`, or
 `skipped` with the reason: the target is still a stub in commands.mk, an ADR declares it
 unused (`echo "arch: not used, ADR-0003"`, the ADR named), `mutation = 0`
-(mutate, mutate-incr), the stage is off (autotests, loadtests, securitytests), no
-`api/openapi.yaml` (contract). A gate that is configured and not skipped but has no canary is
-reported `missing` (REQUIRED: lint, types, arch, test, coverage, mutate, contract with an
-api/openapi.yaml, autotests and securitytests when on). Exit 0 only when every canary that
+(mutate, mutate-incr), the stage is off (autotests, loadtests, securitytests), no contract
+file in `api/` (contract). A gate that is configured and not skipped but has no canary is
+reported `missing` (REQUIRED: lint, types, arch, test, coverage, mutate, contract when `api/`
+holds a contract file, autotests and securitytests when on). Exit 0 only when every canary that
 ran catches and none is missing, broken or clean-failing.
 
 Logs (--logs, default docs/build/skeleton, docs/build/adopt for an adopted project):
@@ -88,7 +88,6 @@ import tamper_check  # noqa: E402
 
 CANARY_DIR = ".claude/gh/canaries"
 COMMANDS = ".claude/gh/commands.mk"
-CONTRACT_FILE = "api/openapi.yaml"
 # The gate a canary's name starts with, and the commands.mk target it must break.
 GATES = {"lint": "lint", "types": "types", "arch": "arch", "test": "test", "coverage": "test",
          "mutate": "mutate", "contract": "contract", "autotests": "autotests",
@@ -187,8 +186,8 @@ def skip_reason(root, c, values, change, configured):
         return f"{stage} = no"
     if t == "securitytests" and not gh_quality.security_tests_on(root, change):
         return "security tests are not turned on"
-    if t == "contract" and not os.path.isfile(os.path.join(root, CONTRACT_FILE)):
-        return f"no {CONTRACT_FILE}"
+    if t == "contract" and not gh_quality.contract_files(root):
+        return f"no contract file in {gh_quality.CONTRACT_DIR}/"
     if t not in configured:
         return f"`{t}` is not configured in commands.mk (a stub)"
     if configured[t]:
