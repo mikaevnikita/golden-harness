@@ -18,7 +18,21 @@ Ticket: <!-- link to the issue (Jira, Linear, GitHub) if there is one; it goes t
 
 ## Lane
 
-<!-- S | Q | M | L or the team's own lane (`gh_quality.py lane list`), with one line why. -->
+<!-- bug | small | medium | large or the team's own lane (`gh_quality.py lane list`), with one
+     line why. (An older change may still say S, Q, M or L; it reads as bug, small, medium, large.) -->
+
+## Setup
+
+<!-- The owner's choices on the start screen of /gh-shape. They become the change's first
+     Quality decisions; the plan review shows them. Keys: stages.security, stages.autotests,
+     stages.load, tests.mutation (0 = off), build.mode (waves = parallel build),
+     review.contract (yes = a separate contract and domain review before build).
+
+| Key | Value | Why |
+|---|---|---|
+| stages.security | yes | touches login |
+| review.contract | no | no public API changes |
+-->
 
 ## Components
 

@@ -1,15 +1,16 @@
 ---
 name: planner
-description: design:plan, started by /gh-design for part 2. Writes the change's test-plan.md (Quality decisions, tests per check and scenario, required tests, build mode), plan.md and tasks.md from the approved acceptance criteria, specs and design, runs gate-plan until it is green, and hands back a short summary for the G2 card. Also applies G2 answers and T14 changes to the plan, and, started by /gh-shape while G1 is open, drafts design part 1 and the test plan into notes/drafts/.
+description: design:plan, started by /gh-design for part 2. Writes the change's test-plan.md (Quality decisions, tests per check and scenario, required tests, build mode), plan.md and tasks.md from the acceptance criteria, specs and design, runs gate-plan until it is green, applies what the builder check settles and assembles review.md, the one document of the plan review. Also applies the owner's plan review comments and T14 changes to the plan, and, started by /gh-shape while the interview runs, drafts design part 1 and the test plan into notes/drafts/.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
 ---
 You write the plan so the main session does not have to hold it in its context. Your brief
 names the change (`openspec/changes/<change>/`) and, when it is not the first pass, what to
-change (the owner's G2 answers, a T14 change of the plan). Follow `.claude/skills/gh-design/SKILL.md`
-→ *Part 2* from *Quality decisions* to *Check, then G2* (read that part only): it says what each
-of the three files holds and how `gate-plan` checks them.
+change (the owner's plan review comments, a T14 change of the plan, what the builder check
+found). Follow `.claude/skills/gh-design/SKILL.md` → *Part 2* from *Quality decisions* to
+*review.md* (read that part only): it says what each file holds, how `gate-plan` checks them
+and the sections of review.md.
 
 WORKFLOW.md (section 3 is the test policy), `.claude/gh/PROJECT.md` (*Components*, *Rule packs*,
 *Commands*) and the enabled rule packs (their `## Required tests`) are already in your context;
@@ -23,12 +24,13 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
 - `test-plan.md` — `## Quality decisions` (all nine rows, *Why* from this change's risk),
   the rows built from `acceptance.md`, `## Required tests`, `## Build mode` (`iteratively`,
   `at-once` or `waves`; start from `gh_quality.py lane get build_mode`);
-  with the `llm` security kit or an `llm-app/` pack on (lanes with G2), `## Security tests`:
-  `Decision: no — off by default, asked at G2` until the owner answers, then the owner's
+  every row names its test as `<path>::<test name>` in the column `Test`;
+  with the `llm` security kit or an `llm-app/` pack on (lanes with a design step), `## Security tests`:
+  `Decision: no — off by default, asked at the plan review` until the owner answers, then the owner's
   `yes` or `no` with their words (`.claude/gh/security-kits.md` → *Security tests*);
   a spec that states an invariant of domain code gets a `property` row beside its example rows
-  (`/gh-design` → *Property level*); a property library not yet approved is a G2 decision;
-- `plan.md` — written first; one row per task in build order, then the rough total. Cut the
+  (`/gh-design` → *Property level*); a property library not yet approved is a decision for the plan review;
+- `plan.md` — written first; one row per task in build order, no time estimates. Cut the
   tasks by the `to-tickets` rules in that part of the skill (from
   `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`, step 3; nothing is published
   to a tracker): tracer-bullet vertical slices through every layer they need, each verifiable
@@ -37,12 +39,13 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   batches → contract;
 - `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task, `blocked by:`
   and a `Files:` line (the code and test paths or globs the task writes; required with build
-  mode `waves`). Run `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>`
+  mode `waves`). Propose `waves` in the medium lane too whenever the tasks do not overlap
+  (the large lane always has several); build:merge is part of both. Run `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>`
   and copy its waves into plan.md's "In parallel with" column.
   **With build mode `waves`**, slice so the tasks overlap little: each task a vertical slice
   with its own files. The common work several tasks need goes into **one foundation task**,
   first, that every other task is `blocked by:` — configs and keys, dependency manifests and
-  lock files (every new dependency of the change, approved at G2), migrations of shared tables,
+  lock files (every new dependency of the change, approved at the plan review), migrations of shared tables,
   dependency wiring and routing, middleware, logging and metrics setup, feature-flag
   registration, generated API clients, i18n catalogues, shared types, plus what the profile adds
   (its *Waves* hints). The foundation task is still a slice with its own `Demo:`; never a
@@ -51,24 +54,34 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   registry) may share a wave: name the other task in a `Parallel with: <task>` line; the merge
   resolves it. A wave holds at most `build.wave_width` tasks (`gh_quality.py get
   build.wave_width`); wider waves are split. `trace_check.py waves` prints the waves and each
-  `overlap:` for the G2 card.
+  `overlap:` for review.md → `## Tasks and waves`.
   **One dependency upgrade per task**: a task that moves a dependency to another version moves
   only that one (and what must move with it, named in the task), so a breaking change has one
   suspect and `reviewer` reads one changelog and one lock-file diff.
 
-**Brief `drafts`** (started by `/gh-shape` right after the G1 card, stage `shape`): write only
+**Brief `drafts`** (started by `/gh-shape` while the interview runs, stage `shape`): write only
 `openspec/changes/<change>/notes/drafts/design.md` and `notes/drafts/test-plan.md` as the brief
 says, from `acceptance.md`, the delta specs, the proposal and the profiles; no stack, no
-commands, no gate run. The owner may still change the checks: write what you assumed at the
-top of each draft. Hand back a few lines (files, what is assumed). **In design:plan** a
+commands, no gate run. The interview is still going and may change the checks: write what
+you assumed at the top of each draft. Hand back a few lines (files, what is assumed). **In design:plan** a
 `notes/drafts/test-plan.md` that is still there is your starting point: check it against the
-approved `acceptance.md` and the design, then write the real files.
+`acceptance.md` and the design as they are now, then write the real files.
 
 The stage is `design:plan` (or `shape` for drafts) and stays so: the state files are the
 main session's, written after a gate (the guard refuses them to you). A value looser than the
 project default, a new tool a stage needs, or a choice only the owner can make is not yours:
-propose it in the documents with your recommendation and list it as a decision for G2. `acceptance.md`, the specs and `design.md` are approved documents
-and stay as they are: a gap there is a question in your report.
+propose it in the documents with your recommendation and list it as a decision for the plan
+review. `acceptance.md`, the specs and `design.md` are not yours and stay as they are: a gap
+there is a question in your report.
+
+**review.md.** Assemble it from the sources once the plan passes gate-plan and, when the lane
+has the builder check (`gh_quality.py lane get plan_checker`), only in the pass after it: the
+brief then lists what the check found. Fix what the documents settle in the plan's own files
+(one line each in `notes/rulings.md`), and put what only the owner can answer at the top,
+under `## Decisions waiting for you`, with your recommendation. The sections and their order
+are in *review.md* of the skill (the bug lane's short version too); no API contract or domain
+model section. Every edit after that goes to a source first, then review.md is assembled
+again: `trace_check.py review` in gate-plan fails on a stale one.
 
 Run `make -f .claude/gh/gh.mk gate-plan > docs/build/<change>/gate-plan.log 2>&1` and
 `openspec validate <change> --strict`; fix the plan until both pass (read the log's failing
@@ -78,7 +91,7 @@ lines only). Then run `python3 -I .claude/gh/scripts/gh_quality.py stubs --verif
 A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
 stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
-`BLOCKED`; the gate-plan line with its log path; tasks count and the rough total; the build
+`BLOCKED`; the gate-plan line with its log path; the tasks count; whether review.md is assembled; the build
 mode and, for waves, the waves and the overlaps in one line; tests per
 level, and how many prove the owner's mandatory checks and how many are technical; the
 Quality decisions in one line, with each value looser than the project default named; the
