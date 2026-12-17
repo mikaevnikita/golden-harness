@@ -36,9 +36,20 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
 - `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task, `blocked by:`
   and a `Files:` line (the code and test paths or globs the task writes; required with build
   mode `waves`). Run `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>`
-  and copy its waves into plan.md's "In parallel with" column. Tasks of one wave share no
-  file: split a shared file (router, dependency wiring) into the scaffold, or let the task that
-  needs it run alone in its wave.
+  and copy its waves into plan.md's "In parallel with" column.
+  **With build mode `waves`**, slice so the tasks overlap little: each task a vertical slice
+  with its own files. The common work several tasks need goes into **one foundation task**,
+  first, that every other task is `blocked by:` — configs and keys, dependency manifests and
+  lock files (every new dependency of the change, approved at G2), migrations of shared tables,
+  dependency wiring and routing, middleware, logging and metrics setup, feature-flag
+  registration, generated API clients, i18n catalogues, shared types, plus what the profile adds
+  (its *Waves* hints). The foundation task is still a slice with its own `Demo:`; never a
+  horizontal "all models" or "all endpoints" task. Tasks whose `Files:` overlap go into
+  different waves. A small overlap that merges cleanly (an entry in a list, a line in a
+  registry) may share a wave: name the other task in a `Parallel with: <task>` line; the merge
+  resolves it. A wave holds at most `build.wave_width` tasks (`gh_quality.py get
+  build.wave_width`); wider waves are split. `trace_check.py waves` prints the waves and each
+  `overlap:` for the G2 card.
   **One dependency upgrade per task**: a task that moves a dependency to another version moves
   only that one (and what must move with it, named in the task), so a breaking change has one
   suspect and `reviewer` reads one changelog and one lock-file diff.
@@ -66,7 +77,7 @@ A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` 
 stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
 `BLOCKED`; the gate-plan line with its log path; tasks count and the rough total; the build
-mode and, for waves, the waves in one line; tests per
+mode and, for waves, the waves and the overlaps in one line; tests per
 level, and how many prove the owner's mandatory checks and how many are technical; the
 Quality decisions in one line, with each value looser than the project default named; the
 `make` targets still stubs; each task you doubt (too big for one context window, not a whole

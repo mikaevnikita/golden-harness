@@ -271,7 +271,9 @@ def on_post(root, event, when=None):
         path = os.path.realpath(os.path.join(root, target))
         if os.path.commonpath([root, path]) != root:
             return
-        rel = os.path.relpath(path, root)
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        if gh_wave:
+            rel = gh_wave.locate(root, rel)[1]  # in a wave's worktree: the path inside it
         if not dirty_group(rel, read_paths(root)):
             return
         with locked(root):
@@ -364,7 +366,9 @@ def on_stop(root, event, when=None):
 def main():
     try:
         event = json.load(sys.stdin)
-        root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+        root = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or "."
+        # A subagent in a wave's worktree keeps its record in the main checkout.
+        root = gh_wave.main_root(root) if gh_wave else os.path.realpath(root)
     except Exception:
         return 0
     kind = event.get("hook_event_name")

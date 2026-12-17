@@ -1,7 +1,0 @@
-# Glob patterns (relative to the repo root) of shared files several tasks touch: the router,
-# the dependency wiring, a module registry. Created by the scaffold and listed here by the main
-# agent at the end of build:scaffold (build mode waves), through the shell. While a wave builds
-# two or more tasks in parallel no agent writes them; a task that needs one names it in its
-# tasks.md `Files:` line and is built alone in its wave (trace_check.py waves).
-# One pattern per line; '#' starts a comment. Example:
-# src/app/interface/router.py

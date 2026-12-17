@@ -58,6 +58,10 @@
 # product's test fixture creates, uses and drops that schema when TEST_DB_SCHEMA is set. Or
 # test-fast leaves integration tests out (`-m "not integration"`) and the wave's single
 # gate-task runs them, one by one. skeleton.md says which the skeleton chose.
+# An optional `wave-setup` target runs once in each new worktree of a wave (installing what a
+# worktree needs beyond the linked node_modules / .venv / venv); a target named by a
+# `gh-regen=<target>` attribute in .git/info/attributes regenerates that generated file after a
+# wave's merge (`lock: ; npm install --package-lock-only`).
 
 GH_SERIAL = mutate-incr mutate
 

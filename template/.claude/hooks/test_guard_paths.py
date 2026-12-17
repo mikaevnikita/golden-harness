@@ -36,6 +36,7 @@ class StageMapTests(unittest.TestCase):
         "build:scaffold": ("src/domain/order.py", "tests/test_order.py"),
         "build:red": ("tests/domain/test_order.py", "src/domain/order.py"),
         "build:green": ("src/domain/order.py", "tests/test_order.py"),
+        "build:merge": (f"docs/build/{CH}/merge-1.md", "api/openapi.yaml"),
         "build:review": (f"docs/build/{CH}/review.md", "src/domain/order.py"),
         "build:e2e": ("autotests/test_pay.py", "src/domain/order.py"),
         "build:amend": (f"{C}/tasks.md", f"{C}/design.md"),
@@ -822,15 +823,82 @@ class WaveTests(unittest.TestCase):
         gh_wave.release(self.root, "a1")
         self.assertEqual(self.hook("src/money.py", agent_id="a2").returncode, 0)
 
-    def test_shared_files_are_refused_while_tasks_run_in_parallel(self):
-        self.write(".claude/shared-files.txt", "# router\nsrc/refunds/router.py\n")
-        res = self.hook("src/refunds/router.py")
-        self.assertEqual(res.returncode, 2)
-        self.assertIn("shared file", res.stderr)
-
     def test_wave_state_files_are_never_written_by_tools(self):
-        for rel in (".claude/wave", ".claude/wave-agents.json", ".claude/shared-files.txt"):
+        for rel in (".claude/wave", ".claude/wave-agents.json"):
             self.assertEqual(self.hook(rel).returncode, 2, rel)
+
+    def with_trees(self):
+        """Wave 1 in worktrees, one per task (as `gh_wave.start` records them)."""
+        wave = json.loads(self.read(".claude/wave"))
+        wave["trees"] = {t: {"name": f"gh-wave-1-{t.replace('.', '_')}",
+                             "branch": f"gh-wave/{CH}/1-{t}", "links": []}
+                         for t in wave["tasks"]}
+        self.write(".claude/wave", json.dumps(wave))
+        for tree in wave["trees"].values():
+            os.makedirs(os.path.join(self.root, ".claude", "worktrees", tree["name"], "src"))
+
+    def tree(self, task, rel):
+        return f".claude/worktrees/gh-wave-1-{task.replace('.', '_')}/{rel}"
+
+    def test_a_worktree_is_written_only_with_its_task_files(self):
+        self.with_trees()
+        self.assertEqual(self.hook(self.tree("1.1", "src/money.py")).returncode, 0)
+        res = self.hook(self.tree("1.1", "src/refunds/api.py"), agent_id="a2")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("not a file of task 1.1", res.stderr)
+        res = self.hook(self.tree("1.2", "src/refunds/api.py"))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("builds task 1.1", res.stderr)
+        self.assertEqual(self.hook(self.tree("1.2", "src/refunds/api.py"),
+                                   agent_id="a2").returncode, 0)
+
+    def test_the_stage_rules_apply_inside_a_worktree(self):
+        self.with_trees()
+        res = self.hook(self.tree("1.1", "tests/test_money.py"))
+        self.assertEqual(res.returncode, 2)
+        self.assertNotIn("worktree", res.stderr.split(":")[0])
+
+    def test_the_main_checkout_is_closed_while_the_wave_has_worktrees(self):
+        self.with_trees()
+        res = self.hook("src/money.py")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("worktree", res.stderr)
+
+    def test_an_unknown_worktree_and_the_main_session_are_refused(self):
+        self.with_trees()
+        os.makedirs(os.path.join(self.root, ".claude", "worktrees", "gh-wave-9-x"))
+        res = self.hook(".claude/worktrees/gh-wave-9-x/src/money.py")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("belongs to no task", res.stderr)
+        res = self.run_hook(os.path.join(self.root, self.tree("1.1", "src/money.py")))
+        self.assertEqual(res.returncode, 2)
+
+    def test_a_hook_started_in_a_worktree_reads_the_main_checkout_state(self):
+        self.with_trees()
+        tree = os.path.join(self.root, self.tree("1.1", ""))
+        event = {"tool_name": "Write", "agent_type": "implementer", "agent_id": "a1",
+                 "cwd": tree, "tool_input": {"file_path": os.path.join(tree, "src/money.py"),
+                                             "content": ""}}
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        res = subprocess.run([sys.executable, "-I", self.script], input=json.dumps(event),
+                             capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        event["tool_input"]["file_path"] = os.path.join(tree, "src/other.py")
+        res = subprocess.run([sys.executable, "-I", self.script], input=json.dumps(event),
+                             capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("not a file of task 1.1", res.stderr)
+
+    def test_only_the_merger_writes_code_and_tests_in_build_merge(self):
+        self.write(".claude/phase", "build:merge\n")
+        self.assertEqual(self.hook("src/money.py", agent="merger").returncode, 0)
+        self.assertEqual(self.hook("tests/test_money.py", agent="merger").returncode, 0)
+        self.assertEqual(self.hook("src/money.py").returncode, 2)
+        self.assertEqual(self.hook("src/money.py", agent=None).returncode, 2)
+        self.write(".claude/phase", "build:green\n")
+        res = self.hook("src/money.py", agent="merger")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("only in stage build:merge", res.stderr)
 
     def bash(self, command, agent="implementer", agent_id="a1", tool_use_id="t1"):
         """Pre hook, the command, post hook, as Claude Code runs them inside a subagent."""
@@ -886,13 +954,19 @@ class WaveTests(unittest.TestCase):
         self.assertEqual(res.returncode, 2, res.stderr)
         self.assertEqual(self.read("api/openapi.yaml"), "openapi\n")
 
-    def test_shell_writes_of_shared_files_are_reverted(self):
-        self.write(".claude/shared-files.txt", "src/router.py\n")
-        self.write("src/router.py", "routes\n")
-        res = self.bash("echo x >> src/router.py")
+    def test_the_orchestrators_merge_is_not_a_shell_write(self):
+        self.write("src/money.py", "money\n")
+        self.write(".claude/phase", "build:merge\n")
+        git = ["git", "-c", "user.email=t@example.com", "-c", "user.name=t"]
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(git + ["add", "src"], cwd=self.root, check=True)
+        subprocess.run(git + ["commit", "-qm", "base"], cwd=self.root, check=True)
+        res = self.bash("echo merged > src/money.py # gh_wave.py merge", agent=None)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.read("src/money.py"), "merged\n")
+        res = self.bash("echo hand > src/money.py", agent=None)
         self.assertEqual(res.returncode, 2, res.stderr)
-        self.assertIn("shared file", res.stderr)
-        self.assertEqual(self.read("src/router.py"), "routes\n")
+        self.assertEqual(self.read("src/money.py"), "merged\n")
 
     def test_shell_writes_of_the_main_session_and_other_stages_pass(self):
         self.write("src/money.py", "money\n")

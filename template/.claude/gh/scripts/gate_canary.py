@@ -66,6 +66,15 @@ canary-clean-<target>.log, canary-<name>.log and canary-summary.log. The summary
 records the sha256 of commands.mk (`commands.mk sha256: <hex>`), a run limited by --only adds
 `only: <names>`, and its last line is `PASS (...)` or `FAIL (...)`.
 
+A merge canary, `merge-<what>.patch` (build mode `waves`), holds two diffs of the same files
+separated by a line `=== second change ===`: two changes made side by side in a wave's
+worktrees. Each is committed on its own on top of the snapshot and the second is merged into
+the first the way `gh_wave.py merge` does it (the `merge=` attributes and drivers of
+`.git/info/attributes`, files marked `gh-regen=<target>` regenerated with that commands.mk
+target). It `merges` when no conflict is left, else `does NOT merge` with the files left (the
+merge configuration of skeleton.md / adopt.md misses them). Merge canaries are optional: no gate
+requires one, and the clean run of targets does not apply to them.
+
 --check (run by gate-plan) runs nothing: it passes when the last full run's summary ends in
 PASS and records the hash of the current commands.mk, and fails otherwise, naming the command
 to run. It passes with a note when canaries do not apply: no canary in .claude/gh/canaries/
@@ -85,13 +94,17 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh_quality  # noqa: E402  (stdlib-only sibling modules)
 import tamper_check  # noqa: E402
+import gh_wave  # noqa: E402
 
 CANARY_DIR = ".claude/gh/canaries"
 COMMANDS = ".claude/gh/commands.mk"
 # The gate a canary's name starts with, and the commands.mk target it must break.
 GATES = {"lint": "lint", "types": "types", "arch": "arch", "test": "test", "coverage": "test",
          "mutate": "mutate", "contract": "contract", "autotests": "autotests",
-         "loadtests": "loadtests", "securitytests": "securitytests"}
+         "loadtests": "loadtests", "securitytests": "securitytests", "merge": "merge"}
+# A merge canary: two changes, merged by gh_wave.merge_branch (no make target of its own).
+MERGE_GATE = "merge"
+SECOND_CHANGE = re.compile(r"^=== second change ===\s*$", re.M)
 REQUIRED = ("lint", "types", "arch", "test", "coverage", "mutate", "contract", "autotests",
             "securitytests")
 LINKS = ("node_modules", ".venv", "venv")
@@ -164,6 +177,10 @@ def parse(path):
         c["problem"] = f"path {c['path']!r} must stay inside the repository"
     elif expect_problem:
         c["problem"] = expect_problem
+    elif c["gate"] == MERGE_GATE and (c["kind"] != "patch"
+                                     or len(SECOND_CHANGE.split(c["body"])) != 2):
+        c["problem"] = ("a merge canary is a .patch of two diffs separated by a line "
+                        "`=== second change ===`")
     elif not c["body"].strip():
         c["problem"] = "empty body"
     return c
@@ -335,6 +352,35 @@ def make_env(root, values):
     return env
 
 
+def run_merge(root, c, commit, links, env, log):
+    """(files left in conflict, or None) and a problem: the canary's two changes committed side
+    by side on `commit` and the second merged into the first as gh_wave.py merges a wave."""
+    first, second = SECOND_CHANGE.split(c["body"])
+    lines = []
+    with Worktree(root, commit, links) as wt:
+        wt.link()
+        made = []
+        for part in (first, second):
+            git(wt.path, "checkout", "-q", "--detach", commit)
+            problem = apply(dict(c, kind="patch", body=part.lstrip("\n")), wt.path)
+            if problem:
+                return None, problem
+            git(wt.path, "commit", "-q", "--no-verify", "-m", "merge canary side",
+                env=dict(os.environ, **SNAPSHOT_ID))
+            made.append(git(wt.path, "rev-parse", "HEAD").strip())
+        git(wt.path, "checkout", "-q", "--detach", made[0])
+        make = ("make", "--no-print-directory", "-f", os.path.join(root, COMMANDS))
+        try:
+            left = gh_wave.merge_branch(wt.path, made[1], commit, "merge canary", make=make,
+                                        say=lines.append, env=env)
+        except gh_wave.WaveError as e:
+            return None, str(e)
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    with open(log, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines + [f"left in conflict: {', '.join(left) or 'nothing'}"]) + "\n")
+    return left, None
+
+
 def run(root, change, logs, only, links, timeout, say=print):
     """Run every canary; returns (ok, lines of the summary)."""
     values, problems, _ = gh_quality.effective(root, change)
@@ -360,12 +406,15 @@ def run(root, change, logs, only, links, timeout, say=print):
     env = make_env(root, values)
     rel = lambda p: os.path.relpath(p, root)  # noqa: E731
     bad = 0
-    todo = []
+    todo, merges = [], []
     for c in canaries:
         label = f"{c['name']} ({os.path.basename(c['file'])} -> make {c['target']})"
         if c.get("problem"):
             out(f"{label}: broken: {c['problem']}")
             bad += 1
+            continue
+        if c["gate"] == MERGE_GATE:
+            merges.append((c, label.replace(" -> make merge", "")))
             continue
         reason = skip_reason(root, c, values, change, configured)
         if reason:
@@ -415,7 +464,19 @@ def run(root, change, logs, only, links, timeout, say=print):
                 bad += 1
             else:
                 out(f"{label}: catches (exit {code}; log {rel(log)})")
-    out(f"{'PASS' if not bad else 'FAIL'} ({len(todo)} run, {bad} problem(s))")
+    for c, label in merges:
+        log = os.path.join(logs, f"canary-{c['name']}.log")
+        left, problem = run_merge(root, c, snapshot(root), links, env, log)
+        if problem:
+            out(f"{label}: broken: {problem}")
+            bad += 1
+        elif left:
+            out(f"{label}: does NOT merge: conflicts left in {', '.join(left)}; give these "
+                f"files a merge attribute or a regeneration target (log {rel(log)})")
+            bad += 1
+        else:
+            out(f"{label}: merges (log {rel(log)})")
+    out(f"{'PASS' if not bad else 'FAIL'} ({len(todo) + len(merges)} run, {bad} problem(s))")
     return not bad, lines
 
 

@@ -25,10 +25,12 @@ diff in one line.
 You may write only the `tests` paths of `.claude/gh/paths.ini`. Never change production code, configuration or the contract; if the
 interfaces make a planned test impossible, stop and report.
 
-**Waves** (your brief names one task of a wave; other test-writers work beside you): write
-only the test files of your task's `Files:` line in tasks.md; the guard binds you to the task
-of your first write. Check RED with `make -f .claude/gh/gh.mk gate-red TASK=<id> GH_FILES="<your
-task's files>"`.
+**Waves** (your brief names one task of a wave and its worktree; other test-writers work
+beside you, each in its own worktree): edit files only under your worktree's absolute path and
+run every command as `cd <worktree> && …`. Write only the test files of your task's `Files:`
+line in tasks.md; the guard binds you to the task of your first write and refuses the main
+checkout. Check RED with `make -f .claude/gh/gh.mk gate-red TASK=<id> GH_FILES="<your task's
+files>"`. Do not commit: the orchestrator does.
 
 - **The test plan is the contract.** Write the rows of `test-plan.md` for your scenarios, at the
   level the plan gives; each row is one check (`AC-n.k`, a check the owner approved in
