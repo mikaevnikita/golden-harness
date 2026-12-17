@@ -1,7 +1,7 @@
 # Vendored: mattpocock/skills
 
 - Upstream: https://github.com/mattpocock/skills
-- Pinned commit: `3744ea927a04433bce380acf70dcb4e7aa18c217` (2026-12-07)
+- Pinned commit: `0cf239c83ccd814b53e8d526dd7bef0e9a49aca3` (2026-12-16)
 - License: MIT (see `LICENSE`, copied unchanged)
 
 Skill files are copied **unchanged** from the upstream paths below. Only the packaging

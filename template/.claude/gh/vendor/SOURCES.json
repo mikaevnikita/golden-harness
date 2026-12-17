@@ -29,7 +29,7 @@
       {
         "from": "LICENSE",
         "to": "LICENSE",
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/productivity/grilling",
@@ -37,7 +37,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/grill-with-docs",
@@ -45,7 +45,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/productivity/grill-me",
@@ -53,7 +53,7 @@
         "exclude": [
           "*"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/domain-modeling",
@@ -61,7 +61,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/diagnosing-bugs",
@@ -69,7 +69,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/tdd",
@@ -77,7 +77,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/codebase-design",
@@ -85,7 +85,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/code-review",
@@ -93,7 +93,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/engineering/to-tickets",
@@ -101,7 +101,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       },
       {
         "from": "skills/productivity/wait-what",
@@ -109,7 +109,7 @@
         "exclude": [
           "agents/openai.yaml"
         ],
-        "commit": "3744ea927a04433bce380acf70dcb4e7aa18c217"
+        "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
       }
     ]
   },

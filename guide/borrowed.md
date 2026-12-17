@@ -28,7 +28,7 @@ How the workflow uses a vendored unit:
 
 ## Matt Pocock skills
 
-Source: https://github.com/mattpocock/skills, commit `3744ea927a04433bce380acf70dcb4e7aa18c217`.
+Source: https://github.com/mattpocock/skills, commit `0cf239c83ccd814b53e8d526dd7bef0e9a49aca3`.
 Licence: MIT (`mattpocock/LICENSE`).
 Folder: `mattpocock/`. The skill files are unchanged. Only the packaging
 (`.claude-plugin/marketplace.json`, `plugins/mattpocock/.claude-plugin/plugin.json`) and
