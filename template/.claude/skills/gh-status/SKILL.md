@@ -21,6 +21,7 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 2. Planning artifacts: `openspec status --change <name> --json` → which are done; which owner
    stops are passed (`Status: accepted by owner, <date>, plan review` in `plan.md`, in
    `test-plan.md` in the bug lane; `contract review` in `plan.md` when the change has one;
+   the chore lane has no plan review, only acceptance in `pr.md`;
    older changes may say `G2` or `G2s`); the criteria and mandatory checks
    (`trace_check.py criteria --change <name>` prints the counts).
 3. Tasks: done / total, the next unchecked task; `R-n`, `S-n`, `FIX-n` still open; the
@@ -32,14 +33,15 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 | Stage | Next |
 |---|---|
 | `init` | `/gh-shape` (sets OpenSpec up first) |
-| `idle` | `/gh-shape`, or `/gh-fix` |
+| `idle` | `/gh-shape`, `/gh-fix` for a defect, or `/gh-chore` for work no user sees |
 | `shape` | `/gh-shape` (resume) |
-| `design`, `design:skeleton`, `design:plan` | `/gh-design` |
-| `build:*` | `/gh-build` |
+| `design`, `design:skeleton`, `design:plan` | `/gh-design` (a chore: `/gh-chore`) |
+| `build:*` | `/gh-build` (a chore: `/gh-chore`) |
 | `verify` | `/gh-verify` (a FAIL runs the fix round by itself; `/gh-fix <IDs>` to resume it) |
 | `release` | `/gh-release` |
 
-If something is inconsistent (stage says build but the plan review is not passed, a change named in
+If something is inconsistent (stage says build but the plan review is not passed outside the
+chore lane, a change named in
 `.claude/change` does not exist), say so in one line and suggest the fix.
 
 **`/gh-status cancel`** (T17): confirm with the owner first, naming the change. Then either

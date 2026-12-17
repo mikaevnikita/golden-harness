@@ -1,6 +1,7 @@
 """Tests for tamper_check.py: the diff rules, the seal, the RED check, rulings, the base.
 Run: python3 -I -m unittest discover -s scripts"""
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -212,6 +213,23 @@ class TamperTests(unittest.TestCase):
                 if rel in (".github/workflows/ci.yml", "ruff.toml"):
                     os.remove(os.path.join(self.root, rel))
 
+    def chore(self):
+        """Make the change a chore: its lane in proposal.md, the lanes file of the template."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "..", "lanes.ini"), encoding="utf-8") as f:
+            self.write(".claude/gh/lanes.ini", f.read())
+        self.write(f"openspec/changes/{CH}/proposal.md", "## Lane\nchore - bump the linter\n")
+
+    def test_a_config_change_is_low_in_a_chore_and_loosening_stays_high(self):
+        self.write("ruff.toml", "line-length = 200\n")
+        self.assertIn("config-changed", self.rules())
+        self.chore()
+        self.assertNotIn("config-changed", self.rules())
+        self.assertIn("config-changed", self.rules("low"))
+        self.write("pyproject.toml", PYPROJECT + "\n[tool.ruff.lint]\nextend-ignore = [\"E501\"]\n")
+        self.write("Makefile", MAKEFILE.replace("\tpytest", "\tpytest || true"))
+        self.assertEqual(self.rules(), ["ci-failure-ignored", "lint-config-loosened"])
+
     # ----------------------------------------------------------- diff rules: not caught
 
     def test_cleanup_that_ignores_its_failure_is_a_note(self):
@@ -345,7 +363,7 @@ class TamperTests(unittest.TestCase):
         ok, message = tc.guard(self.root, CH, 1, self.red_log(
             "FAILED tests/test_calc.py::test_add - assert 1 == 2\n==== 1 failed in 0.1s ====\n"))
         self.assertFalse(ok)
-        self.assertIn("did not pass before the refactor", message)
+        self.assertIn("did not pass before the change", message)
         self.assertFalse(os.path.exists(os.path.join(self.root, tc.SEAL_FILE.format(change=CH))))
         ok, message = tc.guard(self.root, CH, 0, self.red_log("nothing ran\n"))
         self.assertFalse(ok)
@@ -355,6 +373,29 @@ class TamperTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.root, tc.GUARD_FILE.format(change=CH))))
         self.stage("build:green")
         self.assertEqual(self.rules(), [])
+        self.write("tests/test_calc.py", TEST.replace("add(-1, 2) == 1", "add(-1, 2) >= 0"))
+        self.assertIn("test-changed-after-red", self.rules(seal=True))
+
+    def test_guard_of_a_chore_runs_the_checks_and_may_have_no_tests(self):
+        self.stage("build:red")
+        ok, message = tc.guard(self.root, CH, 0, self.red_log("build ok\n"), tests=False)
+        self.assertFalse(ok)
+        self.assertIn("nothing to run", message)
+        ok, message = tc.guard(self.root, CH, 2, self.red_log("lint: 3 errors\n"), tests=False,
+                               checks="build lint")
+        self.assertFalse(ok)
+        self.assertIn("the checks (build lint) did not pass before the change", message)
+        ok, message = tc.guard(self.root, CH, 0, self.red_log("build ok\nlint ok\n"),
+                               tests=False, checks=" build  lint ")
+        self.assertTrue(ok, message)
+        self.assertIn("the checks (build lint) pass before the change", message)
+        result = json.loads(self.read(tc.GUARD_FILE.format(change=CH)))
+        self.assertEqual((result["tests"], result["checks"]), (False, ["build", "lint"]))
+        ok, message = tc.guard(self.root, CH, 0, self.red_log("==== 3 passed in 0.1s ====\n"),
+                               checks="lint")
+        self.assertTrue(ok, message)
+        self.assertIn("the guard tests and the checks (lint) pass", message)
+        self.stage("build:green")
         self.write("tests/test_calc.py", TEST.replace("add(-1, 2) == 1", "add(-1, 2) >= 0"))
         self.assertIn("test-changed-after-red", self.rules(seal=True))
 

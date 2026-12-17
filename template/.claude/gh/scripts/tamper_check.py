@@ -51,10 +51,17 @@ the base or a branch and every line a branch added, and its test count is the ba
 each branch added; then it is sealed as merged. A task skipped as BLOCKED gets its entries
 back (`unseal_task`).
 
-**Refactor.** A refactor (`/gh-fix`, kind refactor) has no RED: the existing tests that cover
-the touched code (the guard tests the plan names) must pass before the change. `gate-guard` runs
-them and `guard` checks the run passed, writes `docs/build/<change>/guard.json` and seals the
-tests as RED would; from then on a changed or deleted sealed test is a high finding.
+**Refactor and chore.** A refactor (`/gh-fix`, kind refactor) and a chore (`/gh-chore`) have
+no RED: the existing tests that cover the touched code (the guard tests the plan names) must
+pass before the change. `gate-guard` runs them, and first the checks a chore names
+(`GUARD_CHECKS`, e.g. build and lint); `guard` checks the run passed, writes
+`docs/build/<change>/guard.json` (with `checks` and `tests`) and seals the tests as RED would;
+from then on a changed or deleted sealed test is a high finding. A docs-only chore that no test
+covers runs the checks alone (`--no-tests`).
+
+**Chore.** Changing a linter, CI or build config is the point of some chores: in a chore change
+`config-changed` is a low finding (listed on the acceptance card), not a high one. The other
+rules on build and CI files stay high.
 
 **Rulings.** A finding that is right (a test moved, a threshold the owner lowered at the plan
 review) is accepted by a line in `<change>/notes/rulings.md` that names it: `tamper <id>`
@@ -174,6 +181,12 @@ def _guard():
         sys.path.insert(0, HOOKS)
     import guard_paths  # noqa: E402  (.claude/hooks/guard_paths.py)
     return guard_paths
+
+
+def _quality():
+    """gh_quality (the change's lane), loaded when first needed."""
+    import gh_quality  # noqa: E402  (next to this file)
+    return gh_quality
 
 
 def matches(rel, patterns):
@@ -427,8 +440,9 @@ def first_line(f, pattern):
     return (f.hunks[0][0] if f.hunks else 0), ""
 
 
-def scan(files, paths, suppressible=()):
-    """Findings of the diff rules over `files` (FileDiff list)."""
+def scan(files, paths, suppressible=(), chore=False):
+    """Findings of the diff rules over `files` (FileDiff list). In a chore change a config
+    change is the work itself: `config-changed` is low."""
     g = _guard()
     out = []
     config = list(g.CONFIG) + list(paths.get("config", []))
@@ -440,8 +454,10 @@ def scan(files, paths, suppressible=()):
         removed, added = code_lines(f.removed), code_lines(f.added)
         baseline = g.matches(rel, g.BASELINES)
         if matches(rel, config) or (f.old_path and matches(f.old_path, config)):
-            out.append(finding("config-changed", "high", rel, first_line(f, re.compile("."))[0],
-                               "linter, type checker or CI configuration changed after design"))
+            out.append(finding("config-changed", "low" if chore else "high", rel,
+                               first_line(f, re.compile("."))[0],
+                               "linter, type checker or CI configuration changed"
+                               + (" (chore)" if chore else " after design")))
         if (group in TEST_GROUPS or old_group in TEST_GROUPS) and not baseline:
             if f.status == "D":
                 per_test.append(f)
@@ -878,30 +894,38 @@ def red(root, change, task, exit_code, log):
     return True, f"RED {task}: exit {exit_code}, {note}; {sealed}"
 
 
-def guard(root, change, exit_code, log):
-    """A refactor's guard tests passed before the change: seal the tests. Returns (ok, message)."""
+def guard(root, change, exit_code, log, tests=True, checks=""):
+    """A refactor's or a chore's guard passed before the change: the guard tests (unless
+    `tests` is False: a docs-only chore no test covers) and the `checks` (make targets, e.g.
+    "build lint"). Seals the tests. Returns (ok, message)."""
     stage = read_text(os.path.join(root, gh_phase.PHASE_FILE)).strip()
     if stage != "build:red":
         return False, f"gate-guard runs in build:red, the stage is '{stage or 'unknown'}'"
+    checks = " ".join(checks.split())
     text = read_text(os.path.join(root, log))
-    failing, recognised, _ = read_red_log(text)
+    failing, recognised, _ = read_red_log(text) if tests else ([], True, None)
+    ran = ("the guard tests" if tests else "") + (" and " if tests and checks else "") + (
+        f"the checks ({checks})" if checks else "")
     problem = None
-    if exit_code != 0:
-        problem = (f"the guard tests did not pass before the refactor (exit {exit_code}"
+    if not tests and not checks:
+        problem = "nothing to run: name the guard tests, or the checks (GUARD_CHECKS) without tests"
+    elif exit_code != 0:
+        problem = (f"{ran} did not pass before the change (exit {exit_code}"
                    + (f", failing: {', '.join(failing[:5])}" if failing else "") +
-                   "): a refactor starts from green tests; fix or name other tests first")
+                   "): the work starts from green; fix it or name other tests first")
     elif not recognised:
         problem = "no test run could be read from the log: did the guard tests run?"
     result = {"exit": exit_code, "log": log, "failing": failing, "ok": problem is None,
+              "tests": bool(tests), "checks": checks.split(),
               "problem": problem, "time": datetime.datetime.now().isoformat(timespec="seconds")}
     write_atomic(os.path.join(root, GUARD_FILE.format(change=change)),
                  json.dumps(result, indent=1) + "\n")
     if problem:
         return False, f"guard: {problem} (log: {log})"
-    ok, sealed = seal(root, change, "refactor guard tests", "guard")
+    ok, sealed = seal(root, change, "guard tests", "guard")
     if not ok:
         return False, sealed
-    return True, f"guard: the guard tests pass before the refactor; {sealed}"
+    return True, f"guard: {ran} pass before the change; {sealed}"
 
 
 # --------------------------------------------------------------------------------- check
@@ -920,7 +944,8 @@ def findings(root, change):
     paths = g.read_paths(root)
     tree, _files = worktree_tree(root)
     files = diff(root, base, tree)
-    found = scan(files, paths, g.read_patterns(root, g.SUPPRESSIONS_FILE))
+    found = scan(files, paths, g.read_patterns(root, g.SUPPRESSIONS_FILE),
+                 chore=_quality().chore_change(root, change))
     found += check_seal(root, change, paths, how, files)
     notes = [] if how == "recorded" else [f"base: {how} (no docs/build/{change}/base.txt)"]
     return found, notes
@@ -999,6 +1024,10 @@ def main(argv=None):
             p.add_argument("--exit", type=int, required=True)
         if name in ("red", "guard"):
             p.add_argument("--log", required=True)
+        if name == "guard":
+            p.add_argument("--no-tests", action="store_true",
+                           help="no test covers the change: the checks alone are the guard")
+            p.add_argument("--checks", default="", help="the make targets run first, e.g. 'build lint'")
         if name in ("seal", "allow"):
             p.add_argument("--reason", default="")
         if name == "allow":
@@ -1019,7 +1048,8 @@ def main(argv=None):
     if args.command == "seal":
         ok, message = seal(root, args.change, args.reason)
     elif args.command == "guard":
-        ok, message = guard(root, args.change, args.exit, args.log)
+        ok, message = guard(root, args.change, args.exit, args.log, not args.no_tests,
+                            args.checks)
     else:
         ok, message = red(root, args.change, args.task, args.exit, args.log)
     print(message, file=sys.stdout if ok else sys.stderr)

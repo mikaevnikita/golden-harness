@@ -514,6 +514,31 @@ class AgentTests(unittest.TestCase):
                                              paths=PY, agent=""))
 
 
+class ChoreTests(unittest.TestCase):
+    """A chore change: the implementer changes configuration and docs in build:green."""
+
+    def test_the_implementer_writes_config_and_docs_in_a_chore_only(self):
+        for rel in ("ruff.toml", ".github/workflows/ci.yml", "README.md", "docs/setup.md"):
+            with self.subTest(rel=rel):
+                self.assertIsNone(guard_paths.decide(rel, "build:green", CH, paths=GO, agent="implementer",
+                                         chore=True))
+                self.assertIsNotNone(guard_paths.decide(rel, "build:green", CH, paths=GO,
+                                            agent="implementer"))
+                self.assertIn("brief it", guard_paths.decide(rel, "build:green", CH, paths=GO, agent="",
+                                                 chore=True))
+                self.assertIsNotNone(guard_paths.decide(rel, "build:red", CH, paths=GO, agent="implementer",
+                                            chore=True))
+
+    def test_a_chore_still_keeps_workflow_files_contract_and_tests(self):
+        for rel in (".claude/gh/WORKFLOW.md", f"{C}/proposal.md", "openspec/glossary.md",
+                    "api/README.md", f"docs/verify/{CH}/report.md", "internal/x_test.go"):
+            with self.subTest(rel=rel):
+                self.assertIsNotNone(guard_paths.decide(rel, "build:green", CH, paths=GO,
+                                            agent="implementer", chore=True))
+        self.assertIsNone(guard_paths.decide("go.mod", "build:green", CH, paths=GO, agent="implementer",
+                                 chore=True))
+
+
 class MainTests(unittest.TestCase):
     """The hook as Claude Code runs it: JSON on stdin, exit 2 + stderr on block."""
 
@@ -544,6 +569,20 @@ class MainTests(unittest.TestCase):
         res = self.run_hook(os.path.join(self.root, "README.md"))
         self.assertEqual(res.returncode, 2)
         self.assertIn(".claude/phase is missing", res.stderr)
+
+    def test_a_chore_change_lets_the_implementer_change_the_linter_config(self):
+        lanes = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "lanes.ini")
+        with open(lanes, encoding="utf-8") as f:
+            self.write(".claude/gh/lanes.ini", f.read())
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/change", f"{CH}\n")
+        target = os.path.join(self.root, "ruff.toml")
+        self.write(f"{C}/proposal.md", "## Lane\nsmall - a tweak\n")
+        self.assertEqual(self.run_hook(target, "line-length = 100\n",
+                                       agent="implementer").returncode, 2)
+        self.write(f"{C}/proposal.md", "## Lane\nchore - bump the linter\n")
+        res = self.run_hook(target, "line-length = 100\n", agent="implementer")
+        self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_allowed_write_passes(self):
         os.makedirs(os.path.join(self.root, ".claude", "gh"))

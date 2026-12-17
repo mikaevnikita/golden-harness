@@ -187,6 +187,10 @@ def summary():
                      f"{lane_settings.get('plan_checker', 'on')}; verify "
                      f"{lane_settings.get('verify', 'full')} "
                      f"(`gh_quality.py lane get <key>`, `lane list`).")
+        if gh_quality.is_chore(lane, lane_settings):
+            lines.append("Chore: no plan review and no verify; the guard tests stay green and "
+                         "unchanged; continue with /gh-chore. A change of behaviour stops the "
+                         "chore: propose the bug or small lane to the owner.")
     lines += draft_lines(phase, change, base)
     tasks = read(f"{base}/tasks.md")
     if tasks is None:

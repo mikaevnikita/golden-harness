@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). The start screen: the owner says in a few words what they want; the agent proposes a lane (bug, small, medium, large or the team's own, with its stops and size in plain words) and a setup list with a recommendation each (security check, UI tests through the browser, API autotests, load tests, mutation testing, parallel build, a separate contract and domain review), recorded in proposal.md ## Setup. Then the grill-with-docs interview (the method read from the vendored files) over a tree of the business entities and their lifecycles, with the business edge cases of every requirement (with proposed answers), and a second pass over non-functional requirements, technical edge cases, the enabled packs and the profile's additions; every round offers "Enough questions - decide the rest yourself", and the rest is assumed and listed in acceptance.md. proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the mandatory ones marked), delta specs whose scenarios name their criteria and openspec/glossary.md are written as the interview goes. Ends with one question, "here is what I understood, right?" (not an approval); after the machine checks the change moves on to design by itself.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). The start screen: the owner says in a few words what they want; the agent proposes a lane (bug, small, medium, large, chore or the team's own, with its stops and size in plain words) and a setup list with a recommendation each (security check, UI tests through the browser, API autotests, load tests, mutation testing, parallel build, a separate contract and domain review), recorded in proposal.md ## Setup. Then the grill-with-docs interview (the method read from the vendored files) over a tree of the business entities and their lifecycles, with the business edge cases of every requirement (with proposed answers), and a second pass over non-functional requirements, technical edge cases, the enabled packs and the profile's additions; every round offers "Enough questions - decide the rest yourself", and the rest is assumed and listed in acceptance.md. proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the mandatory ones marked), delta specs whose scenarios name their criteria and openspec/glossary.md are written as the interview goes. Ends with one question, "here is what I understood, right?" (not an approval); after the machine checks the change moves on to design by itself.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -279,10 +279,11 @@ threshold is asked here: the thresholds come from the project defaults and the l
 plan review shows them.
 
 **First call: the lane and the context window.** `python3 -I .claude/gh/scripts/gh_quality.py
-lane list` prints every lane: the built-in `bug`, `small`, `medium` and `large` from
+lane list` prints every lane: the built-in `bug`, `small`, `medium`, `large` and `chore` from
 `.claude/gh/lanes.ini` and the team's own from `defaults.ini`, each with its summary, size,
 steps and when it fits. One `AskUserQuestion` call, two questions:
-- **Lane**: one option per lane (`bug` only when the request may be a defect), your
+- **Lane**: one option per lane (`bug` only when the request may be a defect, `chore` only
+  when it may change nothing a user sees), your
   recommendation first and marked " (Recommended)". Each option's description says in plain
   words what the owner gets: the stops (the plan review and acceptance; `large` adds an
   interim demo, which approves nothing), the size (`small` 1-3 tasks, `medium` 3-8, `large` 8
@@ -291,6 +292,9 @@ steps and when it fits. One `AskUserQuestion` call, two questions:
   The question names the reason for the recommendation, from the task:
   - a defect, a slow thing or a refactor without behaviour change → `bug`: stop and suggest
     `/gh-fix` instead;
+  - no user-facing behaviour (a dependency, CI, a linter or its config, docs, a Docker
+    image) → `chore`: on the owner's yes continue on this change with `.claude/skills/gh-chore/SKILL.md`
+    from its step 3 (no interview, no plan review; acceptance is the one stop);
   - a small, low-risk feature or tweak → `small`, unless it touches money, access or personal
     data (then `medium`, and say why `small` does not fit);
   - new or changed behaviour in an existing system → `medium`;

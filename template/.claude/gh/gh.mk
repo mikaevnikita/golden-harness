@@ -91,15 +91,23 @@ gate-red: gh-change
 	  $(PYTHON) .claude/gh/scripts/tamper_check.py red --change $(CHANGE) --task $(TASK) \
 	    --exit $$code --log $$log
 
-## gate-guard: the start of a refactor (/gh-fix, kind refactor; no RED): runs RED_TARGET with the
-## guard tests the plan names (GH_FILES) into docs/build/<change>/guard.log; passes only when they
-## are green before the change (tamper_check.py guard), then seals the tests, so gate-tamper
-## fails on any later change to them
+## gate-guard: the start of a refactor (/gh-fix, kind refactor) or a chore (/gh-chore); no RED.
+## Runs the checks in GUARD_CHECKS (make targets, e.g. "build lint"), then RED_TARGET with the
+## guard tests the plan names (GH_FILES; skipped with GUARD_TESTS=no when no test covers a
+## docs-only chore) into docs/build/<change>/guard.log; passes only when all are green before
+## the change (tamper_check.py guard), then seals the tests, so gate-tamper fails on any later
+## change to them
+GUARD_CHECKS ?=
+GUARD_TESTS ?= yes
 gate-guard: gh-change
-	@mkdir -p docs/build/$(CHANGE); log=docs/build/$(CHANGE)/guard.log; \
-	  $(SUB) $(RED_TARGET) $(if $(GH_FILES),GH_FILES="$(GH_FILES)") > $$log 2>&1; code=$$?; \
+	@mkdir -p docs/build/$(CHANGE); log=docs/build/$(CHANGE)/guard.log; : > $$log; code=0; \
+	  for t in $(GUARD_CHECKS); do echo "gh: guard check $$t" >> $$log; \
+	    $(SUB) $$t >> $$log 2>&1 || { code=$$?; echo "gh: guard check $$t failed" >> $$log; }; done; \
+	  if [ "$(GUARD_TESTS)" != no ]; then \
+	    $(SUB) $(RED_TARGET) $(if $(GH_FILES),GH_FILES="$(GH_FILES)") >> $$log 2>&1 || code=$$?; fi; \
 	  $(PYTHON) .claude/gh/scripts/tamper_check.py guard --change $(CHANGE) \
-	    --exit $$code --log $$log
+	    --exit $$code --log $$log $(if $(strip $(GUARD_CHECKS)),--checks "$(GUARD_CHECKS)") \
+	    $(if $(filter no,$(GUARD_TESTS)),--no-tests)
 
 ## gate-tamper: the change's diff against its base (recorded when build starts) hides no failure:
 ## no skipped or deleted test, no removed or weakened assertion, no `|| true` / `exit 0` /

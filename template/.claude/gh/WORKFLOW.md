@@ -293,7 +293,7 @@ model browsing the app as the test, or a tool that rewrites failing tests by its
 |---|---|---|
 | `gate-fast` | after every edit | unit tests of the affected code (in a wave: of the agent's task files, `GH_FILES`) |
 | `gate-red` | end of RED, by `test-writer` (`TASK=<id>`) | the tests run into `docs/build/<change>/red-<task>.log`; passes only when the run failed with failing tests named in the log (not a crash or a compile error; output it cannot read passes with a note), then seals the tests (`tests.seal.json`) |
-| `gate-guard` | start of a refactor (`/gh-fix`, kind refactor; no RED), in `build:red` | the guard tests the plan names (`GH_FILES`) run into `docs/build/<change>/guard.log`; passes only when they pass before the change (`tamper_check.py guard`, record `guard.json`), then seals them as RED would, so `gate-tamper` fails on any later change to them |
+| `gate-guard` | start of a refactor (`/gh-fix`, kind refactor) or a chore (`/gh-chore`); no RED; in `build:red` | the checks in `GUARD_CHECKS` (a chore: `build lint`), then the guard tests the plan names (`GH_FILES`; `GUARD_TESTS=no` when no test covers a docs-only chore) run into `docs/build/<change>/guard.log`; passes only when all pass before the change (`tamper_check.py guard`, record `guard.json`), then seals the tests as RED would, so `gate-tamper` fails on any later change to them |
 | `gate-tamper` | inside gate-task, gate-verify and gate-verify-fast | the change's diff against its base (`docs/build/<change>/base.txt`, recorded when build starts): no skipped, deleted or weakened test, no removed assertion, no `\|\| true` / `exit 0` / `continue-on-error` in build or CI files, no lowered threshold, no new lint or type ignore, no sealed test changed outside RED or the test fix (waves: a test file merged from several tasks keeps every side whole and the sum of their test counts); a finding the change needs is a ruling (`tamper_check.py allow`) |
 | `gate-quality` | inside gate-task; any time | `defaults.ini` and the change's Quality decisions parse and every value is allowed; every lane keeps the irremovable minimum and the change names a known lane; `stages.security = yes` while a `domain/fintech` or `domain/crypto` pack is enabled; values looser than the project default are printed as notes; the agents' models match `[models]` (`gh_models.py check`) |
 | `gate-task` | end of a task (iteratively), of a wave after its merge (waves) or of build:code (at-once) | gate-quality, gate-contract, gate-tamper, lint, types, architecture, all tests, coverage per layer, incremental domain mutation (unless `mutation = 0`), `openspec validate <change> --strict`; lint, types, arch, tests and mutation run at the same time (`make -j`, any make, each check's output in its own log, printed in a fixed order), except the targets in `GH_SERIAL` of `commands.mk`, run after them |
@@ -330,6 +330,7 @@ stage.
 | `/gh-status` | any | one screen: stage, change, lane, progress, next step | — |
 | `/gh-remove [--purge]` | any | takes the workflow out of the repository after a card and the owner's yes; code, `openspec/` and the root `CLAUDE.md` stay | — |
 | `/gh-fix [bug \| slow thing \| refactor \| finding IDs]` | idle → the `bug` lane, or verify → build | a bugfix, perf or refactor change in the `bug` lane (stages from the project defaults; perf: measure first, a guard test, before and after on the acceptance card; refactor: no RED, the guard tests named in the plan pass before the change and are sealed by `gate-guard`), an investigation only (a report, no change), or a fix round after verify | **Plan review** (the short version), **Acceptance** |
+| `/gh-chore [what to do]` | idle → the `chore` lane → release | work no user sees (a dependency, CI, a linter or its config, config files, docs, a Docker image): one or two questions, no specs, design or plan review; `gate-guard` (the existing tests, build and lint pass before the change, the tests sealed), small tasks each closed by `gate-task`, one review pass, the short acceptance card; a behaviour change stops it and moves it to `bug` or `small` | **Acceptance** |
 
 **Shape ends without a stop.** When the owner says the summary is right, the machine checks
 run (`openspec validate --strict`, `trace_check.py criteria` and `interview`, `spec_lint.py`
@@ -375,7 +376,7 @@ settle, the agent fixes (a ruling in `notes/rulings.md`); what needs the owner g
 of `review.md`, under *Decisions waiting for you*. On in `medium` and `large`, off in `bug` and
 `small` (`plan_checker` in the lane).
 
-### Lanes (ceremony by size, chosen in shape or by `/gh-fix`)
+### Lanes (ceremony by size, chosen in shape, by `/gh-fix` or by `/gh-chore`)
 
 | Lane | When | Owner stops and size |
 |---|---|---|
@@ -383,12 +384,13 @@ of `review.md`, under *Decisions waiting for you*. On in `medium` and `large`, o
 | **small** | a small, low-risk feature or tweak | plan review and acceptance; 1–3 tasks; no builder check; verify = `gate-verify-fast` (every scenario has a test, and the planned tests ran and passed in the JUnit reports); starts with mutation 0 and no security, autotests or load |
 | **medium** | new or changed behaviour in an existing system | plan review and acceptance; 3–8 tasks; full cycle; parallel waves when the tasks do not overlap; verification stages as chosen in the setup (UI E2E starts on for a UI component) |
 | **large** | new project or a large feature | plan review, acceptance and an interim demo; 8 or more tasks in several waves; full cycle (the first change of a new project also chooses the stack and builds the skeleton); all verification stages proposed by default |
+| **chore** | no user-facing behaviour: a dependency update, a CI fix, a linter or its config, moved or renamed config files, docs or the README, a Docker image bump | `/gh-chore`: acceptance only; 1–3 tasks; no specs, design, plan review, RED, builder check or verify (`verify = off`); the existing tests, build and lint pass before the change and the tests stay unchanged (`gate-guard`); a behaviour change moves it to `bug` or `small` |
 
 Each lane is described in `.claude/gh/lanes.ini`: its steps (stages and stops), the quality
 values it starts the change's *Quality decisions* with (they replace the project defaults in
 `gh_quality.py table --change`; a fintech or crypto pack keeps security on; `record` leaves
 them out of the project defaults), the builder check (`plan_checker`), verify depth (`full` |
-`trace`), build mode, rough size and when it fits. A lane is never described in time. The
+`trace` | `off`), build mode, rough size and when it fits. A lane is never described in time. The
 change's lane is the `## Lane` line of its `proposal.md` (`gh_quality.py lane set|get`);
 `/gh-shape` proposes it first, with its stops and size in plain words, and the setup list
 beside it; the owner's choices go to `proposal.md` → `## Setup` and start the change's
@@ -397,13 +399,17 @@ from=<lane> key=value…` as `[lane.<name>]` in `defaults.ini` and offered from 
 irremovable minimum** (hard-coded in `gh_quality.py`): the plan review (the short version in
 `bug`), acceptance, RED → GREEN (except a refactor), gate-task, one review pass and the branch
 check before the PR; a lane without one of them is refused, and `gate-quality` fails on a
-hand-written one.
+hand-written one. The `chore` lane (and a team lane `from = chore`) has its own minimum:
+acceptance, the guard (the existing checks green before the change, the tests sealed),
+gate-task, one review pass and the branch check.
 
 Older changes keep working: the lane letters `S`, `Q`, `M`, `L` (in `## Lane` and in a team
 lane's `from`) read as `bug`, `small`, `medium`, `large`, and the status lines of earlier
 versions (`G1`, `G2`, `G2s`, `G4`) are still accepted.
 
-If a `bug` lane fix reveals a gap in the specs, the change moves to the `medium` lane (T15).
+If a `bug` lane fix reveals a gap in the specs, the change moves to the `medium` lane (T15). If a
+`chore` turns out to change behaviour (a library's changed API, a test that would have to
+change), it stops and the owner moves it to `bug` or `small` (`gh_quality.py lane set`).
 
 ### Build pipeline
 
@@ -516,7 +522,8 @@ T9 and T10 (the separate security stage of earlier versions) are folded into T6�
 
 **At most three owner stops per change:** the **plan review** (what is built, how and in what
 order: one document), the optional **contract and domain review**, and **acceptance** (the
-code). The `bug` lane has the short plan review and acceptance; the `large` lane adds an
+code). The `bug` lane has the short plan review and acceptance, the `chore` lane only
+acceptance; the `large` lane adds an
 **interim demo**, which is not an approval. Shape ends with one "right?" question, not an
 approval, and verify findings are fixed without one. **The owner reviews code once, at
 acceptance**, over the full diff of the change. Inside build, quality is held by the machine
@@ -605,7 +612,7 @@ from the ledger: `review: N findings, M fixed, K rejected, …` (`review_check.p
 - An owner stop's approval is recorded in the artefact: `Status: accepted by owner, <date>,
   <stop>` — `plan review` in `plan.md` (the `bug` lane: in `test-plan.md`), `contract review`
   in `plan.md`, `acceptance` in `docs/release/<change>/pr.md` with the approved commit
-  (`, commit <sha>`). `acceptance.md` and the fix plans carry no approval.
+  (`, commit <sha>`; the `chore` lane records only this one). `acceptance.md` and the fix plans carry no approval.
 - Agents and what they write (path groups from `.claude/gh/paths.ini`): `domain-scaffolder`
   and `implementer` — `code` and `build`; `merger` — `code`, `build` and `tests` only in `build:merge` (a wave's
   conflicts; a test file only taken whole from both sides); `test-writer` — `tests` (and the component tests'
