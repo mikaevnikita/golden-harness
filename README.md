@@ -102,10 +102,14 @@ flowchart LR
   - small, 1-3 tasks: a fast verify that still proves the planned tests ran.
   - medium, 3-8 tasks: the full cycle, parallel waves when tasks do not overlap.
   - large, 8 or more tasks in several waves, with an interim demo after the first.
+  - chore, for work no user sees (a dependency, CI, a linter, docs, a Docker image):
+    `/gh-chore`. The existing tests, build and lint pass before and after, and acceptance is
+    the only stop.
 
   The interview offers "Enough questions — decide the rest yourself" in every round. Your own
   lanes go in `defaults.ini` (`gh_quality.py lane define`). No lane can drop the minimum: the
-  plan review, acceptance, RED → GREEN, the gate, one review and a clean branch.
+  plan review, acceptance, RED → GREEN, the gate, one review and a clean branch. A chore
+  keeps acceptance, the guard, the gate, one review and a clean branch.
 
 ## Features
 
@@ -358,7 +362,8 @@ suggest test, mutation and architecture tools for each ecosystem.
 
 Every change gets a lane by size. A bug or a slow query goes through `/gh-fix`: a short plan,
 a test that fails on the current code, the fix, review. A small feature takes the small lane,
-1-3 tasks. The full cycle is for new behaviour.
+1-3 tasks. A dependency bump or a CI fix takes `/gh-chore`: no plan, the existing checks
+green before and after, and one stop at acceptance. The full cycle is for new behaviour.
 </details>
 
 <details>

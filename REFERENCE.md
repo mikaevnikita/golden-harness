@@ -163,7 +163,7 @@ The first `/gh-shape` asks which it is.
 │   │                         (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
 │   │                         your own lanes ([lane.<name>])
-│   ├── lanes.ini             the built-in lanes bug, small, medium, large: steps, starting
+│   ├── lanes.ini             the built-in lanes bug, small, medium, large, chore: steps, starting
 │   │                         values, verify depth, rough size
 │   ├── paths.ini             writable paths of the stack (filled with the skeleton or adopt)
 │   ├── suppressions.txt      lint suppressions approved by an ADR
@@ -269,6 +269,7 @@ Run `/gh-status` whenever you are unsure what comes next.
 | `/gh-build [task]` | build | nothing; large lane: an interim demo after the first task or wave (not an approval) | scaffold once → TDD per task (or per wave) (waves: each wave built in worktrees and merged by `merger`) → review ∥ security, once every task is done, with one fix round for both → autotests ∥ load tests, each step checked by a machine gate |
 | `/gh-verify` | verify | nothing | check-acceptance ∥ check-autotests ∥ check-perf in `docs/verify/<change>/round-N/` (small lane: `gate-verify-fast`); findings fixed in automatic rounds, at most 2; meanwhile the release drafts (README, CHANGELOG, `pr.md`, living-doc merges) in `docs/release/<change>/drafts/`, used by `/gh-release` on PASS |
 | `/gh-fix …` | idle / verify | the short plan review, then acceptance | a bug, perf or refactor change in the bug lane (refactor: guard tests sealed by `gate-guard`, no RED), an investigation only, or a fix round after verify |
+| `/gh-chore …` | idle → release | acceptance only | work no user sees (a dependency, CI, a linter or its config, config files, docs, a Docker image) in the chore lane: one or two questions, no specs, design or plan review; `gate-guard` (the existing tests, build and lint pass before the change, the tests sealed), small tasks each closed by `gate-task`, one review pass, the short acceptance card; a behaviour change moves it to bug or small |
 | `/gh-release` | release | review the code once, run "Try it", the PR text | **Acceptance**: README/CHANGELOG, the change's branch checked and squashed into one commit, "Try it", the check results, review findings, "verify found N, fixed in K rounds"; the approval names the commit; then archive, push and PR |
 | `/gh-explain [question]` | any | — | a plain-language explanation of how something works (context first, then Simplified Technical English in the glossary's words; re-pitched when it did not land), with `file:line` links; long ones in `docs/explain/` |
 | `/gh-tour [what to tour]` | any | pick the reader (and the scope, when none given) | a guided tour of the project, a component or an area: a Mermaid layer map, a reading order from the domain outward, the main flows step by step with `file:line`, terms, where to change what, pitfalls, `/gh-explain` questions for depth; one file `docs/explain/<date>-tour-<slug>.md` with its commit, refreshed on the next run only for what changed |
@@ -287,6 +288,7 @@ the review and security agents hold quality.
 | small | a small, low-risk feature or tweak | plan review and acceptance; 1-3 tasks; no builder check; verify is `gate-verify-fast` (every scenario has a test, and the planned tests ran and passed); starts with no mutation, security, autotests or load |
 | medium | new or changed behaviour in an existing system | plan review and acceptance; 3-8 tasks; full cycle; parallel waves when tasks do not overlap; verification stages as chosen in the setup (UI E2E starts on for a UI component) |
 | large | new project or large feature | plan review, acceptance and an interim demo; 8 or more tasks in several waves; full cycle (a new project's first change also picks the stack and builds the skeleton); all verification stages proposed |
+| chore | no user-facing behaviour: a dependency, CI, a linter or its config, config files, docs, a Docker image | `/gh-chore`: acceptance only; 1-3 tasks; no specs, design, plan review, RED, builder check or verify; the existing tests, build and lint pass before the change and the tests stay unchanged; steps in `.claude/skills/gh-chore/SKILL.md` |
 
 `/gh-shape` proposes the lane first, with its stops and size in plain words, and the setup
 list beside it; your choices go to `proposal.md` → `## Setup`. The lanes are described in
@@ -295,7 +297,8 @@ mode, rough size); `python3 -I .claude/gh/scripts/gh_quality.py lane list` print
 of your own — `gh_quality.py lane define <name> from=small security=yes` — is saved in
 `defaults.ini` and offered from then on. No lane can drop the minimum: the plan review,
 acceptance, a failing test first (except a refactor), the task gate, one review pass and the
-branch check before the PR (the command refuses such a lane). Older changes keep working: the
+branch check before the PR (the command refuses such a lane). The chore lane keeps its own
+minimum: acceptance, the guard, the task gate, one review pass and the branch check. Older changes keep working: the
 letters S, Q, M and L read as bug, small, medium and large, and earlier status lines still
 read.
 
@@ -397,7 +400,7 @@ In short (details in [guide/guardrails.md](guide/guardrails.md) and
 - **Subagents spawn no agents.** Every agent file has `disallowedTools: Agent`
   (`harness_lint.py` checks it).
 - **No fake green.** RED ends with `gate-red`, which seals the tests (a refactor:
-  `gate-guard` seals its guard tests); `gate-tamper` fails on a
+  and a chore: `gate-guard` seals its guard tests); `gate-tamper` fails on a
   weakened, skipped or changed sealed test, an ignored failure or a lowered threshold.
 - **Proof, not claims.** Agents end with a status and pair each claim with its proof; small
   calls are rulings, shown in the plan review and on the acceptance card.

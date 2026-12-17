@@ -27,7 +27,7 @@ the large lane's interim demo are described in the stage pages
 | `gate-plan` | end of design part 2, before the plan review and again after its comments | design |
 | `gate-trace` | check-acceptance | verify |
 | `gate-verify-fast` | verify in the small lane, or the fast verify at release | verify, release |
-| `gate-guard` | start of a refactor (`/gh-fix`, no RED), in `build:red` | fix |
+| `gate-guard` | start of a refactor (`/gh-fix`) or a chore (`/gh-chore`), no RED, in `build:red` | fix, chore |
 | `gate-canary` | skeleton (T4s), adoption baseline; after `commands.mk` changes | design |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | design, release |
 | `gate-verify` | verify, by the orchestrator | verify |
@@ -176,6 +176,9 @@ the large lane's interim demo are described in the stage pages
 - **Typical red:** a guard test that already fails, or one the plan names that does not exist.
 - **What to do:** fix the plan's guard rows, or turn the change into a bug fix (a failing
   guard test is a defect, not a refactor).
+- **Chore:** `GUARD_CHECKS="build lint"` runs those targets first, into the same log; a docs
+  change no test covers adds `GUARD_TESTS=no` and is guarded by the checks alone. A failing
+  check fails the guard: the chore does not start from red.
 
 ### gate-security
 - **Checks:** the latest `security-<n>.md` has, for every candidate, the fp-check parts: route,

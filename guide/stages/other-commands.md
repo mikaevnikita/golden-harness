@@ -81,10 +81,10 @@ flowchart LR
 | Stage | Next |
 |---|---|
 | init | `/gh-shape` |
-| idle | `/gh-shape` or `/gh-fix` |
+| idle | `/gh-shape`, `/gh-fix` or `/gh-chore` |
 | shape | `/gh-shape` |
 | design, design:skeleton, design:plan | `/gh-design` |
-| build:* | `/gh-build` |
+| build:* | `/gh-build` (a chore: `/gh-chore`) |
 | verify | `/gh-verify` or `/gh-fix` |
 | release | `/gh-release` |
 
