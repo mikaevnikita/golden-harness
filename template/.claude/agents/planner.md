@@ -51,10 +51,11 @@ top of each draft. Hand back a few lines (files, what is assumed). **In design:p
 `notes/drafts/test-plan.md` that is still there is your starting point: check it against the
 approved `acceptance.md` and the design, then write the real files.
 
-The stage is `design:plan` (or `shape` for drafts) and stays so; never write state files. A value looser than the
+The stage is `design:plan` (or `shape` for drafts) and stays so: the state files are the
+main session's, written after a gate (the guard refuses them to you). A value looser than the
 project default, a new tool a stage needs, or a choice only the owner can make is not yours:
-propose it in the documents with your recommendation and list it as a decision for G2. Never
-change `acceptance.md`, the specs or `design.md`: a gap there is a question in your report.
+propose it in the documents with your recommendation and list it as a decision for G2. `acceptance.md`, the specs and `design.md` are approved documents
+and stay as they are: a gap there is a question in your report.
 
 Run `make -f .claude/gh/gh.mk gate-plan > docs/build/<change>/gate-plan.log 2>&1` and
 `openspec validate <change> --strict`; fix the plan until both pass (read the log's failing

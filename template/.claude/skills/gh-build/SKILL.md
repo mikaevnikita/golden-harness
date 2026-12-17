@@ -70,8 +70,8 @@ lets you (not the subagents) write only the named files, and records the ruling 
 returns to the stage you were in. After a **design** amend run `plan-checker` with the brief
 `amend` (the amended files, the delta specs, `api/openapi.yaml`): every mismatch it finds
 (e.g. 422 in the design, 409 in the spec) is fixed before the build goes on — by another
-amend, or by the owner if it changes behaviour. Never write a document or `.claude/phase`
-around this: the guard reverts shell writes into protected documents (`sed -i`, `python3 -`,
+amend, or by the owner if it changes behaviour. Documents and `.claude/phase` change only
+through `gh_phase.py`, because the guard reverts shell writes into protected documents (`sed -i`, `python3 -`,
 heredocs) and a stage written back to shape or design by hand; going back with the owner
 (T14, T15) is `gh_phase.py set <stage> --reason "<the owner's words>"`. A change of behaviour,
 the contract or the plan is never an amend: ask the owner.

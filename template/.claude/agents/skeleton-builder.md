@@ -23,8 +23,8 @@ write what `design:skeleton` allows. Build from the stack, the profiles and `PRO
 not write `design.md` (the main session is writing it; the guard refuses it): a design name
 the linter rejects goes as one line (old name → new name, the lint rule) in the change's
 `notes/skeleton-renames.md` and in your report, and the main session applies it. The names `design.md`
-adds after you finish are checked in `design:skeleton` before G2. Never write `.claude/phase`, `.claude/change` or other
-state files; the path guard allows you exactly what this stage allows.
+adds after you finish are checked in `design:skeleton` before G2. `.claude/phase`, `.claude/change` and the other
+state files are the main session's (the path guard allows you exactly what this stage allows).
 
 What is not yours to decide — stop that part, finish the rest, and put it in the report as a
 question for the owner (the main session asks it):

@@ -92,8 +92,9 @@ the PR).
    conclusion first, at most 5 one-line bullets, decisions with a recommendation,
    links to files, about 15 lines. **Every question to the owner goes through `AskUserQuestion`**
    (at most 4 per call, only questions whose premises are decided, recommendation first;
-   `.claude/gh/owner-gate.md` section 0), never as a
-   numbered list to answer by typing. Details, logs and subagent reports go to files.
+   `.claude/gh/owner-gate.md` section 0), not as a numbered list in the message: the tool gives
+   the owner options to pick and records the answer, typed replies like `ok, 2: B` get lost.
+   Details, logs and subagent reports go to files.
    Before a blocking question, start in the background the work that does not depend on the
    answer, and say on the card what runs meanwhile. Ask nothing new until the open question
    is answered: what you find meanwhile goes on the next card. The fixed cases: **G1 sent** →
@@ -105,12 +106,12 @@ the PR).
    release drafts (README, CHANGELOG, `pr.md`, the living-doc merges) in
    `docs/release/<change>/drafts/` beside the checks. An answer that changes what a draft
    rests on discards it, and the next card says so.
-10. **Context hygiene.** Read large files in parts (search first, then the lines you need), never
-   a whole log. Gate and test output goes to a log file
-   (`make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`); read
-   its tail and the failing lines only. A subagent hands back at most about 15 lines (status or
-   verdict, counts, file paths); its full report is a file. The shape interview keeps its
-   running record in `<change>/notes/interview.md` (question, answer, decision per round,
+10. **Context hygiene.** Read large files in parts (search first, then the lines you need): the
+   context is shared by the whole stage. Gate and test output goes to a log file
+   (`make -f .claude/gh/gh.mk gate-task > docs/build/<change>/gate-task-<task>.log 2>&1`); a log
+   over about 50 lines is read by its tail and the failing lines, a shorter one whole.
+   A subagent hands back at most about 15 lines (status or verdict, counts, file paths); its
+   full report is a file. The shape interview keeps its running record in `<change>/notes/interview.md` (question, answer, decision per round,
    written after each round; every decision names where it landed — `AC-n`, a scenario ID or
    `Not needed: <reason>` — checked by `trace_check.py interview` at G1), so a session resumes
    from files after a compaction.
@@ -483,8 +484,9 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   returns to the stage it came from. After a design amend `plan-checker` compares it with the
   delta specs. Behaviour, the contract or the plan are never amended: ask the owner (T14).
 - `.claude/hooks/guard_paths.py` limits writable paths per stage; `openspec/specs/` and the
-  archive change only through `openspec archive`. Never work around the guard — if it blocks
-  needed work, stop and tell the owner. It also reads what is written: skip markers in tests,
+  archive change only through `openspec archive`. A refusal is the guard doing its job, not an
+  obstacle: if it blocks needed work, stop and tell the owner (only the owner unlocks it, below).
+  It also reads what is written: skip markers in tests,
   lint/type suppressions, more than one new test per write at RED with the TDD cycle `test`,
   linter/CI configuration outside `init` and `design:skeleton`, and shell commands that bypass
   git hooks. After every shell command it compares the stage files and the documents
@@ -587,5 +589,5 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   committed at G2 stays its own commit), and G4 reviews that commit on the same branch. No
   `Co-Authored-By` or "Generated with" lines (the installer turns Claude Code's attribution
   off). `openspec archive` runs in place after G4; push and open a PR only after G4.
-- Raw AI transcripts may be a deliverable. Never edit, trim or delete anything under
-  `~/.claude/projects/` unless the owner explicitly asks.
+- Raw AI transcripts may be a deliverable, so anything under `~/.claude/projects/` is edited,
+  trimmed or deleted only when the owner explicitly asks.

@@ -107,7 +107,7 @@ target in when you write the documents (section 4); `trace_check.py interview` f
 decision without one. A log from before this rule (decisions without a target) keeps its
 blocks: add the target to each old `Decision:` line, never rewrite the answers. Keep the
 owner's answers there, not only in your head.
-Never write notes into
+Notes go to the change's files, not to
 `.claude/gh/PROJECT.md`: its *Task* and *Domain notes* are filled only by
 `.claude/gh/bootstrap.md` on the first run, and the guard refuses that file in shape.
 
@@ -127,8 +127,8 @@ question whose wording or answer depends on another question still open (in the 
 not yet asked) waits for the next round; your recommended answer the first option
 marked " (Recommended)", the other real alternatives after it, each option's description
 saying what follows for the user. Before the first call, list in two or
-three lines what the task already answers. Never print the questions as a numbered list to be
-answered by typing.
+three lines what the task already answers. The questions go only through the tool, not as a
+numbered list in the message (`.claude/gh/owner-gate.md` section 0 says why).
 
 **Business edge cases belong to the requirement, inside the interview.** When a requirement is
 settled, propose its exceptions of the business itself — what the rules say when the normal

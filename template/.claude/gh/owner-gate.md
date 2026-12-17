@@ -16,8 +16,9 @@ closes (`python3 -I .claude/gh/scripts/gh_guard.py status --short`).
 Every question to the owner in this chat goes through the `AskUserQuestion` tool, in both
 channels: the bootstrap questions, the change's scope and name, every interview question,
 business edge cases, non-functional values, builder-check questions, and the gate decisions
-in the `terminal` channel. Never write questions as a numbered list in the message for the
-owner to answer by typing (`ok, 2: B`).
+in the `terminal` channel. A question to the owner is not written as a numbered list in the
+message: answers typed back (`ok, 2: B`) are easy to misread and are not recorded. This is
+about questions to the owner only; a list in a document or a report is fine.
 
 - **At most 4 questions per call, all independent.** A call holds only questions whose
   premises are already decided: none of them reads differently or loses its sense depending on
