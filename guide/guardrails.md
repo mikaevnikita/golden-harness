@@ -17,8 +17,9 @@ The gates named here are described in [gates.md](gates.md).
 
   `openspec/specs/` and the archive change only through `openspec archive`. `.claude/gh/vendor/` and the
   state files are never edited by tools. The guard also reads what is written: it refuses
-  skip markers in tests, lint and type suppressions (unless listed in
-  `.claude/gh/suppressions.txt`), linter and CI config outside the init and skeleton steps, more than one new test
+  skip markers in tests, lint, type, coverage, mutation and security-scanner suppressions
+  (`noqa`, `biome-ignore`, `pragma: no cover`, `nosemgrep`, `gitleaks:allow`,
+  `Stryker disable`, `pragma: no mutate`, …; unless listed in `.claude/gh/suppressions.txt`), linter and CI config outside the init and skeleton steps, more than one new test
   per write with `tdd_cycle = test`, and shell commands that bypass git hooks
   (`--no-verify`). In build files (Makefile, `*.mk`, `package.json`, `pyproject.toml`, CI
   files, …) it refuses an ignored failure (`|| true`, `exit 0`, `continue-on-error`,

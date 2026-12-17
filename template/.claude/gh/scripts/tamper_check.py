@@ -23,8 +23,8 @@ used and only notes are printed for the seal.
 **Diff rules** (high fails the gate; low is a note). Test files (paths.ini `tests`, `autotests`,
 `loadtests`, `securitytests`): a test file deleted, fewer tests, more skip / xfail / only markers, fewer
 assertions, a strong assertion replaced by a weak one, a trivial assertion (`assert True`,
-`expect(true).toBe(true)`). Code and tests: a new lint, type or coverage suppression outside
-`suppressions.txt`. Code: a branch on the test environment (`NODE_ENV === 'test'`,
+`expect(true).toBe(true)`). Code and tests: a new lint, type, coverage, mutation or
+security-scanner suppression (the path guard's list) outside `suppressions.txt`. Code: a branch on the test environment (`NODE_ENV === 'test'`,
 `PYTEST_CURRENT_TEST`), an error swallowed (low). Build, CI and test-runner files (Makefile,
 *.mk, package.json, pyproject.toml, setup.cfg, tox.ini, CI files, Gradle, Maven, Cargo, ...):
 a failure ignored (`|| true`, `; true`, `exit 0`, `continue-on-error: true`, `allow_failure`,

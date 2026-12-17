@@ -155,6 +155,22 @@ class TamperTests(unittest.TestCase):
                    "    return a + b\n")
         self.assertEqual(self.rules(), ["test-env-special-case"])
 
+    def test_scanner_and_mutation_suppressions_in_code_and_tests(self):
+        for rel, text in (("src/calc.py", "def add(a, b):  # nosemgrep\n    return a + b\n"),
+                          ("src/calc.py", "def add(a, b):\n    return a + b  # pragma: no mutate\n"),
+                          ("src/calc.py", 'KEY = "x"  # gitleaks:allow\n'),
+                          ("src/calc.py", "def add(a, b):  # pragma: allowlist secret\n    return 1\n"),
+                          ("tests/test_calc.py", TEST + "# Stryker disable all\n"),
+                          ("src/calc.py", "# biome-ignore lint/style: x\ndef add(a, b):\n    return a\n")):
+            with self.subTest(text=text):
+                original = self.read(rel)
+                self.write(rel, text)
+                self.assertEqual(self.rules(), ["suppression-added"])
+                self.write(".claude/gh/suppressions.txt", rel + "  # ADR-0003\n")
+                self.assertEqual(self.rules(), [])
+                os.remove(os.path.join(self.root, ".claude/gh/suppressions.txt"))
+                self.write(rel, original)
+
     def test_swallowed_error_is_a_note(self):
         self.write("src/calc.py", "def add(a, b):\n    try:\n        return a + b\n"
                    "    except Exception:\n        pass\n")

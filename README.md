@@ -364,8 +364,9 @@ writes or touches, not on the old code. If your repository has a PR template, it
 Any. The workflow's own scripts are Python, but the gates only call your build, test and lint
 commands, and the writable paths are globs you set once. The guards know the skip markers and
 lint suppressions of Python, JavaScript/TypeScript, Go, Java/Kotlin, Ruby, C#/.NET, PHP, Rust,
-Swift, Dart and Solidity tests, and the profiles suggest test, mutation and architecture tools
-for each ecosystem.
+Swift, Dart and Solidity tests, as well as the ignore comments of common security scanners
+(Semgrep, CodeQL, gitleaks, TruffleHog, detect-secrets) and mutation tools. The profiles
+suggest test, mutation and architecture tools for each ecosystem.
 </details>
 
 <details>

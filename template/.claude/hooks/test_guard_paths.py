@@ -242,6 +242,50 @@ class ContentTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIn("suppression", self.content(rel, "", line, "build:green"))
 
+    SCANNER_AND_MUTATION_MARKERS = (
+        ("src/pay.py", "q = run(sql)  # nosemgrep: python.sqlalchemy.raw-query"),
+        ("src/pay.ts", "// nosem"),
+        ("src/pay.ts", "// biome-ignore lint/suspicious/noExplicitAny: legacy"),
+        ("src/pay.ts", 'const key = "abc"; // gitleaks:allow'),
+        ("src/pay.ts", "// Stryker disable next-line all"),
+        ("src/Pay.cs", "// Stryker disable all"),
+        ("src/pay.py", "if x:  # pragma: no mutate"),
+        ("src/pay.py", "if x:  # pragma: no branch"),
+        ("src/pay.py", 'TOKEN = "x"  # pragma: allowlist secret'),
+        ("src/pay.py", "# pragma: allowlist nextline secret"),
+        ("src/pay.py", 'TOKEN = "x"  # trufflehog:ignore'),
+        ("src/pay.js", "eval(x); // lgtm[js/code-injection]"),
+        ("src/pay.js", "eval(x); // codeql[js/code-injection]"),
+        ("src/lib.rs", "#[mutants::skip]"),
+        ("src/Pay.php", "/** @infection-ignore-all */"),
+        ("src/pay.py", "# ruff: noqa: E501"),
+        ("src/pay.py", "# flake8: noqa"),
+        ("src/pay.py", "# mypy: ignore-errors"),
+        ("src/pay.py", "x = f()  # pyre-ignore[6]"),
+        ("src/pay.py", "x = f()  # pytype: disable=attribute-error"),
+        ("src/pay.ts", "// deno-lint-ignore no-explicit-any"),
+        ("src/pay.ts", "// oxlint-disable-next-line no-console"),
+        ("src/pay.css", "/* stylelint-disable color-no-hex */"),
+        ("src/pay.go", "//lint:ignore SA1019 the old API is still needed"),
+        ("src/run.sh", "# shellcheck disable=SC2086"),
+        ("src/Dockerfile", "# hadolint ignore=DL3008"),
+        ("src/main.tf", "#checkov:skip=CKV_AWS_20:public bucket"),
+        ("src/main.tf", "#tfsec:ignore:aws-s3-enable-bucket-logging"),
+        ("src/main.tf", "#trivy:ignore:AVD-AWS-0089"),
+    )
+
+    def test_scanner_mutation_and_newer_linter_markers_block_unless_listed(self):
+        for rel, line in self.SCANNER_AND_MUTATION_MARKERS:
+            with self.subTest(line=line):
+                self.assertIn("suppression", self.content(rel, "", line, "build:green"))
+                self.assertIsNone(self.content(rel, "", line, "build:green", ok=["src/*"]))
+
+    def test_words_near_the_new_markers_do_not_block(self):
+        for line in ("nosemantic = 1", "codeql_db = load()", "lgtm = True",
+                     "stryker = Config()", "mutants = []"):
+            with self.subTest(line=line):
+                self.assertIsNone(self.content("src/pay.py", "", line, "build:green"))
+
     def test_set_up_stages_and_workflow_files_are_exempt(self):
         self.assertIsNone(self.content("src/a.py", "", "# noqa", "design:skeleton"))
         self.assertIsNone(self.content(".claude/gh/scripts/x.py", "", "# noqa", "build:green"))

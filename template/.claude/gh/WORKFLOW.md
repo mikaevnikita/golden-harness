@@ -243,10 +243,12 @@ model browsing the app as the test, or a tool that rewrites failing tests by its
   ignore in the change's diff. A finding the change really needs (a test the plan drops after
   T14) is accepted by the orchestrator as a ruling (`tamper_check.py allow --id <id>
   --reason …`); build subagents write no rulings.
-- **No skipped tests, no suppressions.** Skip / xfail / only markers, and lint or type
-  suppressions (`noqa`, `type: ignore`, `eslint-disable`, `nolint`, …) are refused by the path
-  guard; a needed suppression is an ADR and a line in `.claude/gh/suppressions.txt`. Bypassing
-  git hooks (`--no-verify`) is refused too.
+- **No skipped tests, no suppressions.** Skip / xfail / only markers, and lint, type,
+  coverage, mutation and security-scanner suppressions (`noqa`, `type: ignore`,
+  `eslint-disable`, `biome-ignore`, `nolint`, `pragma: no cover`, `nosemgrep`,
+  `gitleaks:allow`, `Stryker disable`, `pragma: no mutate`, …) are refused by the path guard;
+  a needed suppression is an ADR and a line in `.claude/gh/suppressions.txt`. Bypassing git
+  hooks (`--no-verify`) is refused too.
 - **No tautological tests**: a test that only checks a mock was called, re-states the
   implementation, or passes with the code deleted proves nothing.
 - **Mock only boundaries** (clock, network, ports in unit tests). Database behaviour

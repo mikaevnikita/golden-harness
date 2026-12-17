@@ -26,8 +26,10 @@ drafts go to `docs/release/<change>/drafts/` beside the checks.
 Content rules (deterministic, on the text a write adds; .claude/ and the set-up
 stages are exempt):
 - no new skip/focus markers in tests (`.skip`, `.only`, `xit`, `t.Skip`, `#[ignore]`, ...);
-- no new lint, type or coverage suppressions (`# noqa`, `# type: ignore`, `eslint-disable`,
-  `@ts-ignore`, `//nolint`, `# pragma: no cover`, ...) outside the files listed in
+- no new lint, type, coverage, mutation or security-scanner suppressions (`# noqa`,
+  `# type: ignore`, `eslint-disable`, `biome-ignore`, `@ts-ignore`, `//nolint`,
+  `# pragma: no cover`, `nosemgrep`, `gitleaks:allow`, `Stryker disable`,
+  `# pragma: no mutate`, ...) outside the files listed in
   `.claude/gh/suppressions.txt` (written in design, each line citing its ADR);
 - linter, formatter, type checker and CI configuration (CONFIG below + paths.ini `config`)
   changes only in the set-up stages;
@@ -159,7 +161,9 @@ SKIP_MARKERS = re.compile(
 SUPPRESSIONS = re.compile(
     r"#\s*noqa\b|#\s*type:\s*ignore|#\s*pyright:\s*ignore|#\s*pylint:\s*disable"
     r"|eslint-disable|@ts-(ignore|nocheck|expect-error)|//\s*nolint\b|#!?\[(allow|expect)\("
-    r"|@SuppressWarnings|@(file:)?Suppress\(|pragma:\s*no\s*cover|(istanbul|c8|v8)\s+ignore"
+    r"|@SuppressWarnings|@(file:)?Suppress\(|(istanbul|c8|v8)\s+ignore"
+    # coverage.py (`no cover`, `no branch`), mutmut (`no mutate`), detect-secrets
+    r"|pragma:\s*no\s*(cover|branch|mutate)\b|pragma:\s*allowlist\s+(nextline\s+)?secret"
     # JVM (ktlint, Sonar, PMD, Checkstyle, SpotBugs, Android lint, JaCoCo's @Generated)
     r"|ktlint-disable|NOSONAR|NOPMD|CHECKSTYLE[:.]?\s*OFF|@SuppressFBWarnings|@SuppressLint"
     r"|@(\w+\.)*Generated\b"
@@ -172,7 +176,20 @@ SUPPRESSIONS = re.compile(
     # PHP
     r"|@phpstan-ignore|@psalm-suppress|phpcs:(ignore|disable)|@codeCoverageIgnore"
     # Swift, Dart, Solidity
-    r"|swiftlint:disable|//\s*ignore(_for_file)?\s*:|slither-disable|solhint-disable")
+    r"|swiftlint:disable|//\s*ignore(_for_file)?\s*:|slither-disable|solhint-disable"
+    # Python file-level and other type checkers: Ruff / Flake8 `noqa`, mypy, Pyre, pytype
+    r"|#\s*(ruff|flake8):\s*noqa\b|#\s*mypy:\s*ignore-errors|#\s*pyre-(ignore|fixme)"
+    r"|#\s*pytype:\s*disable"
+    # JavaScript / TypeScript / CSS: Biome, Deno lint, oxlint, Stylelint
+    r"|biome-ignore|deno-lint-ignore|oxlint-disable|stylelint-disable"
+    # Go staticcheck, ShellCheck, Hadolint
+    r"|//\s*lint:(file-)?ignore\b|#\s*shellcheck\s+disable=|#\s*hadolint\s+ignore="
+    # security scanners: Semgrep, CodeQL (and its LGTM form), gitleaks, TruffleHog,
+    # Checkov, tfsec, Trivy
+    r"|\bnosem(grep)?\b|\blgtm\s*\[|\bcodeql\s*\[|gitleaks:allow|trufflehog:ignore"
+    r"|checkov:skip=|tfsec:ignore|trivy:ignore"
+    # mutation testing: Stryker (JS, .NET, Scala), cargo-mutants, Infection
+    r"|[Ss]tryker\s+disable\b|#\[mutants::skip\]|@infection-ignore-all")
 TEST_DEFS = re.compile(
     r"^\s*(async\s+)?def\s+test\w*\b|^\s*(it|test|specify|testWidgets|should)\s*\(?\s*['\"`]"
     # Kotest StringSpec: a bare "name" { ... }
@@ -443,8 +460,9 @@ def check_content(rel, phase, old, new, paths=None, suppressible=(), tdd_cycle="
                     "Clean-up commands (`rm -rf build || true`) are fine.")
     if (count(SUPPRESSIONS, new) > count(SUPPRESSIONS, old)
             and not matches(rel, list(suppressible))):
-        return (f"{rel}: a new lint/type/coverage suppression (noqa, type: ignore, "
-                "eslint-disable, ts-ignore, nolint, no cover, ...). Fix the code; an "
+        return (f"{rel}: a new lint, type, coverage, mutation or security-scanner suppression "
+                "(noqa, type: ignore, eslint-disable, biome-ignore, ts-ignore, nolint, no cover, "
+                "nosemgrep, gitleaks:allow, Stryker disable, no mutate, ...). Fix the code; an "
                 f"unavoidable one needs an ADR and a line in {SUPPRESSIONS_FILE} (design).")
     if (phase == "build:green" and is_test
             and count(TEST_DEFS, new) != count(TEST_DEFS, old)):
