@@ -278,6 +278,79 @@ class TraceCheckTests(unittest.TestCase):
         self.write("openspec/changes/ch/proposal.md", "## Lane\n\nM\n")
         self.assertEqual(self.run_cmd("criteria")[0], 0)
 
+    INTERVIEW = """# Interview
+
+## Round 1 (business)
+Q: May an order be refunded in several parts?
+A: yes
+Decision: partial refunds while their sum stays within the paid amount → AC-1.1,
+  `pay/refund-a-payment/full-refund`
+- **Q:** What if the transfer partly fails?
+- **A:** nothing moves
+- **Decision:** all or nothing → AC-2
+Open: refund above what is left
+
+## Round 2 (non-functional)
+Q: How long are refunds kept?
+A: as the order
+Decision: Not needed: kept with the order, no rule of its own
+Open: none
+"""
+
+    def test_interview_passes_when_every_decision_names_where_it_landed(self):
+        self.write("openspec/changes/ch/notes/interview.md", self.INTERVIEW)
+        code, out = self.run_cmd("interview")
+        self.assertEqual(code, 0, out)
+        self.assertIn("3 decisions traced, 0 assumed for you", out)
+
+    def test_interview_fails_on_a_decision_without_target_or_with_an_unknown_one(self):
+        log = (self.INTERVIEW.replace("→ AC-2", "→ the spec")
+               .replace("Not needed: kept", "kept")
+               .replace("AC-1.1,", "AC-1.7, AC-4,")
+               .replace("full-refund", "no-such"))
+        self.write("openspec/changes/ch/notes/interview.md", log)
+        code, out = self.run_cmd("interview")
+        self.assertEqual(code, 1, out)
+        self.assertIn("interview.md:10: Decision names no target", out)
+        self.assertIn("interview.md:16: Decision names no target", out)
+        self.assertIn("unknown check AC-1.7", out)
+        self.assertIn("unknown criterion AC-4", out)
+        self.assertIn("unknown scenario pay/refund-a-payment/no-such", out)
+
+    def test_interview_fails_while_the_last_round_leaves_questions_open(self):
+        self.write("openspec/changes/ch/notes/interview.md",
+                   self.INTERVIEW.replace("Open: none", "Open:\n- who may refund?"))
+        code, out = self.run_cmd("interview")
+        self.assertEqual(code, 1, out)
+        self.assertIn("the last round leaves open questions (- who may refund?)", out)
+        for done in ("Open:", "Open: —", "Open: none (2 assumed, see acceptance.md)"):
+            self.write("openspec/changes/ch/notes/interview.md",
+                       self.INTERVIEW.replace("Open: none", done))
+            self.assertEqual(self.run_cmd("interview")[0], 0, done)
+
+    def test_interview_fails_without_a_log_and_skips_lane_s(self):
+        code, out = self.run_cmd("interview")
+        self.assertEqual(code, 1)
+        self.assertIn("notes/interview.md is missing", out)
+        self.write("openspec/changes/ch/.openspec.yaml", "skip_specs: true\n")
+        self.assertEqual(self.run_cmd("interview")[0], 0)
+
+    def test_assumed_for_you_needs_a_reason_and_holds_no_criteria(self):
+        self.write("openspec/changes/ch/notes/interview.md", self.INTERVIEW)
+        assumed = ("\n## Assumed for you\n\n"
+                   "- Dates are the user's local day — the task names no time zone\n"
+                   "- AC-5 filters reset on reload\n")
+        self.write("openspec/changes/ch/acceptance.md", ACCEPTANCE + assumed)
+        code, out = self.run_cmd("interview")
+        self.assertEqual(code, 1, out)
+        self.assertIn("no reason in '- AC-5 filters reset on reload'", out)
+        self.assertIn("2 assumed for you", out)
+        self.assertEqual(self.run_cmd("criteria")[0], 0)
+        self.write("openspec/changes/ch/acceptance.md",
+                   ACCEPTANCE + assumed.replace("on reload", "on reload — a plain URL"))
+        code, out = self.run_cmd("interview")
+        self.assertEqual(code, 0, out)
+
     def test_checks_pass_when_every_mandatory_check_has_a_row(self):
         code, out = self.run_cmd("checks")
         self.assertEqual(code, 0, out)

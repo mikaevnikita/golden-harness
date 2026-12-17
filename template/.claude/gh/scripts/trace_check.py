@@ -12,6 +12,13 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       scenario; no unknown, duplicate or check-less criterion; no more
                       scenarios than the lane's `scenario_budget` (lanes.ini; Q: 8) (T3,
                       before G1; gate-plan)
+  interview --change C
+                      every `Decision:` of the shape interview log (notes/interview.md) names
+                      where it landed: a criterion or check of acceptance.md (`AC-n`,
+                      `AC-n.k`), a delta scenario ID, or `Not needed: <reason>`; it names no
+                      unknown criterion, check or scenario; the last `Open:` of the log is
+                      empty or `none`; every line of acceptance.md -> ## Assumed for you
+                      gives the assumption and why (`- <assumption> — <why>`) (T3, before G1)
   checks --change C   every mandatory check of acceptance.md (`- [x] AC-n.k`) has a row in
                       test-plan.md -> ## Tests that names it and a delta scenario of its
                       criterion; the test plan names no unknown check (gate-plan)
@@ -59,7 +66,7 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       in waves.
 
 A lane S change (`skip_specs: true` in its .openspec.yaml) has no acceptance.md and no plan.md:
-criteria and checks pass, and plan does not compare plan.md with tasks.md.
+criteria, interview and checks pass, and plan does not compare plan.md with tasks.md.
 
 Standard library only. Paths are relative to --root (default: current directory).
 """
@@ -280,10 +287,20 @@ def uncomment(text):
     return re.sub(r"<!--.*?-->", "", text or "", flags=re.S)
 
 
+ASSUMED = "Assumed for you"
+
+
+def without_section(text, heading):
+    """text without its `## <heading>` section (the heading up to the next `## `)."""
+    return re.sub(rf"^##\s+{heading}\s*$.*?(?=^##\s|\Z)", "", text or "", flags=re.M | re.S | re.I)
+
+
 def parse_acceptance(text):
-    """(criteria in order, {check ID: mandatory}, errors) of an acceptance.md."""
+    """(criteria in order, {check ID: mandatory}, errors) of an acceptance.md.
+
+    The `## Assumed for you` section (the agent's own calls, lane Q) holds no criteria."""
     criteria, checks, errors = [], {}, []
-    for line in uncomment(text).splitlines():
+    for line in without_section(uncomment(text), ASSUMED).splitlines():
         m = CHECK_DEF.match(line)
         if m:
             crit, check = f"AC-{m.group(2)}", f"AC-{m.group(2)}.{m.group(3)}"
@@ -336,6 +353,76 @@ def cmd_criteria(root, change):
                for c in criteria if c not in named]
     errors += budget_errors(root, change, len(refs))
     return errors, f"{len(criteria)} criteria, {len(refs)} scenarios"
+
+
+# notes/interview.md: `## Round N (<section>)`, then per question `Q:`, `A:`, `Decision:`;
+# a round ends with `Open:`. A label may be a list item and bold (`- **Decision:** ...`).
+LOG_LABEL = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?(Q|A|Decision|Open)(?:\*\*)?\s*:(?:\*\*)?\s*(.*)$",
+                       re.I)
+NOT_NEEDED = re.compile(r"\bNot needed\s*:\s*\S", re.I)
+OPEN_NONE = re.compile(r"^(?:|none\b.*|n/a|[-—–]+)$", re.I)
+
+
+def interview_entries(text):
+    """[(label, text, line number)] of an interview log; a value runs on over the indented or
+    unlabelled lines below it, up to a blank line, a heading or the next label."""
+    entries = []
+    for n, line in enumerate(uncomment(text).splitlines(), 1):
+        m = LOG_LABEL.match(line)
+        if m:
+            entries.append([m.group(1).capitalize() if m.group(1).lower() != "q" else "Q",
+                            m.group(2).strip(), n])
+        elif not line.strip() or line.lstrip().startswith("#"):
+            if entries:
+                entries[-1].append("end")
+        elif entries and len(entries[-1]) == 3:
+            entries[-1][1] = (entries[-1][1] + " " + line.strip()).strip()
+    return [(e[0], e[1], e[2]) for e in entries]
+
+
+def cmd_interview(root, change):
+    if lane_s(root, change):
+        return [], "lane S: no interview"
+    base = change_dir(root, change)
+    log = read(os.path.join(base, "notes", "interview.md"))
+    if log is None:
+        return ["notes/interview.md is missing (the interview's running record, one block "
+                "per round)"], "no interview log"
+    text = read(os.path.join(base, "acceptance.md"))
+    if text is None:
+        return ["acceptance.md is missing"], "no criteria"
+    criteria, checks, errors = parse_acceptance(text)
+    refs = scenario_criteria(root, change)
+    caps = {i.split("/", 1)[0] for i in refs}
+    entries = interview_entries(log)
+    decisions = [(t, n) for label, t, n in entries if label == "Decision"]
+    for t, n in decisions:
+        acs = [f"AC-{a}" for a in AC_ID.findall(t)]
+        cks = [f"AC-{a}.{b}" for a, b in CHECK_ID.findall(t)]
+        ids = [i for i in ID_RE.findall(t) if i.split("/", 1)[0] in caps]
+        errors += [f"notes/interview.md:{n}: Decision names unknown criterion {a}"
+                   for a in acs if a not in criteria]
+        errors += [f"notes/interview.md:{n}: Decision names unknown check {c}"
+                   for c in cks if c not in checks]
+        errors += [f"notes/interview.md:{n}: Decision names unknown scenario {i}"
+                   for i in ids if i not in refs]
+        if not (acs or cks or ids or NOT_NEEDED.search(t)):
+            errors.append(f"notes/interview.md:{n}: Decision names no target: add where it "
+                          f"landed (`AC-n`, `AC-n.k`, a scenario ID, or `Not needed: <reason>`)"
+                          f" — {t[:60]}")
+    opened = [(t, n) for label, t, n in entries if label == "Open"]
+    if opened and not OPEN_NONE.match(opened[-1][0]):
+        errors.append(f"notes/interview.md:{opened[-1][1]}: the last round leaves open "
+                      f"questions ({opened[-1][0][:60]}): ask them, or in a lane that caps the "
+                      f"rounds decide them and list them under ## {ASSUMED} in acceptance.md")
+    assumed = [line for line in section(text, ASSUMED).splitlines()
+               if re.match(r"^[-*]\s+\S", line)]
+    for line in assumed:
+        m = re.match(r"^[-*]\s+(.*?)\s+(?:—|--|Why:)\s*(.*)$", line.strip(), re.I)
+        if not m or not m.group(1).strip() or not m.group(2).strip():
+            errors.append(f"acceptance.md ## {ASSUMED}: no reason in '{line.strip()[:60]}' "
+                          f"(`- <assumption> — <why>`)")
+    return errors, (f"{len(decisions)} decisions traced, {len(assumed)} assumed for you")
 
 
 def budget_errors(root, change, count):
@@ -658,7 +745,7 @@ def cmd_waves(root, change):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["criteria", "checks", "plan", "tests", "required",
+    parser.add_argument("command", choices=["criteria", "interview", "checks", "plan", "tests", "required",
                                             "stages", "ids", "done", "waves", "living"])
     parser.add_argument("--write", type=int, metavar="N")
     parser.add_argument("--clear", action="store_true")
@@ -726,7 +813,7 @@ def main(argv=None):
             print(f"FAIL {b}", file=sys.stderr)
         print("\n".join(scenarios(args.root, args.change)[0]))
         return 1 if bad else 0
-    command = {"criteria": cmd_criteria, "checks": cmd_checks, "plan": cmd_plan,
+    command = {"criteria": cmd_criteria, "interview": cmd_interview, "checks": cmd_checks, "plan": cmd_plan,
                "tests": cmd_tests, "required": cmd_required}[args.command]
     errors, summary = command(args.root, args.change)
     errors = bad_names(args.root, args.change) + errors

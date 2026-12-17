@@ -52,7 +52,8 @@ Commands (paths relative to --root, default the current directory):
   lane get [KEY] [--change C]
                          the change's lane (C, else .claude/change; empty = not chosen yet);
                          with KEY one setting of it (steps, approvals, plan_checker, verify,
-                         shape_rounds, scenario_budget, build_mode, time, fits, summary, or a
+                         shape_rounds, shape_questions, scenario_budget, build_mode, time,
+                         fits, summary, or a
                          quality key:
                          its starting value); no lane yet = the settings of M
   lane set NAME [WHY…]   write NAME (and the reason) into the change's proposal.md ## Lane
@@ -575,7 +576,7 @@ MINIMUM = {
 }
 LANE_KEYS = {"summary": "text", "fits": "text", "time": "text", "steps": "steps",
              "plan_checker": ["on", "off"], "verify": ["full", "trace"],
-             "shape_rounds": "count", "scenario_budget": "count",
+             "shape_rounds": "count", "shape_questions": "count", "scenario_budget": "count",
              "build_mode": list(BUILD_MODES), "from": "lane"}
 LANE_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
@@ -711,6 +712,8 @@ def lane_summary(root, name, lane, defaults):
     steps = lane.get("steps", "").split()
     approvals = lane_value(lane, "approvals", defaults).split()
     starts = lane_starts(root, lane)
+    per_round = (f" of up to {lane['shape_questions']} questions"
+                 if lane.get("shape_questions", "0") not in ("", "0") else "")
     lines = [f"{name} — {lane.get('summary', '')}",
              f"  fits: {lane.get('fits', '')}",
              f"  time: {lane.get('time', '')}; approvals: {len(approvals)} "
@@ -718,6 +721,7 @@ def lane_summary(root, name, lane, defaults):
              f"  plan-checker: {lane.get('plan_checker', 'on')}; verify: "
              f"{lane.get('verify', 'full')}; shape rounds: "
              f"{lane.get('shape_rounds', '0') if lane.get('shape_rounds', '0') != '0' else 'as needed'}"
+             f"{per_round}"
              f"; scenario budget: "
              f"{lane.get('scenario_budget', '0') if lane.get('scenario_budget', '0') != '0' else 'none'}"
              f"; build mode: {lane.get('build_mode', 'iteratively')}"]
@@ -853,7 +857,9 @@ def lane_command(root, args, change):
             print(lane_starts(root, lane).get(SHORT.get(key, key), defaults[SHORT.get(key, key)]))
         else:
             print(lane_value(lane, key, defaults) or {"plan_checker": "on", "verify": "full",
-                                                      "build_mode": "iteratively"}.get(key, ""))
+                                                      "build_mode": "iteratively",
+                                                      "shape_rounds": "0", "shape_questions": "0",
+                                                      "scenario_budget": "0"}.get(key, ""))
         return 0
     print(f"gh-quality: lane {sub}: one of list, get, set, define expected")
     return 2
