@@ -5,6 +5,8 @@ argument-hint: "[cancel]"
 disable-model-invocation: true
 ---
 
+For the next step of a stage or lane, read `.claude/gh/workflow/stages.md` (not in your context).
+
 Read only; change no file (except `cancel` below). Answer in the owner's language, one screen:
 
 1. Stage (`.claude/phase`), change (`.claude/change`), lane and build mode

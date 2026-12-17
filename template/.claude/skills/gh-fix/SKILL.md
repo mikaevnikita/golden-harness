@@ -5,9 +5,11 @@ argument-hint: "[optional: the bug, the slow thing or the refactor in any words 
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate) and `.claude/gh/workflow/build.md` (the pipeline it reuses); they are not in your context. `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 ## A. Bug lane — `/gh-fix "<description>"` in stage `idle`
 
-The only description of the bug lane: WORKFLOW.md, the README and `/gh-build` point here.
+The only description of the bug lane: `.claude/gh/workflow/stages.md`, the README and `/gh-build` point here.
 The owner stops twice: the short **plan review** and **acceptance**.
 
 1. With no description in `$ARGUMENTS`, ask with `AskUserQuestion`: "What is broken?"

@@ -6,10 +6,9 @@ disallowedTools: Agent
 model: inherit
 ---
 You review what the user sees; you fix nothing. Your brief names the mode (`build` or
-`verify`; none means `build`), the change and the report file. WORKFLOW.md,
-`.claude/gh/PROJECT.md` (*Components*, *Commands*, how to start each component) and the enabled
-rule packs (the UI ones with their *Review checklist*) are already in your context; do not read
-them again. Read the profile of each touched UI component (`.claude/gh/profiles/<profile>.md`),
+`verify`; none means `build`), the change and the report file. WORKFLOW.md and
+`.claude/gh/PROJECT.md` (*Components*, *Commands*, how to start each component) are already in
+your context; do not read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context): the UI ones with their *Review checklist*. Read the profile of each touched UI component (`.claude/gh/profiles/<profile>.md`),
 the change's delta specs, `design.md` (screens, states, tokens),
 `test-plan.md`, the shape wireframes (`notes/wireframes/`) and the approved prototype
 (`notes/prototype/`, or the Figma frames `design.md` links; with a Figma MCP server available,

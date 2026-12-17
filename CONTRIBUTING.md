@@ -4,8 +4,8 @@ Thanks for helping. Bug reports, ideas, new profiles and rule packs are all welc
 
 ## Where things are
 
-- `template/` is what `/gh-setup` copies into a repository: the rules (`.claude/gh/WORKFLOW.md`),
-  profiles, rule packs, skills, agents, hooks and scripts.
+- `template/` is what `/gh-setup` copies into a repository: the rules (`.claude/gh/WORKFLOW.md`, always
+  loaded, and `.claude/gh/workflow/`, read on demand), profiles, rule packs, skills, agents, hooks and scripts.
 - `skills/gh-setup/` and `bin/golden-harness` are installed once per machine by `install.sh`.
 - `tools/` holds scripts for maintainers only, never installed: `vendor_update.py`,
   `vendor_check.py`, `harness_lint.py`, with their tests.

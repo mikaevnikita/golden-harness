@@ -150,6 +150,32 @@ class HarnessLintTests(unittest.TestCase):
                    PACK.replace("## Review checklist", "## Design checklist\n- B.\n\n## Review checklist"))
         self.assertEqual(self.lint(), [])
 
+    def test_agent_named_only_in_an_on_demand_workflow_part_counts_as_named(self):
+        self.write(".claude/agents/merger.md", AGENT.format(n="merger"))
+        self.assertIn(".claude/agents/merger.md: named neither in WORKFLOW.md nor in a skill",
+                      self.lint())
+        self.write(".claude/gh/workflow/build.md", "`merger` merges the waves.\n")
+        self.assertEqual(self.lint(), [])
+
+    def test_always_loaded_memory_over_the_budget_is_reported(self):
+        self.write(".claude/rules/golden-harness.md", "@../gh/WORKFLOW.md\n")
+        self.write(".claude/gh/WORKFLOW.md", "Run `/gh-build`.\n@PROJECT.md\n`@big.md`\n")
+        self.write(".claude/gh/PROJECT.md", "## Rule packs\n\n`@rules/common/x.md`\n")
+        self.write(".claude/gh/big.md", "x" * 100)  # a code span: not imported
+        self.write(".claude/rules/scoped.md", "---\npaths: src/**\n---\n" + "y" * 100)
+        chain = [harness_lint.rel(self.root, p) for p in harness_lint.loaded_chain(self.root)]
+        self.assertEqual(chain, [".claude/rules/golden-harness.md", ".claude/gh/WORKFLOW.md",
+                                 ".claude/gh/PROJECT.md"])
+        self.assertEqual(harness_lint.check_loaded_chain(self.root), [])
+        problems = harness_lint.check_loaded_chain(self.root, budget=40)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("always-loaded memory is", problems[0])
+
+    def test_rule_pack_imported_by_project_md_is_reported(self):
+        self.write(".claude/gh/PROJECT.md", "## Rule packs\n\n@rules/common/x.md\n")
+        self.assertIn(".claude/gh/PROJECT.md:3: rule pack imported into every context; list it "
+                      "as a code span (`@rules/<pack>.md`)", self.lint())
+
     def test_main_prints_ok_and_exits_zero(self):
         out = io.StringIO()
         with redirect_stdout(out):

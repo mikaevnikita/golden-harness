@@ -5,6 +5,8 @@ argument-hint: "[task number]"
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate) and `.claude/gh/workflow/build.md` (the pipeline); they are not in your context. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components the change touches; `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 Precondition: `.claude/phase` is `build:*`, the change's `plan.md` is accepted at the plan
 review (and at the contract and domain review, when the change has one), or the change is a
 bug lane change prepared by `/gh-fix`. A chore lane change is built by `/gh-chore` (no RED, no

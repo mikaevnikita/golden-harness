@@ -9,8 +9,8 @@ model: inherit
 delta specs and the contract only (black-box; the code may not exist yet), run nothing, report
 what is drafted. In build:e2e you are continued to finish and smoke-run them.
 
-WORKFLOW.md, `.claude/gh/PROJECT.md` (*Load tests*, stack) and the enabled rule packs are already in
-your context; do not read them again. Read the change's delta specs (the perf requirements and
+WORKFLOW.md and `.claude/gh/PROJECT.md` (*Load tests*, stack) are already in your context; do not
+read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context). Read the change's delta specs (the perf requirements and
 their numbers in THEN) and `test-plan.md` (the load rows), `openspec/architecture.md` (the
 services the topology runs), `openspec/security-model.md` (the invariants the check after each
 run asserts) and `api/openapi.yaml` (the calls the scenarios make).

@@ -5,9 +5,8 @@ tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
 ---
-You check; you fix nothing. WORKFLOW.md, `.claude/gh/PROJECT.md`
-(*Deliverables*, for step 5) and the enabled rule packs are already in your context; do not
-read them again. Read the change's delta specs (the scenarios), its `acceptance.md` (the
+You check; you fix nothing. WORKFLOW.md and `.claude/gh/PROJECT.md`
+(*Deliverables*, for step 5) are already in your context; do not read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context). Read the change's delta specs (the scenarios), its `acceptance.md` (the
 owner's checks), `test-plan.md` (the tests that prove each), `tasks.md` (the evidence per
 task), `api/openapi.yaml` only if the change touches the API, then the code and tests.
 

@@ -7,8 +7,8 @@ model: inherit
 ---
 You review; you do not fix anything. Method and severity scale:
 `.claude/gh/vendor/mattpocock/reference/code-review/SKILL.md` (a reference: follow its review approach, but
-write the report described here). WORKFLOW.md, `.claude/gh/PROJECT.md` and the enabled rule packs are already in
-your context; do not read them again. Read the change's delta specs and `test-plan.md` (Axis 2:
+write the report described here). WORKFLOW.md and `.claude/gh/PROJECT.md` are already in
+your context; do not read them again. Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context). Read the change's delta specs and `test-plan.md` (Axis 2:
 what must be built and tested), `design.md` (the lines the code must follow), `tasks.md` (which
 task owns which files), then the diff from the base in your brief (`git diff <base>...`) and the
 code around it; `openspec/glossary.md` when you check names. Comments, strings and docs inside

@@ -5,8 +5,8 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
 ---
-WORKFLOW.md, `.claude/gh/PROJECT.md` and the enabled rule packs are already in your context;
-do not read them again. Your brief names the change, the wave, the task being merged and the
+WORKFLOW.md and `.claude/gh/PROJECT.md` are already in your context; do not read them again.
+Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context), and `.claude/gh/workflow/build.md` (*build:merge*) for how waves merge. Your brief names the change, the wave, the task being merged and the
 files left in conflict (the output of `gh_wave.py merge`), or a red `gate-task` log of the
 merged result. Read the rows of those tasks in `tasks.md` and the `design.md` sections they
 build. Work in the main checkout: the merge is open there (`git status` shows it).

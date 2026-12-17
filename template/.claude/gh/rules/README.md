@@ -59,12 +59,18 @@ their version and a link. Agents never fetch them at run time.
 
 ## Enabling packs
 
-The **source of truth is the `@rules/...` import lines in `.claude/gh/PROJECT.md` → *Rule packs***. They
-are what loads into every session, and `.claude/gh/scripts/trace_check.py required` reads them. The
-*Components* table in `.claude/gh/PROJECT.md` also lists each component's packs. That column is
-documentation for people and must list the same packs; the tools do not read it.
+The **source of truth is the `@rules/...` lines in `.claude/gh/PROJECT.md` → *Rule packs***, one
+per pack, each written as a code span: `` `@rules/common/observability.md` ``. Claude Code does
+not import a code span, so the packs do not load into every session and subagent; the agents
+that plan, write or check code read the listed packs of the components they touch (see *How
+packs reach the agents*). `.claude/gh/scripts/trace_check.py required`, `gh_quality.py`,
+`security_check.py` and the session start read the lines. A bare `@rules/<pack>.md` line (an
+install before 3.4) is still read the same way; `/gh-setup update` rewrites it as a code span,
+and `gh_install.py doctor` warns while one is left. The *Components* table in
+`.claude/gh/PROJECT.md` also lists each component's packs. That column is documentation for
+people and must list the same packs; the tools do not read it.
 
-To enable a pack, add its import line, e.g. `@rules/domain/fintech/payments.md`. To disable
+To enable a pack, add its line, e.g. `` `@rules/domain/fintech/payments.md` ``. To disable
 one, delete the line. Enabling or disabling a pack is the owner's decision. It is proposed in
 design part 1 (stack and topics) and recorded in `.claude/gh/PROJECT.md`.
 
@@ -98,39 +104,25 @@ when the conflict is standing. An example of a standing one: `domain/crypto/chai
 overrides the `BIGINT` rule of `domain/fintech/money-ledger.md` for on-chain amounts, and both
 packs say so.
 
-## Loading only for matching files (fullstack repositories)
+## How packs reach the agents
 
-`@` imports in `.claude/gh/PROJECT.md` load at session start for every task. In a repository with several
-components (e.g. a backend and a web app), the web packs then sit in context while backend
-code is edited. Claude Code can scope rules to paths instead:
+The packs are read on demand, not imported. Every agent that plans, writes or checks code
+(`planner`, `domain-scaffolder`, `test-writer`, `implementer`, `merger`, `reviewer`,
+`security-auditor`, `ui-reviewer`, the e2e test writers, `check-acceptance`,
+`skeleton-builder`) and the `/gh-design` and `/gh-build` orchestrators carry one line: read the
+rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch. The
+component's packs are those of its profile plus the domain packs (*Components* table).
 
-- Files in `.claude/rules/` (searched recursively) with YAML front matter like the example
-  below load only when Claude reads or edits a file that matches one of the globs. Rules
-  without `paths:` load at launch like `CLAUDE.md`.
+Why not Claude Code's path-scoped rules (`.claude/rules/*.md` with `paths:` front matter):
 
-  ```
-  ---
-  paths:
-    - "web/**/*.{ts,tsx}"
-  ---
-  ```
-- `paths` is the only front-matter field Claude Code reads. Invalid YAML makes the rule load
-  unconditionally. Patterns are relative to the project root. Symlinks into `.claude/rules/`
-  work.
-- `@` imports are never path-scoped: an imported file always loads with its parent.
+- They load only "when Claude uses the Read, Write, or Edit tool on a matching file" (Claude
+  Code documentation, "Manage Claude's memory", *Path-specific rules*,
+  https://code.claude.com/docs/en/memory). A planner that writes `test-plan.md`, a reviewer
+  that reads `git diff` through Bash, or an auditor that has not opened a matching file yet
+  would work without the packs that bind them.
+- Packs belong to components, not to file globs: `common/` packs bind every file, and a
+  pack's required tests bind the test plan, which matches no code glob.
+- They would need a wrapper or a copy per component in `.claude/rules/`, a second list to keep
+  in step with *Rule packs*.
 
-Source: Claude Code documentation, "Manage Claude's memory", sections *Path-specific rules*
-and *Rule frontmatter reference* (https://code.claude.com/docs/en/memory). Quote: "These
-conditional rules only apply when Claude is working with files matching the specified
-patterns". It loads "when Claude uses the Read, Write, or Edit tool on a matching file". To
-check what loaded in a session, use `/context` or the `InstructionsLoaded` hook.
-
-How this template uses it: the import lines in `.claude/gh/PROJECT.md` stay the source of truth for
-gates. In a fullstack repository the owner may additionally put a path-scoped wrapper in
-`.claude/rules/<component>.md`. The wrapper has the component's `paths:` globs (the same as in
-`.claude/gh/paths.ini`) and copies or symlinks its packs, and the pack's import line then
-leaves `.claude/gh/PROJECT.md`. In that case keep the line in `.claude/gh/PROJECT.md` → *Rule packs* as a code
-span, `` `@rules/<pack>.md` (path-scoped) ``. Claude Code does not evaluate imports inside
-code spans, and `trace_check.py required` reads both forms, so the required tests still
-apply. This is optional. Plain imports are simpler and always correct; they cost
-context, not correctness.
+An explicit read is deterministic and costs context only in the agents that use the packs.

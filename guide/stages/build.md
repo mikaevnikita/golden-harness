@@ -1,7 +1,7 @@
 # Build: code by TDD, review, security, end-to-end tests (`/gh-build`)
 
 Sources: `template/.claude/skills/gh-build/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3 and
-§4 (*Build pipeline*), `template/.claude/gh/security-kits.md`, the agents in
+`template/.claude/gh/workflow/build.md`, `template/.claude/gh/security-kits.md`, the agents in
 `template/.claude/agents/`.
 
 ```mermaid

@@ -5,8 +5,8 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
 ---
-WORKFLOW.md, `.claude/gh/PROJECT.md` and the enabled rule packs are already in your context;
-do not read them again. Read `openspec/changes/<change>/design.md` (the interfaces to
+WORKFLOW.md and `.claude/gh/PROJECT.md` are already in your context; do not read them again.
+Read the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for the components you touch (they are not in your context). Read `openspec/changes/<change>/design.md` (the interfaces to
 scaffold) and `tasks.md` (which task each belongs to), `openspec/architecture.md` (where each
 layer lives), `openspec/glossary.md` (the names) and `api/openapi.yaml` (the schemas to mirror,
 when the change has an HTTP contract). Scaffold every interface

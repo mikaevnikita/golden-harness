@@ -1,7 +1,7 @@
 # Release: one commit, reviewed once (`/gh-release`, acceptance)
 
-Sources: `template/.claude/skills/gh-release/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3,
-§4 and §5, `template/.claude/gh/owner-gate.md`, `template/.claude/gh/pr-template.md`,
+Sources: `template/.claude/skills/gh-release/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3 and
+§5, `template/.claude/gh/workflow/stages.md`, `template/.claude/gh/owner-gate.md`, `template/.claude/gh/pr-template.md`,
 `template/.claude/gh/PROJECT.md` → *Release exclusions*.
 
 ```mermaid

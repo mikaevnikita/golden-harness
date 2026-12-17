@@ -53,7 +53,7 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       both; a scenario ID instead of the test when that scenario's tests prove
                       it), or on a line `RT:<id> — n/a: <reason>` (the reason must not be
                       empty). The test code never carries the RT ID. The enabled
-                      packs are the `@rules/<pack>.md` import lines of .claude/gh/PROJECT.md -> ## Rule
+                      packs are the `@rules/<pack>.md` lines of .claude/gh/PROJECT.md -> ## Rule
                       packs (.claude/gh/rules/README.md); the IDs are read from each pack's
                       `## Required tests` section. Run by gate-plan.
   living [--change C] [--strict]
@@ -496,7 +496,7 @@ def cmd_checks(root, change):
 
 
 REVIEW = "review.md"
-# The plan review document, assembled from the sources (WORKFLOW.md, the plan review).
+# The plan review document, assembled from the sources (.claude/gh/workflow/stages.md, the plan review document).
 REVIEW_SECTIONS = ("Decisions waiting for you", "What and why", "Acceptance criteria",
                    "Test scenarios", "Stack", "How it is built", "Edge cases",
                    "Checks and thresholds", "Tasks and waves", "Decided for you")

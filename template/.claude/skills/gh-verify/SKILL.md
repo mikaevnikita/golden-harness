@@ -4,6 +4,8 @@ description: Stage verify - three checkers in parallel (check-acceptance, check-
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate); they are not in your context. `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 Precondition: `.claude/phase` is `verify` and every task in `tasks.md` is `[x]`. Otherwise stop.
 
 `/gh-build` runs these steps itself right after the last approved build stage (T11), so the

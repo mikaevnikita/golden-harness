@@ -1,6 +1,6 @@
 # Chore: work no user sees (`/gh-chore`)
 
-Sources: `template/.claude/skills/gh-chore/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §4,
+Sources: `template/.claude/skills/gh-chore/SKILL.md`, `template/.claude/gh/workflow/stages.md`,
 `template/.claude/gh/lanes.ini` → `[chore]`.
 
 A chore changes nothing a user sees: a dependency update, a CI fix, a linter or its config,

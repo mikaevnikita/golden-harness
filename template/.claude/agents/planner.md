@@ -12,9 +12,10 @@ found). Follow `.claude/skills/gh-design/SKILL.md` → *Part 2* from *Quality de
 *review.md* (read that part only): it says what each file holds, how `gate-plan` checks them
 and the sections of review.md.
 
-WORKFLOW.md (section 3 is the test policy), `.claude/gh/PROJECT.md` (*Components*, *Rule packs*,
-*Commands*) and the enabled rule packs (their `## Required tests`) are already in your context;
-do not read them again. Read yourself: the change's `acceptance.md` (criteria, the mandatory
+WORKFLOW.md (section 3 is the test policy) and `.claude/gh/PROJECT.md` (*Components*, *Rule packs*,
+*Commands*) are already in your context; do not read them again. Read the rule packs listed in
+*Rule packs* for the components the change touches (their `## Required tests`; they are not in
+your context), and `.claude/gh/workflow/build.md` (build modes and waves) when you plan them. Read yourself: the change's `acceptance.md` (criteria, the mandatory
 checks), `proposal.md` (its `## Lane`), delta specs (`specs/`: the scenarios to plan),
 `design.md` (the components and seams), `notes/rulings.md`; the profile of every component the change touches (*Test levels*, *Quality
 keys meaning*); `api/openapi.yaml` when there is one. Read large files in parts. The quality

@@ -38,7 +38,7 @@ The plugin is enabled as `mattpocock@mattpocock-vendored` (`template/.claude/set
 | Unit | What we take | Where it is used | As-is or adapted | Licence |
 |---|---|---|---|---|
 | `mattpocock/skills/grilling` | the design tree worked in rounds of its frontier (only questions whose premises are decided), a recommended answer each, facts looked up not asked, done when the frontier is empty and the owner confirms | shape interview: `skills/gh-shape` §1 reads the file with Read; `gh/owner-gate.md` §0 | adapted: the numbered ❓/➡️ round becomes `AskUserQuestion` calls of up to 4; a lane may cap the rounds, the rest goes to `acceptance.md` → `## Assumed for you` | MIT |
-| `mattpocock/skills/grill-with-docs` | the interview that checks answers against the docs (joins `grilling` and `domain-modeling`) | shape interview: `skills/gh-shape` §1 reads it with Read (it has `disable-model-invocation`), `gh/WORKFLOW.md` §4 table | as-is (read, not invoked) | MIT |
+| `mattpocock/skills/grill-with-docs` | the interview that checks answers against the docs (joins `grilling` and `domain-modeling`) | shape interview: `skills/gh-shape` §1 reads it with Read (it has `disable-model-invocation`), `gh/workflow/stages.md` table | as-is (read, not invoked) | MIT |
 | `mattpocock/skills/domain-modeling` | glossary format (`GLOSSARY-FORMAT.md`) and ADR format (`ADR-FORMAT.md`) | shape (glossary), design part 1 item 7 (ADRs): `skills/gh-shape`, `skills/gh-design`, `gh/WORKFLOW.md` intro, `gh/adr-format.md` | as-is; `gh/adr-format.md` adds our `Status`, `Covers`, `Stale when` lines | MIT |
 | `mattpocock/skills/diagnosing-bugs` | reproduce, then find the root cause | bug lane diagnosis and the verify triage: `skills/gh-fix` A.2 and B.1 | as-is (enabled skill) | MIT |
 | `mattpocock/skills/tdd` | what makes a good test; test at agreed seams | build:red: `agents/test-writer.md` ("Use the `mattpocock:tdd` skill"); `gh/WORKFLOW.md` §3 | as-is (enabled skill) | MIT |
@@ -222,7 +222,7 @@ step 3; *Approved stack* row in `PROJECT.md`).
 | the change, spec and archive layout (`openspec/specs/`, `openspec/changes/`) | every stage | used as-is | — |
 | our schema `tdd-clean` (`template/openspec/schemas/tdd-clean/schema.yaml`, templates `proposal`, `acceptance`, `spec`, `design`, `test-plan`, `plan`, `tasks`) | the artifacts of every change | ours: written for this workflow | ours |
 
-`openspec/config.yaml` is never changed (`gh/WORKFLOW.md` §4, T1).
+`openspec/config.yaml` is never changed (`gh/workflow/stages.md`, T1).
 
 ## Adapted, not vendored
 

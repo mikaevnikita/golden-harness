@@ -4,6 +4,8 @@ description: Stage design - HOW the change is built, HOW it is checked and in wh
 disable-model-invocation: true
 ---
 
+**First**, read `.claude/gh/workflow/stages.md` (stages, lanes, transitions, owner stops) and `.claude/gh/workflow/state.md` (state, guard, rulings, done gate); they are not in your context. `.claude/gh/workflow/gates.md` when a gate needs explaining.
+
 Preconditions, by the current stage:
 - `design` with an active change that shape handed over (its machine checks passed): part 1.
 - `design:skeleton`: the skeleton is being built or checked — start `skeleton-builder` again
@@ -31,11 +33,12 @@ no confident recommendation. Everything else is decided with a recommendation an
 the plan review.
 
 **First, in part 1:** if shape left `notes/packs.md`, move its lines into `.claude/gh/PROJECT.md`
-(*Rule packs* import lines, *Security kits*, kit sources in *Approved stack*) and run
+(*Rule packs* lines as code spans, *Security kits*, kit sources in *Approved stack*; each
+section's format: `.claude/gh/project-guide.md`) and run
 `python3 -I .claude/gh/scripts/gh_models.py apply`.
 
-Read `WORKFLOW.md`, `.claude/gh/PROJECT.md`, **the profile of every component the change touches**
-(`.claude/gh/profiles/<profile>.md`), the enabled rule packs, the accepted proposal and delta
+Read **the profile of every component the change touches**
+(`.claude/gh/profiles/<profile>.md`), the rule packs listed in `.claude/gh/PROJECT.md` → *Rule packs* for those components (not in your context), the accepted proposal and delta
 specs and `acceptance.md` (the criteria and the owner's mandatory checks), `notes/wireframes/` and `notes/gdd.md` when shape wrote them, `openspec/glossary.md`,
 `notes/adr-drafts.md`, `notes/for-design.md` (technical points parked in shape — settle each one here), `openspec/architecture.md`, `openspec/security-model.md`,
 `openspec/adr/`, `api/openapi.yaml`, the code the change touches, and the settings printed at

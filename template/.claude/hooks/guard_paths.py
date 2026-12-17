@@ -2,7 +2,7 @@
 """PreToolUse guard: which project files Edit/Write may change in the current stage, what the
 written text may contain, and which shell commands are refused.
 
-State (WORKFLOW.md section 4): the stage is the single word in `.claude/phase`, the active
+State (.claude/gh/workflow/state.md): the stage is the single word in `.claude/phase`, the active
 OpenSpec change is the single word in `.claude/change`. Both are changed only by the main
 agent through the shell. Paths outside the project directory (scratchpad, memory) are not
 governed. Blocking = exit code 2 + reason on stderr.

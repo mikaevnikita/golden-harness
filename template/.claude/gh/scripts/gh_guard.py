@@ -22,7 +22,7 @@ session runs `unlock`:
   command, the session start) or with `lock`.
 The session start prints an open unlock, and the acceptance card names it (`status --short`).
 A subagent may not run `unlock` or `lock` (the guard refuses the command); the orchestrator
-runs `unlock` only when the owner asked for it in their own words (WORKFLOW.md section 4).
+runs `unlock` only when the owner asked for it in their own words (.claude/gh/workflow/state.md).
 Standard library only.
 """
 import argparse

@@ -3,8 +3,7 @@
 Every gate is a `make` target in `template/.claude/gh/gh.mk`, run as
 `make -f .claude/gh/gh.mk <gate>`. The gates call the project's own commands from
 `.claude/gh/commands.mk` (filled from `PROJECT.md` → *Commands*) and pass them the change's
-quality decisions as `GH_*` variables. Sources: `template/.claude/gh/WORKFLOW.md` §3
-(*Machine gates*), `template/.claude/gh/gh.mk`, `template/.claude/skills/gh-build/SKILL.md`,
+quality decisions as `GH_*` variables. Sources: `template/.claude/gh/workflow/gates.md`, `template/.claude/gh/gh.mk`, `template/.claude/skills/gh-build/SKILL.md`,
 `template/.claude/skills/gh-release/SKILL.md`.
 
 Output goes to a log file; read its tail and the failing lines only (`WORKFLOW.md` rule 10):

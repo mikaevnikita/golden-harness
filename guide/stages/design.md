@@ -1,7 +1,7 @@
 # Design: how it is built (`/gh-design`, the plan review)
 
 Sources: `template/.claude/skills/gh-design/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3
-and §4, `template/.claude/gh/skeleton.md`, `template/.claude/gh/adopt.md`,
+and `template/.claude/gh/workflow/stages.md`, `template/.claude/gh/skeleton.md`, `template/.claude/gh/adopt.md`,
 `template/.claude/gh/owner-gate.md`, `template/.claude/agents/planner.md`,
 `template/.claude/agents/skeleton-builder.md`.
 
@@ -146,7 +146,7 @@ source is newer than `review.md`.
 - Part 2: `make -f .claude/gh/gh.mk gate-plan`, `openspec validate --strict`,
   `openspec status`. See `guide/gates.md`.
 - `trace_check.py review` inside `gate-plan`: `review.md` in order and up to date.
-- The **plan review** (owner). Conditions in `WORKFLOW.md` §4, T4b.
+- The **plan review** (owner). Conditions in `workflow/stages.md`, T4b.
 
 ## Files produced
 
@@ -216,4 +216,4 @@ build starts with `build:scaffold`. `gh_phase.py` and the guard refuse `build:sc
 | medium | full; build mode waves when tasks do not overlap; plan-checker once; UI E2E on for a UI component |
 | large | full; build mode waves (the plan review shows the waves and their overlaps); security, autotests and load proposed yes |
 
-A fintech or crypto pack keeps security on in every lane (`WORKFLOW.md` §4, *Lanes*).
+A fintech or crypto pack keeps security on in every lane (`workflow/stages.md`, *Lanes*).
