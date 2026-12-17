@@ -110,6 +110,9 @@ you already set one, is kept). To turn it off everywhere, put
 
 ## What the owner sees
 
+Before the card, in a lane with `plan_checker = on` (medium, large), `plan-checker` with brief
+`rulings` reads the change's rulings; its "ask" lines become decisions on the card.
+
 The acceptance card (`skills/gh-release/SKILL.md`, `owner-gate.md` §1 and §3): facts first; the
 `review_check.py summary` line; `git diff --stat`; 3–7 "look here" points with `file:line`;
 Try it; "verify found N, fixed in K rounds"; the living docs line; the feature flag; the tests in two lists (the owner's checks,

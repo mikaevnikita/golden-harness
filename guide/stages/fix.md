@@ -114,9 +114,8 @@ The finding IDs `V-N-k` from `docs/verify/<change>/round-N/summary.md`.
    - a test defect → the test's writer;
    - the environment → `implementer`;
    - an ambiguity in the spec → T15, with the owner.
-3. Write `docs/verify/<change>/round-N/fix-plan.md`. In a lane with `plan_checker = on`
-   (medium, large) `plan-checker` (brief `rulings`) checks it; minor calls go to
-   `notes/rulings.md`.
+3. Write `docs/verify/<change>/round-N/fix-plan.md`: a record of the round, not an
+   approval.
 4. Increase `.claude/fix-round`, add the `FIX-n` tasks, set `build:red`. The gates check the
    fixes.
 5. No new review. With a fintech or crypto pack, one `fix-check` by `security-auditor`. The
