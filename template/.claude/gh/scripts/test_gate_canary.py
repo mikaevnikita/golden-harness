@@ -1,0 +1,238 @@
+"""Tests for gate_canary.py with a toy repository whose commands.mk targets are shell
+one-liners (needs git and make). Run: python3 -I -m unittest discover -s scripts"""
+import io
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gate_canary as gc  # noqa: E402
+
+# lint fails on the word UNUSED in src/, types on TYPEERR, test unless src/app.txt says ok,
+# arch is a stub, mutate passes always (and would be skipped with mutation = 0).
+COMMANDS = """gh-todo = @echo "make $@: not configured yet"; exit 1
+lint:
+\t@! grep -rn UNUSED src
+types:
+\t@! grep -rn TYPEERR src
+test:
+\t@grep -q ok src/app.txt
+arch:
+\t$(gh-todo)
+mutate:
+\t@test -n "$(GH_MUTATION)" && echo "mutation $(GH_MUTATION)"
+"""
+DEFAULTS = "[project]\nkind = new\n[quality]\nmutation = 0\n"
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
+                          text=True).stdout
+
+
+def patch(path, old, new):
+    return (f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n"
+            f"@@ -1 +1 @@\n-{old}\n+{new}\n")
+
+
+@unittest.skipIf(shutil.which("make") is None or shutil.which("git") is None, "no make or git")
+class GateCanaryTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = tempfile.mkdtemp()
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo, True)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        old_tmp = tempfile.tempdir
+        tempfile.tempdir = self.tmp  # the worktrees go here, so leftovers are visible
+        self.addCleanup(setattr, tempfile, "tempdir", old_tmp)
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "t")
+        self.write("src/app.txt", "ok\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "base")
+        self.write(".claude/gh/commands.mk", COMMANDS)
+        self.write(".claude/gh/defaults.ini", DEFAULTS)
+        self.logs = os.path.join(self.repo, "docs/build/skeleton")
+
+    def write(self, rel, text):
+        path = os.path.join(self.repo, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def canary(self, name, text):
+        self.write(f".claude/gh/canaries/{name}", text)
+
+    def good_canaries(self):
+        self.canary("lint.patch", "why: an unused name\n\n" + patch("src/app.txt", "ok", "ok UNUSED"))
+        self.canary("types.file", "path: src/typed.txt\n\nTYPEERR\n")
+        self.canary("test.patch", patch("src/app.txt", "ok", "bad"))
+        self.canary("coverage-domain.patch", patch("src/app.txt", "ok", "nope"))
+
+    def run_gc(self, only=()):
+        lines = []
+        ok, _ = gc.run(self.repo, None, self.logs, list(only), list(gc.LINKS), 60,
+                       say=lines.append)
+        return ok, "\n".join(lines)
+
+    def assert_clean_up(self):
+        listing = git(self.repo, "worktree", "list", "--porcelain")
+        self.assertEqual(listing.count("worktree "), 1, listing)
+        self.assertEqual([n for n in os.listdir(self.tmp) if n.startswith("gh-")], [])
+
+    def test_every_gate_catches_its_canary(self):
+        self.good_canaries()
+        ok, out = self.run_gc()
+        self.assertTrue(ok, out)
+        for name in ("lint", "types", "test", "coverage-domain"):
+            self.assertRegex(out, rf"{name} \(.*\): catches")
+        self.assertNotIn("arch", out)  # a stub without a canary: neither run nor missing
+        self.assertNotIn("missing", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.logs, "canary-lint.log")))
+        self.assertTrue(os.path.isfile(os.path.join(self.logs, "canary-clean-test.log")))
+        self.assert_clean_up()
+
+    def test_a_gate_that_never_fails_does_not_catch(self):
+        self.good_canaries()
+        self.write(".claude/gh/commands.mk", COMMANDS.replace("@! grep -rn TYPEERR src",
+                                                              "@test -d src"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"types \(.*\): does NOT catch")
+        self.assertRegex(out, r"lint \(.*\): catches")
+        self.assert_clean_up()
+
+    def test_a_target_red_on_the_clean_tree_is_reported(self):
+        self.good_canaries()
+        self.write(".claude/gh/commands.mk", COMMANDS.replace("@! grep -rn UNUSED src", "@exit 3"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"lint \(.*\): clean fails")
+        self.assert_clean_up()
+
+    def test_the_owners_uncommitted_work_is_checked_and_left_alone(self):
+        self.good_canaries()
+        self.write("src/app.txt", "nope\n")  # HEAD would fail `test`; the working tree passes
+        git(self.repo, "commit", "-qam", "x")
+        self.write("src/app.txt", "ok\n")
+        self.write("src/new.txt", "fresh\n")  # untracked, still part of the snapshot
+        self.logs = os.path.join(self.tmp, "logs")
+        status = git(self.repo, "status", "--porcelain")
+        head = git(self.repo, "rev-parse", "HEAD")
+        ok, out = self.run_gc()
+        self.assertTrue(ok, out)
+        self.assertEqual(git(self.repo, "status", "--porcelain"), status)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "src/typed.txt")))
+        with open(os.path.join(self.repo, "src/app.txt")) as f:
+            self.assertEqual(f.read(), "ok\n")
+
+    def test_snapshot_includes_uncommitted_changes(self):
+        with open(os.path.join(self.repo, "src/app.txt"), "w") as f:
+            f.write("changed\n")
+        commit = gc.snapshot(self.repo)
+        self.assertEqual(git(self.repo, "show", f"{commit}:src/app.txt"), "changed\n")
+        self.assertNotIn(".claude", git(self.repo, "ls-tree", "-r", "--name-only", commit))
+
+    def test_mutation_off_and_stubs_are_skipped(self):
+        self.good_canaries()
+        self.canary("mutate.patch", patch("src/app.txt", "ok", "ok"))
+        self.canary("arch.patch", patch("src/app.txt", "ok", "ok"))
+        ok, out = self.run_gc()
+        self.assertTrue(ok, out)
+        self.assertRegex(out, r"mutate \(.*\): skipped: mutation = 0")
+        self.assertRegex(out, r"arch \(.*\): skipped: `arch` is not configured")
+
+    def test_a_configured_gate_without_a_canary_is_missing(self):
+        self.canary("lint.patch", patch("src/app.txt", "ok", "ok UNUSED"))
+        self.write(".claude/gh/defaults.ini", "[quality]\nmutation = 60\n")
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        for gate in ("types", "test", "coverage", "mutate"):
+            self.assertIn(f"{gate}: missing", out)
+        self.assertNotIn("arch: missing", out)
+
+    def test_no_canaries_fails(self):
+        self.write(".claude/gh/commands.mk", "gh-todo = @exit 1\nlint:\n\t$(gh-todo)\n")
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertIn("no canary", out)
+
+    def test_a_broken_canary_fails_and_cleans_up(self):
+        self.good_canaries()
+        self.canary("lint.patch", patch("src/app.txt", "not there", "x"))
+        self.canary("bogus.patch", patch("src/app.txt", "ok", "x"))
+        self.canary("test-x.file", "\nno path line\n")
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"lint \(.*\): broken: the patch does not apply")
+        self.assertRegex(out, r"bogus \(.*\): broken: unknown gate")
+        self.assertRegex(out, r"test-x \(.*\): broken: a .file canary needs a `path:` line")
+        self.assert_clean_up()
+
+    def test_only_runs_the_named_gates(self):
+        self.good_canaries()
+        ok, out = self.run_gc(only=["lint"])
+        self.assertTrue(ok, out)
+        self.assertNotIn("types", out)
+
+    def test_quality_values_reach_the_target(self):
+        self.write(".claude/gh/defaults.ini", "[quality]\nmutation = 70\n")
+        self.canary("mutate.patch", patch("src/app.txt", "ok", "ok"))
+        self.run_gc(only=["mutate"])
+        with open(os.path.join(self.logs, "canary-clean-mutate.log")) as f:
+            self.assertIn("mutation 70", f.read())
+
+    def test_an_interrupt_removes_the_worktrees(self):
+        self.good_canaries()
+        calls = []
+
+        def interrupt(*a):
+            calls.append(a)
+            if len(calls) > 1:
+                raise KeyboardInterrupt
+            return 0
+
+        saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in saved.items()])
+        with mock.patch.object(gc, "run_target", side_effect=interrupt), \
+                redirect_stdout(io.StringIO()) as out:
+            code = gc.main(["--root", self.repo])
+        self.assertEqual(code, 130, out.getvalue())
+        self.assertIn("interrupted", out.getvalue())
+        self.assert_clean_up()
+
+    def test_main_writes_the_summary(self):
+        self.good_canaries()
+        saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in saved.items()])
+        with redirect_stdout(io.StringIO()) as out:
+            code = gc.main(["--root", self.repo])
+        self.assertEqual(code, 0, out.getvalue())
+        with open(os.path.join(self.logs, "canary-summary.log")) as f:
+            self.assertIn("PASS", f.read())
+
+    def test_the_make_target_runs_it(self):
+        self.good_canaries()
+        here = os.path.dirname(os.path.abspath(__file__))
+        shutil.copytree(here, os.path.join(self.repo, ".claude/gh/scripts"),
+                        ignore=shutil.ignore_patterns("test_*", "__pycache__"))
+        shutil.copy(os.path.join(os.path.dirname(here), "gh.mk"),
+                    os.path.join(self.repo, ".claude/gh/gh.mk"))
+        p = subprocess.run(["make", "-f", ".claude/gh/gh.mk", "gate-canary", "GATES=lint test"],
+                           cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("lint (lint.patch -> make lint): catches", p.stdout)
+        self.assertNotIn("types", p.stdout)
+        self.assert_clean_up()
+
+
+if __name__ == "__main__":
+    unittest.main()

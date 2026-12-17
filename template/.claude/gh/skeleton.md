@@ -89,7 +89,25 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    in this setup, never by loosening the check.
    Test files and tests are named for the behaviour they check (`test_request_id.py`,
    `test_health.py`), never for the workflow (`test_required_tests.py`, `test_skeleton.py`).
-6. **The design's names against the linter** — so a rule clash surfaces now, not in build.
+6. **Gate canaries** — a green gate proves nothing until it has been seen red. Write one small
+   canary per configured target into `.claude/gh/canaries/` (workflow-local, never in the
+   product), in the stack's language, that must make exactly that target fail: `lint.patch`
+   an unused import or a style violation; `types.patch` a type error; `arch.patch` an import
+   from the domain into an outer layer; `test.patch` a failing assertion; `coverage.patch` an
+   uncovered branch in the domain (target `test`); `mutate.patch` a domain test weakened so a
+   mutant survives (unless `mutation = 0`); `contract.patch` an invalid `api/openapi.yaml`;
+   `autotests` / `securitytests` a broken expectation, only when those stages are on. A
+   canary is a unified diff against the skeleton (`<gate>.patch`) or a whole file
+   (`<gate>.file` with a `path:` line); header lines first (`why:`, optional `target:`), a
+   blank line, then the body (`.claude/gh/scripts/gate_canary.py` describes the format).
+   Run `make -f .claude/gh/gh.mk gate-canary > docs/build/skeleton/canary.log 2>&1`: it
+   applies each canary in a temporary `git worktree` (never this working tree), expects its
+   target to fail and the clean tree to pass, and writes `canary-*.log` beside it. A gate that
+   does **not catch** its canary is a configuration fault: fix the command in `commands.mk`
+   (wrong folder, threshold not passed, empty layer contract) and run it again; when it cannot
+   be fixed with the approved tools, it is a question for the owner. Ignored folders the
+   commands need beyond `node_modules`, `.venv` and `venv`: `CANARY_LINKS="<dir> …"`.
+7. **The design's names against the linter** — so a rule clash surfaces now, not in build.
    Write a throwaway stub from `design.md`: every exception or error type, class, function
    and method it names, with the signatures as designed and empty bodies, plus one line per
    call the design plans that a linter or a rule pack may forbid (`random`, `subprocess`,
@@ -105,5 +123,7 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    card lists the rulings in one line.
 
 Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
-card: one line "skeleton: green" with the log paths and what CI runs. Propose a commit of the
+card: one line "skeleton: green" with the log paths and what CI runs, and one line "gate
+canaries: N of N caught". After the owner changes `commands.mk` later, run `gate-canary` again
+(`GATES="lint types"` for some gates only); it is never part of a task's gates. Propose a commit of the
 skeleton separately from the change.

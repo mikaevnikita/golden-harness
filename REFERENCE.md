@@ -158,7 +158,8 @@ The first `/gh-shape` asks which it is.
 │   ├── gh.mk                 gates built from them: gate-fast gate-quality gate-contract
 │   │                         gate-task gate-plan gate-trace gate-traces gate-verify
 │   │                         gate-red gate-tamper gate-living gate-release gate-security
-│   │                         gate-review gh-selftest (`make -f .claude/gh/gh.mk <gate>`)
+│   │                         gate-review gate-canary gh-selftest
+│   │                         (`make -f .claude/gh/gh.mk <gate>`)
 │   ├── defaults.ini          languages, channel, models, project kind, quality defaults,
 │   │                         your own lanes ([lane.<name>])
 │   ├── lanes.ini             the built-in lanes S, Q, M, L: steps, starting values, depth

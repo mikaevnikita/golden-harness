@@ -34,13 +34,16 @@ its line to the change's `notes/rulings.md`.
 
 Every check the guide lists runs, with its output saved to a log in `docs/build/skeleton/`
 (adoption: the guide's own log folder). A red check is fixed in the code or the setup, never by
-loosening the check. "Green" means you ran it and saw it pass.
+loosening the check. "Green" means you ran it and saw it pass. The gate canaries (the guide's
+step) are yours too: write one per configured target in `.claude/gh/canaries/`, run
+`make -f .claude/gh/gh.mk gate-canary`, and fix every command that does not catch its canary.
 
 Write the full report to `docs/build/skeleton/report.md`: what you built (layout, the
-`paths.ini` groups, the `commands.mk` targets filled and the ones still stubs, CI), every check
+`paths.ini` groups, the `commands.mk` targets filled and the ones still stubs, CI, the canaries per gate), every check
 with its log path and result, the rulings, the open questions.
 
 Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
-`BLOCKED`; one line "skeleton: green" (or what is red) with the log folder; what CI runs; the
+`BLOCKED`; one line "skeleton: green" (or what is red) with the log folder; one line "gate canaries:
+N of N caught" (or the gates that do not); what CI runs; the
 rulings in one line; each open question for the owner in one line; the report's path. No file
 contents, no logs.

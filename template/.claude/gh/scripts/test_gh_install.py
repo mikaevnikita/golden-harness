@@ -309,6 +309,7 @@ class InstallTest(unittest.TestCase):
 
     def test_uninstall_with_purge_restores_the_tree(self):
         self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/canaries/lint.patch", "diff --git a/x b/x\n")
         code, out = self.cli("uninstall", "--purge")
         self.assertEqual(code, 0, out)
         self.assertEqual(git(self.repo, "status", "--porcelain", "--ignored"), "")
@@ -323,6 +324,12 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("tool.py", out)
         self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/scripts/tool.py")))
+
+    def test_uninstall_without_purge_keeps_the_canaries(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/canaries/lint.patch", "diff --git a/x b/x\n")
+        self.assertEqual(self.cli("uninstall")[0], 0)
+        self.assertTrue(os.path.exists(os.path.join(self.repo, ".claude/gh/canaries/lint.patch")))
 
     def test_doctor_fails_when_an_engine_file_is_missing(self):
         self.assertEqual(self.cli("apply")[0], 0)

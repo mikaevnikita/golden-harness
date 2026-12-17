@@ -25,6 +25,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 | `gate-task` | end of a task, a wave, or build:code | build |
 | `gate-plan` | end of design part 2, before G2 | design |
 | `gate-trace` | check-acceptance; fast verify | verify |
+| `gate-canary` | skeleton (T4s), adoption baseline; after `commands.mk` changes | design |
 | `gate-traces` | skeleton, adoption, inside gate-release; any time | design, release |
 | `gate-verify` | verify, by the orchestrator | verify |
 | `gate-security` | build:review, when security is approved | build |
@@ -146,6 +147,23 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 - **Typical red:** a malformed report.
 - **What to do:** rerun the reviewer for that report. Record outcomes with
   `review_check.py outcome … fixed|rejected|wontfix`.
+
+### gate-canary
+- **Checks:** each configured gate catches a known violation. The canaries in
+  `.claude/gh/canaries/` (one per gate, written by `skeleton-builder`: an unused import for
+  lint, a type error for types, a forbidden import for arch, a failing assertion for test, an
+  uncovered domain branch for coverage, a surviving mutant for mutate, an invalid contract)
+  are applied one by one in a temporary `git worktree` of HEAD plus the uncommitted work, never
+  in the working tree. With the canary the gate's target must fail; on the clean tree it must
+  pass (`gate_canary.py`). Skipped with a note: `mutation = 0`, stages that are off, stub
+  targets. Logs `canary-*.log` in `docs/build/skeleton/` (adoption: `docs/build/adopt/`).
+- **Typical red:** `does NOT catch` (a linter pointed at the wrong folder, a threshold that
+  never reaches the tool, an architecture contract with no layers); `missing` (a configured
+  gate without a canary); `broken` (the patch no longer applies after the code moved).
+- **What to do:** fix the command in `commands.mk` in `design:skeleton`, or rewrite the
+  canary; what the approved tools cannot fix goes to the owner. It runs once per skeleton or
+  adoption and again after `commands.mk` changes (`GATES="lint types"` for some), never per
+  task.
 
 ### gate-living
 - **Checks:** over the whole repository, every scenario of `openspec/specs/` (with the change's

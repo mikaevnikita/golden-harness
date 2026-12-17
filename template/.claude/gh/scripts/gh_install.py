@@ -21,8 +21,9 @@ Every file of the template is in one of three classes:
             engine file changed locally since the last install is saved to
             .claude/gh/backup/<old version>/ before update replaces it.
 - project — written once, then owned by the project: PROJECT.md, defaults.ini, paths.ini,
-            commands.mk, suppressions.txt, the stage file, the protected / read-only lists,
-            the glossary and the ADR index. Never replaced, never removed without --purge.
+            commands.mk, suppressions.txt, the gate canaries (.claude/gh/canaries/, written
+            with the skeleton), the stage file, the protected / read-only lists, the glossary
+            and the ADR index. Never replaced, never removed without --purge.
 - merge   — combined with what the target has: the Claude Code settings in
             .claude/settings.local.json (hooks, the vendored marketplaces and plugins) and
             .git/info/exclude (one marked block).
@@ -68,6 +69,7 @@ PROJECT_FILES = {
     ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
     ".claude/shared-files.txt",
 }
+PROJECT_DIRS = (".claude/gh/canaries",)  # written by the project, removed only by --purge
 SETTINGS_SOURCE = ".claude/settings.json"
 OUR_ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
 SETTINGS_FILE = ".claude/settings.local.json"
@@ -789,6 +791,10 @@ def uninstall(target, purge=False, force=False):
             removed.append(rel)
     if purge and os.path.isdir(os.path.join(target, BACKUP_DIR)):
         shutil.rmtree(os.path.join(target, BACKUP_DIR))
+    for rel in PROJECT_DIRS if purge else ():
+        if os.path.isdir(os.path.join(target, rel)):
+            shutil.rmtree(os.path.join(target, rel))
+            removed.append(rel)
     take_out(target, SETTINGS_FILE, exclude_file(target))
     remove_empty_dirs(target, removed)
     if not purge:
