@@ -28,8 +28,8 @@ path, profile, rule packs); the first `/gh-shape` detects them or asks.
 
 | Profile | For | Default packs (`common/*` = observability, feature-flags, security-baseline) |
 |---|---|---|
-| `backend` | HTTP services with a database | common/*, backend/http-api, backend/db-concurrency |
-| `worker` | queue consumers, schedulers, batch jobs | common/*, common/external-integrations, backend/queues-workers, backend/db-concurrency |
+| `backend` | HTTP services with a database | common/*, backend/http-api, backend/db-concurrency, backend/schema-migrations |
+| `worker` | queue consumers, schedulers, batch jobs | common/*, common/external-integrations, backend/queues-workers, backend/db-concurrency, backend/schema-migrations (when it owns migrations) |
 | `web` | browser apps (SPA, SSR) | common/*, web/a11y, web/web-security, web/performance, web/ui-states, web/visual-consistency, web/runtime-health, web/forms |
 | `mobile` | iOS, Android, cross-platform apps | common/*, mobile/*, web/ui-states, web/visual-consistency, web/forms |
 | `desktop` | Electron, Tauri, native desktop apps | common/*, desktop/*, web/ui-states, web/visual-consistency |

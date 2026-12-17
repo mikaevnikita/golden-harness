@@ -32,7 +32,8 @@ The only description of lane S: WORKFLOW.md, the README and `/gh-build` point he
      request (N+1). Code: a profiler of the stack (`py-spy`, `pprof`, the browser's
      performance panel, …; a tool outside *Approved stack* is asked first, rule 5). Name the
      cause with the numbers that prove it and the baseline: p50 / p95 or the query time, the
-     query count, rows read.
+     query count, rows read. Every measurement is **at least 3 runs** of one command on the
+     same data and warm-up; write the median and the spread between runs.
 3. If the bug shows a gap or a contradiction in the specs (the behaviour was never specified,
    or the spec is wrong) → propose **lane M** to the owner (T15): remove `skip_specs`, continue
    with `/gh-shape` on this change.
@@ -58,8 +59,12 @@ The only description of lane S: WORKFLOW.md, the README and `/gh-build` point he
    checks it fails and seals it; the guard records the base as the stage enters build); review as
    usual, with security beside it (one fix round for both) only if `stages.security` is yes; e2e only the affected autotests, no load. Then
    `/gh-verify` and G4 in `/gh-release` (archive with `--skip-specs`). For `perf` the G4 card
-   shows **before and after** from the same measurement as step 2 (plan, time, query count),
-   saved in `docs/release/<name>/perf.md`.
+   shows **before and after** from the same measurement as step 2 (plan, time, query count;
+   at least 3 runs each), saved in `docs/release/<name>/perf.md`. A gain counts only beyond
+   the spread between runs: a result within the noise, or worse, is no gain — the fix is
+   reverted (back to step 4 with another idea, or the owner decides), never shown as an
+   improvement. Every attempt tried and dropped is one line in `notes/diagnosis.md` →
+   `## Tried and dropped` (the idea, before → after, why), so it is not tried again.
 
 ## B. Fix round — `/gh-fix [V-N-k …]` in stage `verify`
 

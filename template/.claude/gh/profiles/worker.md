@@ -119,6 +119,7 @@ applies and is true:
 
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
-`common/external-integrations`, `backend/queues-workers`, `backend/db-concurrency`; add
+`common/external-integrations`, `backend/queues-workers`, `backend/db-concurrency`,
+`backend/schema-migrations` (when the worker owns migrations of its database); add
 `domain/fintech/*` for payouts and reconciliation and `domain/crypto/*` for chain indexers; the `llm-app/` packs when a job calls a large language
 model.

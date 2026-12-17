@@ -13,7 +13,9 @@ chain nodes) or receive their webhooks. Concurrency and retries use library mech
    only for errors that are safe to retry (timeouts, 5xx, 429 with `Retry-After`). Never retry
    a 4xx that means "your request is wrong".
 3. **Idempotent calls.** A call that changes state at the provider carries an idempotency key
-   (the provider's header or our own request id) so a retry cannot do it twice. If the
+   (the provider's header or our own request id) so a retry cannot do it twice. The key is
+   built from the operation (`charge:<order id>`), not the attempt: every retry of one
+   operation sends the same key, two operations never share one. If the
    provider has no idempotency, design says how a duplicate is detected (ADR).
 4. **Circuit breaker** (library) around a provider whose outage must not exhaust our workers;
    what the user sees while it is open is in the specs.
