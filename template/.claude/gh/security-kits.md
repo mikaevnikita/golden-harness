@@ -27,7 +27,7 @@ auto-trigger descriptions), agents and hooks have no effect.
    requests to a running system or a chain: live endpoint loops, brute force, credential
    stuffing, ZAP/Burp active scans, garak, prompt-injection runs, RPC or `try-runtime` against a
    network, web lookups (OpenCRE, MASWE, OSV.dev), secret verification calls. The one active
-   test the workflow has is the opt-in **security tests** below: planned at G2 with the owner's
+   test the workflow has is the opt-in **security tests** below: planned at the plan review with the owner's
    yes, written by `securitytest-writer`, run only against the app started locally — never
    improvised in the security step.
 4. **Findings are candidates.** Each kit finding becomes a candidate `C-n` in
@@ -178,8 +178,8 @@ of the test plan.
 ## Security tests (opt-in, LLM features)
 
 Not a kit and not part of the security step: tests that attack the running app on purpose.
-- **Offered when:** the `llm` kit is listed or an `llm-app/` pack is enabled, in a lane with G2.
-  Off by default; asked at G2 as its own question; no lane and no project default turns it on.
+- **Offered when:** the `llm` kit is listed or an `llm-app/` pack is enabled, in a lane with a design step.
+  Off by default; asked at the start and at the plan review as its own question; no lane and no project default turns it on.
 - **Recorded:** `test-plan.md` → `## Security tests`, `Decision: yes|no — <the owner's
   words>` (`gate-plan` checks it, and refuses a yes with no kit or pack on).
 - **Written by:** `securitytest-writer` in build:e2e (drafts after the scaffold), only in the

@@ -20,7 +20,7 @@ The gates named here are described in [gates.md](gates.md).
   skip markers in tests, lint, type, coverage, mutation and security-scanner suppressions
   (`noqa`, `biome-ignore`, `pragma: no cover`, `nosemgrep`, `gitleaks:allow`,
   `Stryker disable`, `pragma: no mutate`, …; unless listed in `.claude/gh/suppressions.txt`; each line cites an ADR, and the lines a change
-  adds are listed on its G2 and G4 cards by `suppressions_diff.py`, against a copy taken when
+  adds are listed in its plan review and on its acceptance card by `suppressions_diff.py`, against a copy taken when
   the change starts), linter and CI config outside the init and skeleton steps, more than one new test
   per write with `tdd_cycle = test`, and shell commands that bypass git hooks
   (`--no-verify`). In build files (Makefile, `*.mk`, `package.json`, `pyproject.toml`, CI
@@ -43,7 +43,7 @@ The gates named here are described in [gates.md](gates.md).
   rules the paths touch (settings reload live), and lets those paths through, also for the
   main session in build. `--paths '*'` is for a broken guard. It closes on a stage change or
   with `gh_guard.py lock`, which puts the deny rules back; `status` shows it, the session start
-  prints it first and the G4 card names it. A subagent's `gh_guard.py unlock|lock` is refused.
+  prints it first and the acceptance card names it. A subagent's `gh_guard.py unlock|lock` is refused.
   The installer merges the deny rules into your settings beside your own and removes only them
   on uninstall.
 - **Subagents spawn no agents.** Every agent file has `disallowedTools: Agent`
@@ -62,16 +62,18 @@ The gates named here are described in [gates.md](gates.md).
   `gh_phase.py set <stage> --reason …`.
 - **The agent cannot fake green.** `test-writer` ends RED with `gate-red`, which passes only
   when the test run failed with failing tests named in the log, and **seals** the tests
-  (a hash per test file). `gate-tamper` (inside `gate-task` and `gate-verify`) reads the
+  (a hash per test file). A refactor has no RED: `gate-guard` runs the guard tests the plan
+  names, passes only when they pass before the change, and seals them the same way.
+  `gate-tamper` (inside `gate-task`, `gate-verify` and `gate-verify-fast`) reads the
   change's diff against its base (recorded when build starts) and fails on a skipped,
   deleted or weakened test, a removed assertion, an ignored failure in build or CI files, a
   lowered threshold, a new lint or type ignore, or a sealed test changed outside RED or the
   test-fix path. A finding the change really needs is accepted by a ruling
-  (`tamper_check.py allow`), listed on the G3 and G4 cards.
+  (`tamper_check.py allow`), listed on the acceptance card.
 - **Proof, not claims.** Agents end with a status (`DONE`, `DONE_WITH_CONCERNS`,
   `NEEDS_CONTEXT`, `BLOCKED`) and pair each claim with its proof; every new test must fail
   first; review rejects tautological tests and code no test asks for. Small calls the agent
-  made on its own are listed as **rulings** (`notes/rulings.md`) on the G1, G3 and G4 cards.
+  made on its own are listed as **rulings** (`notes/rulings.md`) in the plan review (*Decided for you*) and on the acceptance card.
 - **Done gate.** An agent cannot finish with code or tests changed after its last test run.
   `.claude/hooks/done_gate.py` notes each Edit/Write to a `code` or `tests` path
   (`paths.ini`) per agent, and clears it when a test command passes: `make … gate-fast`,
@@ -91,8 +93,8 @@ The gates named here are described in [gates.md](gates.md).
   - `make -f .claude/gh/gh.mk gate-living` (inside `gate-release`): over all living specs, not
     only the change, every scenario still has a test carrying its ID and no test carries a gone
     ID; ADRs with a `Status:` line have a valid status, a `superseded by` that names an existing
-    ADR and, when accepted, `Covers:` paths that exist. Warnings only (one line on the G4
-    card); `STRICT=1` makes them fail.
+    ADR and, when accepted, `Covers:` paths that exist. Warnings only (one line on the
+    acceptance card); `STRICT=1` makes them fail.
 - **Quality bar.**
   - Thresholds from the change's Quality decisions: domain coverage (built-in 100 % line and
     branch), mutation score on the domain (built-in 60 %, 0 = off), coverage of the other
@@ -101,10 +103,10 @@ The gates named here are described in [gates.md](gates.md).
 - **Clean PR.** `/gh-shape` cuts one branch per change from the base, named by the team's
   pattern `project.branch` (asked by `/gh-setup`, `feature/<change>` when unset); the whole
   change happens on it. Everything of the workflow is in `.git/info/exclude`, so commits hold
-  only product files. Before G4 `make -f .claude/gh/gh.mk gate-release` (`release_clean.py`)
+  only product files. Before acceptance `make -f .claude/gh/gh.mk gate-release` (`release_clean.py`)
   checks the branch against its base — no workflow files, secrets, large files or workflow words
   — and proves the project builds and passes its tests without the workflow (mutation,
   autotests and load ran in verify on the same code and are not rerun); then `/gh-release`
-  squashes the branch into one commit, which you review at G4. Push and PR come after.
+  squashes the branch into one commit, which you review at acceptance. Push and PR come after.
 - **New dependencies** need your explicit "yes" and a row in *Approved stack*.
 

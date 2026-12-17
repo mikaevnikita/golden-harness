@@ -252,7 +252,7 @@ class CheckTests(unittest.TestCase):
 
 
 class ApprovalTests(unittest.TestCase):
-    """G4 names the squashed commit; the push goes only when HEAD still carries it."""
+    """Acceptance names the squashed commit; the push goes only when HEAD still carries it."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -272,7 +272,7 @@ class ApprovalTests(unittest.TestCase):
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "feat(pay): pay")
         self.write("docs/release/add-pay/pr.md", "# PR\n\nStatus: accepted by owner, "
-                   "2026-01-01, G1\n")
+                   "2026-01-01, plan review\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -298,8 +298,14 @@ class ApprovalTests(unittest.TestCase):
         head = self.approve()
         with open(os.path.join(self.repo, "docs/release/add-pay/pr.md"), encoding="utf-8") as f:
             text = f.read()
-        self.assertRegex(text, rf"Status: accepted by owner, \d{{4}}-\d\d-\d\d, G4, commit {head}\n$")
+        self.assertRegex(text, rf"Status: accepted by owner, \d{{4}}-\d\d-\d\d, acceptance, commit {head}\n$")
         self.assertEqual(git(self.repo, "rev-parse", "refs/gh/approved/add-pay").strip(), head)
+        self.assertEqual(rc.approved_commit(self.repo, "add-pay"), head)
+
+    def test_an_old_g4_status_line_still_names_the_approved_commit(self):
+        head = git(self.repo, "rev-parse", "HEAD").strip()
+        with open(os.path.join(self.repo, "docs/release/add-pay/pr.md"), "a", encoding="utf-8") as f:
+            f.write(f"\nStatus: accepted by owner, 2026-01-02, G4, commit {head}\n")
         self.assertEqual(rc.approved_commit(self.repo, "add-pay"), head)
 
     def test_approve_refuses_uncommitted_work(self):
@@ -331,7 +337,7 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("src/pay.py: changed since the owner approved", out)
         self.assertNotIn("openspec/specs", out)
-        self.assertIn("show the owner a new G4", out)
+        self.assertIn("show the owner a new acceptance", out)
 
     def test_a_new_commit_on_top_fails(self):
         self.approve()

@@ -26,7 +26,7 @@ every component.
 
 The owner's languages, channel and models per step, and the project's quality defaults (tests, thresholds,
 stages, TDD cycle), live in `.claude/gh/defaults.ini`: languages, channel and the models preset are asked by
-`/gh-setup` right after the install, the quality defaults are the values approved at G2 of the first change.
+`/gh-setup` right after the install, the quality defaults are the values approved at the plan review of the first change.
 Change them only through `.claude/gh/scripts/gh_quality.py set` (models and context windows:
 `.claude/gh/scripts/gh_models.py preset | set | window`, which also updates `.claude/agents/*.md` and the main session's window in `.claude/settings.local.json`); the session start
 prints them. Each
@@ -114,26 +114,26 @@ variable and no workflow path (`make -f .claude/gh/gh.mk gate-traces`).
 | `mutate` / `mutate-incr` | <mutation testing of the domain / of changed domain files, >= `$GH_MUTATION` %; not called when it is 0> |
 | `autotests` | <system from a clean state + black-box autotests (API, or E2E through the UI per the profile)> |
 | `loadtests` | <load topology + scenarios + invariant check, or the profile's performance budgets> |
-| `securitytests` | <the app started locally in Docker + the prompt-injection security tests in `securitytests/`; only in a change whose owner said yes at G2> |
+| `securitytests` | <the app started locally in Docker + the prompt-injection security tests in `securitytests/`; only in a change whose owner said yes at the plan review> |
 
 Scenario ID marker in tests: <e.g. `@pytest.mark.scenario("cap/req/scn")`, a
 `// scenario: cap/req/scn` comment in Go, `it("… [cap/req/scn]")` in TypeScript>.
-Local start and how to try it, per component: <… — used for the "Try it" block at G4; the
+Local start and how to try it, per component: <… — used for the "Try it" block at acceptance; the
 profile's *Try it / Demo* says what it looks like (a request, a URL, a build, a testnet call)>
 
 Writable paths of the stack (code, build files, tests, autotests, load tests) are in
 `.claude/gh/paths.ini`, filled when the skeleton is built; the path guard and `gate-trace` read them.
 
 ## Autotests
-<Filled when a G2 first turns autotests on: runner and HTTP client, clean start in Docker, BASE_URL,
+<Filled when a change first turns autotests on: runner and HTTP client, clean start in Docker, BASE_URL,
 AUTOTEST_DB_URL (read-only).>
 
 ## Load tests
-<Filled when a G2 first turns load tests on: load tool, topology (instances, load balancer, limits), commands.
+<Filled when a change first turns load tests on: load tool, topology (instances, load balancer, limits), commands.
 Targets come from the perf requirements in the specs.>
 
 ## Security tests
-<Filled when a G2 first turns security tests on (LLM features only, the owner's yes): runner,
+<Filled when a change first turns security tests on (LLM features only, the owner's yes): runner,
 clean local start in Docker, BASE_URL, the local or stub model endpoint. Never an external or
 production host.>
 
@@ -143,7 +143,7 @@ production host.>
 branch tracks one of these paths (globs, one per line, add project-specific ones below the
 defaults; the installer's work files are always added), a likely secret, a file over the size
 limit or a workflow word in a changed file. The PR carries code, tests, the living specs
-(`openspec/specs/`, merged by `openspec archive` in place after G4), ADRs,
+(`openspec/specs/`, merged by `openspec archive` in place after acceptance), ADRs,
 `openspec/architecture.md`, `openspec/security-model.md` and the glossary. The change's working
 documents (`openspec/changes/`, archived under `openspec/changes/archive/`), our schema,
 OpenSpec's config and the skills `openspec init` writes (`.agents/skills/openspec*`, linked from

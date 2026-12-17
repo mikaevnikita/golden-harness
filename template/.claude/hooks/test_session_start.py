@@ -54,7 +54,8 @@ class SessionStartTests(unittest.TestCase):
         self.write(f"{c}/test-plan.md", "## Build mode\n<!-- iteratively or at-once -->\nat-once\n")
         self.write(f"{c}/tasks.md", "- [x] 1.1 a\n- [ ] 1.2 second task\n- [ ] 1.3 c\n")
         out = self.run_hook()
-        self.assertIn("lane: M; build mode: at-once; fix round: 1", out)
+        self.assertIn("lane: medium; build mode: at-once; fix round: 1", out)
+        self.assertIn("Lane medium: owner stops plan review, acceptance; size 3-8 tasks", out)
         self.assertIn("Tasks: 1/3 done. Next: 1.2 second task", out)
 
     def test_background_drafts_are_named(self):
@@ -105,7 +106,7 @@ class SessionStartTests(unittest.TestCase):
         self.write(".claude/phase", "init\n")
         out = self.run_hook()
         self.assertIn("Owner settings: not set; /gh-shape asks", out)
-        self.assertIn("built-in defaults (recorded after the first G2)", out)
+        self.assertIn("built-in defaults (recorded after the first plan review)", out)
         self.assertIn("Skeleton: not built yet", out)
         self.assertIn("Workflow not set up yet: run /gh-shape", out)
         self.assertIn("/gh-tour gives a guided tour of existing code", out)
@@ -133,20 +134,21 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("mutation 40%", out)
         self.assertIn("Looser than the project default: tests.mutation = 40", out)
 
-    def test_lane_s_from_skip_specs(self):
+    def test_bug_lane_from_skip_specs(self):
         self.write(".claude/phase", "build:red\n")
         self.write(".claude/change", "fix-x\n")
         self.write("openspec/changes/fix-x/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
         out = self.run_hook()
-        self.assertIn("lane: S", out)
+        self.assertIn("lane: bug;", out)
         self.assertIn("tasks.md not written yet", out)
 
-    def test_lane_q_and_its_settings(self):
+    def test_old_lane_letter_q_reads_as_small(self):
         self.write(".claude/phase", "shape\n")
         self.write(".claude/change", "tweak\n")
         self.write("openspec/changes/tweak/proposal.md", "## Lane\n**Q** - one hour\n")
         out = self.run_hook()
-        self.assertIn("lane: Q;", out)
+        self.assertIn("lane: small;", out)
+        self.assertNotIn("hour", out)
         self.assertIn("plan-checker off; verify trace", out)
 
 

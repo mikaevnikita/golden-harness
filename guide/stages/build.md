@@ -16,8 +16,8 @@ flowchart TD
   T -- more tasks --> R
   G -- waves --> M[build:merge: gh_wave.py merge, merger for conflicts]
   M --> T
-  T -- lane L, first task or wave --> C1[checkpoint C1]
-  C1 --> R
+  T -- large lane, first task or wave --> ID[interim demo]
+  ID --> R
   T -- all tasks done --> RV[build:review]
   RV --> REV[reviewer]
   RV --> UI[ui-reviewer, if UI]
@@ -30,7 +30,7 @@ flowchart TD
 
 ## Input
 
-- The G2-approved `design.md`, `test-plan.md`, `plan.md` and `tasks.md`.
+- `design.md`, `test-plan.md`, `plan.md` and `tasks.md`, as approved at the plan review.
 - The stage: `build:scaffold` (start) or any `build:*` (resume).
 - Build mode and TDD cycle from `test-plan.md` → *Quality decisions*.
 
@@ -85,7 +85,8 @@ Build modes:
 - TDD cycle `test`: inside a task, RED → GREEN one plan row at a time; the same two agents are
   continued with `SendMessage`.
 
-**Checkpoint C1** (lane L): after the first task or wave. Not a gate; nothing is recorded.
+**Interim demo** (large lane): after the first task or wave. Not an approval; nothing is
+recorded.
 
 ### 2. build:review
 
@@ -150,15 +151,16 @@ verify in the same session, with no question about committing.
 
 ## What the owner sees
 
-Nothing in lanes S, Q and M until the verify card. In lane L, one C1 card after the first
+Nothing in the bug, small and medium lanes until acceptance. In the large lane, one interim
+demo after the first
 task or wave: what works end to end and how to try it; screenshots for UI; a playtest for a
 game. The owner says "continue" or redirects (T14 or T15). An example (illustrative):
 
 ```
-Checkpoint C1 for add-payments: the first slice works end to end.
+Interim demo for add-payments: the first slice works end to end.
 - Works now: POST /payments creates a payment, GET /payments/{id} returns it
 - Try it: make up && curl -s localhost:8080/payments -d @examples/pay.json
-- Next: wave 2 (3 tasks in parallel), about 40 min
+- Next: wave 2 (3 tasks in parallel)
 Continue, or redirect?
 ```
 
@@ -175,10 +177,10 @@ A stop on the done gate, an escalation and a `BLOCKED` status are told to the ow
 
 | Lane | Change in build |
 |---|---|
-| S | no scaffold; review and security only if security is yes; e2e runs only the affected autotests, no load (`guide/stages/fix.md`) |
-| Q | build mode at-once; mutation 0; no security, autotests or load |
-| M | iteratively; stages as approved at G2 |
-| L | waves; checkpoint C1; security, autotests and load proposed yes |
+| bug | no scaffold; a refactor starts with `gate-guard` (guard tests green, then sealed) instead of RED; review and security only if security is yes; e2e runs only the affected autotests, no load (`guide/stages/fix.md`) |
+| small | build mode at-once; mutation 0; no security, autotests or load |
+| medium | waves when tasks do not overlap (`build:merge`), else iteratively; checks as approved at the plan review |
+| large | waves; interim demo; security, autotests and load proposed yes |
 
-Every lane keeps RED → GREEN, gate-task and one review pass (`gh_quality.py`, irremovable
+Every lane keeps RED → GREEN (a refactor: green guard tests), gate-task and one review pass (`gh_quality.py`, irremovable
 minimum).

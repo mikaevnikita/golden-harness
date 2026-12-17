@@ -10,16 +10,16 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
   criteria --change C every scenario of the change's delta specs names its acceptance
                       criteria (`Criterion: AC-n`) and every criterion of acceptance.md has a
                       scenario; no unknown, duplicate or check-less criterion; a filled
-                      `## Out of scope` (one line each, or `- none`); no more
-                      scenarios than the lane's `scenario_budget` (lanes.ini; Q: 8) (T3,
-                      before G1; gate-plan)
+                      `## Out of scope` (one line each, or `- none`) (T3, before design;
+                      gate-plan)
   interview --change C
                       every `Decision:` of the shape interview log (notes/interview.md) names
                       where it landed: a criterion or check of acceptance.md (`AC-n`,
                       `AC-n.k`), a delta scenario ID, or `Not needed: <reason>`; it names no
                       unknown criterion, check or scenario; the last `Open:` of the log is
                       empty or `none`; every line of acceptance.md -> ## Assumed for you
-                      gives the assumption and why (`- <assumption> — <why>`) (T3, before G1)
+                      gives the assumption and why (`- <assumption> — <why>`) (T3, before
+                      design)
   checks --change C   every mandatory check of acceptance.md (`- [x] AC-n.k`) has a row in
                       test-plan.md -> ## Tests that names it and a delta scenario of its
                       criterion; the test plan names no unknown check (gate-plan)
@@ -41,7 +41,7 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       group counting as `tests`) ran and passed in the JUnit XML reports under
                       DIR: not absent, skipped, failed or errored (junit_report.py has the
                       matching rule). No report at all fails, unless test-plan.md ->
-                      ## Test results holds the owner's `- none: <reason>` (G2): then it
+                      ## Test results holds the owner's `- none: <reason>` (plan review): then it
                       prints NOT CHECKED and exits 0 (gate-verify, gate-autotests,
                       gate-loadtests, gate-securitytests)
   stages --change C   prints the verification stages to run (security, autotests, load),
@@ -73,7 +73,7 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       the merge resolves) and that holds fewer than `build.wave_width` tasks;
                       a task without `Files:` is built alone in its wave.
                       Prints one line per wave and one `overlap:` line per pair of parallel
-                      tasks that share a path (plan.md and the G2 card show them). Fails on a
+                      tasks that share a path (plan.md and review.md show them). Fails on a
                       dependency cycle, an unknown blocker or `Parallel with:` task, and, when
                       the build mode is `waves`, on a task without `Files:` (gate-plan).
                       --write N writes wave N to `.claude/wave` and, for two or more tasks, a
@@ -81,8 +81,16 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       merged or blocked tasks and the file (--force: every worktree, its work
                       lost; only to cancel a wave). Follow-up tasks (R-, S-, FIX-) are not in waves.
 
-A lane S change (`skip_specs: true` in its .openspec.yaml) has no acceptance.md and no plan.md:
-criteria, interview and checks pass, and plan does not compare plan.md with tasks.md.
+  review --change C   the plan review document review.md: its sections are there, in order
+                      (REVIEW_SECTIONS; the bug lane's short version: REVIEW_SECTIONS_BUG), it
+                      holds no `## API contract` or `## Domain model` section (they are
+                      reviewed separately, or not at all), and no source document (proposal,
+                      acceptance, design, test plan, plan, tasks, delta specs) is newer than
+                      it: edits go to the sources and review.md is assembled again. Passes
+                      while review.md is not written yet (gate-plan runs before it is).
+
+A bug lane change (`skip_specs: true` in its .openspec.yaml) has no acceptance.md and no
+plan.md: criteria, interview and checks pass, and plan does not compare plan.md with tasks.md.
 
 Standard library only. Paths are relative to --root (default: current directory).
 """
@@ -294,8 +302,8 @@ def change_dir(root, change):
     return os.path.join(root, gh_quality.CHANGES, change)
 
 
-def lane_s(root, change):
-    """A lane S change (`skip_specs: true`) has no acceptance criteria and no plan.md."""
+def lane_bug(root, change):
+    """A bug lane change (`skip_specs: true`) has no acceptance criteria and no plan.md."""
     meta = read(os.path.join(change_dir(root, change), ".openspec.yaml")) or ""
     return bool(re.search(r"^skip_specs:\s*true\b", meta, re.M))
 
@@ -315,7 +323,7 @@ def without_section(text, heading):
 def parse_acceptance(text):
     """(criteria in order, {check ID: mandatory}, errors) of an acceptance.md.
 
-    The `## Assumed for you` section (the agent's own calls, lane Q) holds no criteria."""
+    The `## Assumed for you` section (the agent's own calls) holds no criteria."""
     criteria, checks, errors = [], {}, []
     for line in without_section(uncomment(text), ASSUMED).splitlines():
         m = CHECK_DEF.match(line)
@@ -352,8 +360,8 @@ def scenario_criteria(root, change):
 
 
 def cmd_criteria(root, change):
-    if lane_s(root, change):
-        return [], "lane S: no acceptance criteria"
+    if lane_bug(root, change):
+        return [], "bug lane: no acceptance criteria"
     text = read(os.path.join(change_dir(root, change), "acceptance.md"))
     if text is None:
         return ["acceptance.md is missing"], "no criteria"
@@ -369,7 +377,6 @@ def cmd_criteria(root, change):
     named = {a for acs in refs.values() for a in acs}
     errors += [f"criterion {c} has no scenario (`Criterion: {c}` under one)"
                for c in criteria if c not in named]
-    errors += budget_errors(root, change, len(refs))
     return errors, f"{len(criteria)} criteria, {len(refs)} scenarios"
 
 
@@ -413,8 +420,8 @@ def interview_entries(text):
 
 
 def cmd_interview(root, change):
-    if lane_s(root, change):
-        return [], "lane S: no interview"
+    if lane_bug(root, change):
+        return [], "bug lane: no interview"
     base = change_dir(root, change)
     log = read(os.path.join(base, "notes", "interview.md"))
     if log is None:
@@ -445,8 +452,8 @@ def cmd_interview(root, change):
     opened = [(t, n) for label, t, n in entries if label == "Open"]
     if opened and not OPEN_NONE.match(opened[-1][0]):
         errors.append(f"notes/interview.md:{opened[-1][1]}: the last round leaves open "
-                      f"questions ({opened[-1][0][:60]}): ask them, or in a lane that caps the "
-                      f"rounds decide them and list them under ## {ASSUMED} in acceptance.md")
+                      f"questions ({opened[-1][0][:60]}): ask them, or (the owner said enough "
+                      f"questions) decide them and list them under ## {ASSUMED} in acceptance.md")
     assumed = [line for line in section(text, ASSUMED).splitlines()
                if re.match(r"^[-*]\s+\S", line)]
     for line in assumed:
@@ -457,21 +464,9 @@ def cmd_interview(root, change):
     return errors, (f"{len(decisions)} decisions traced, {len(assumed)} assumed for you")
 
 
-def budget_errors(root, change, count):
-    """The lane's `scenario_budget` (lanes.ini; 0 = no limit) against the change's scenarios."""
-    known = gh_quality.lanes(root)[0]
-    lane = gh_quality.change_lane(root, change, known)
-    budget = known.get(lane, {}).get("scenario_budget", "0") if lane else "0"
-    if not budget.isdigit() or int(budget) == 0 or count <= int(budget):
-        return []
-    return [f"{count} scenarios in the delta specs, lane {lane} allows at most {budget}: "
-            f"merge or cut scenarios (the rest under `## Not needed`), or move the change to "
-            f"lane M (`gh_quality.py lane set M \"<why>\"`)"]
-
-
 def cmd_checks(root, change):
-    if lane_s(root, change):
-        return [], "lane S: no acceptance checks"
+    if lane_bug(root, change):
+        return [], "bug lane: no acceptance checks"
     base = change_dir(root, change)
     text = read(os.path.join(base, "acceptance.md"))
     if text is None:
@@ -500,6 +495,52 @@ def cmd_checks(root, change):
     return errors, f"{len(mandatory)} mandatory of {len(checks)} checks"
 
 
+REVIEW = "review.md"
+# The plan review document, assembled from the sources (WORKFLOW.md, the plan review).
+REVIEW_SECTIONS = ("Decisions waiting for you", "What and why", "Acceptance criteria",
+                   "Test scenarios", "Stack", "How it is built", "Edge cases",
+                   "Checks and thresholds", "Tasks and waves", "Decided for you")
+# The bug lane's short version: root cause, the fix, the test, tasks.
+REVIEW_SECTIONS_BUG = ("Decisions waiting for you", "Root cause", "The fix", "The test",
+                       "Checks and thresholds", "Tasks", "Decided for you")
+REVIEW_SOURCES = ("proposal.md", "acceptance.md", "design.md", "test-plan.md", "plan.md",
+                  "tasks.md")
+NOT_IN_REVIEW = ("API contract", "Domain model")
+
+
+def cmd_review(root, change):
+    base = change_dir(root, change)
+    path = os.path.join(base, REVIEW)
+    text = read(path)
+    if text is None:
+        return [], "review.md not assembled yet"
+    want = REVIEW_SECTIONS_BUG if lane_bug(root, change) else REVIEW_SECTIONS
+    headings = [h.strip() for h in re.findall(r"^##\s+(.+?)\s*$", uncomment(text), re.M)]
+    errors, last = [], -1
+    for name in want:
+        found = [i for i, h in enumerate(headings) if h.lower() == name.lower()]
+        if not found:
+            errors.append(f"review.md has no `## {name}` section")
+        elif found[0] < last:
+            errors.append(f"review.md: `## {name}` is out of order (expected: "
+                          f"{' / '.join(want)})")
+        else:
+            last = found[0]
+    errors += [f"review.md has a `## {h}` section: the API contract and the domain model are "
+               f"not in the plan review (they go to the contract and domain review, if chosen)"
+               for h in headings if h.lower() in [n.lower() for n in NOT_IN_REVIEW]]
+    sources = [os.path.join(base, n) for n in REVIEW_SOURCES]
+    for dirpath, _, files in os.walk(os.path.join(base, "specs")):
+        sources += [os.path.join(dirpath, f) for f in files if f.endswith(".md")]
+    stamp = os.path.getmtime(path)
+    newer = sorted(os.path.relpath(p, base) for p in sources
+                   if os.path.isfile(p) and os.path.getmtime(p) > stamp)
+    if newer:
+        errors.append(f"review.md is older than {', '.join(newer)}: assemble it again from the "
+                      f"sources (edits go to the sources, never to review.md)")
+    return errors, f"{len(headings)} sections"
+
+
 def plan_tasks(text):
     """Task numbers listed in plan.md -> ## Tasks, in order."""
     out = []
@@ -523,7 +564,7 @@ def cmd_plan(root, change):
         return errors + ["tasks.md is missing"], "no tasks"
     errors += [f"task {t} has no `Demo:` line (what is observable when it is done)"
                for t in tasks_without_demo(tasks)]
-    if not lane_s(root, change):
+    if not lane_bug(root, change):
         work_plan = read(os.path.join(base, "plan.md"))
         if work_plan is None:
             errors.append("plan.md is missing")
@@ -708,12 +749,12 @@ def cmd_results(root, change, junit, group=None):
         if not reason:
             return ["test-plan.md -> ## Test results says `none` without a reason"], "", False
         return [], (f"{len(planned)} planned tests{where} not checked: the owner accepted at "
-                    f"G2 that the stack writes no test report ({reason})"), True
+                    f"the plan review that the stack writes no test report ({reason})"), True
     cases, files, errors = junit_report.load(junit) if os.path.isdir(junit) else ([], [], [])
     if not files:
         return [f"no JUnit XML report in {junit}: the test target of .claude/gh/commands.mk "
                 f"must write one into $(GH_JUNIT_DIR) (.claude/gh/skeleton.md step 3); a stack "
-                f"that cannot is the owner's call at G2 (test-plan.md -> ## Test results: "
+                f"that cannot is the owner's call at the plan review (test-plan.md -> ## Test results: "
                 f"`- none: <reason>`)"], "no report", False
     said = {"absent": "is not in the test report (not collected, deselected, filtered out "
                       "or not run)",
@@ -910,7 +951,8 @@ def cmd_waves(root, change):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["criteria", "interview", "checks", "plan", "tests", "required",
-                                            "stages", "ids", "done", "waves", "living", "results"])
+                                            "stages", "ids", "done", "waves", "living", "results",
+                                            "review"])
     parser.add_argument("--write", type=int, metavar="N")
     parser.add_argument("--clear", action="store_true")
     parser.add_argument("--force", action="store_true", help="waves --clear: unmerged too")
@@ -1005,7 +1047,7 @@ def main(argv=None):
         print("\n".join(scenarios(args.root, args.change)[0]))
         return 1 if bad else 0
     command = {"criteria": cmd_criteria, "interview": cmd_interview, "checks": cmd_checks, "plan": cmd_plan,
-               "tests": cmd_tests, "required": cmd_required}[args.command]
+               "tests": cmd_tests, "required": cmd_required, "review": cmd_review}[args.command]
     errors, summary = command(args.root, args.change)
     errors = bad_names(args.root, args.change) + errors
     for e in errors:

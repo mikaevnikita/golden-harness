@@ -90,7 +90,7 @@ def settings(change):
     other = v["tests.coverage_other"]
     source = ("change's Quality decisions" if change and gh_quality.plan_text(ROOT, change)
               else "project defaults" if recorded
-              else "built-in defaults (recorded after the first G2)")
+              else "built-in defaults (recorded after the first plan review)")
     lines.append(
         f"Quality ({source}): TDD cycle {v['process.tdd_cycle']}; unit tests "
         f"{v['tests.scope']}; coverage domain {v['tests.coverage_domain']}%, other "
@@ -127,9 +127,9 @@ def draft_lines(phase, change, base):
     lines = []
     drafts = listing(f"{base}/notes/drafts")
     if drafts and phase in ("shape", "design", "design:skeleton", "design:plan"):
-        lines.append(f"Drafts written while G1 was open: {base}/notes/drafts/ ({', '.join(drafts)}); "
-                     "moved into design and the test plan after G1, discarded if the answer "
-                     "changed their basis.")
+        lines.append(f"Drafts written in the background: {base}/notes/drafts/ ({', '.join(drafts)}); "
+                     "moved into design and the test plan when shape ends, discarded if the "
+                     "owner's answers changed their basis.")
     release = f"docs/release/{change}/drafts"
     if listing(release) and (phase in ("verify", "release") or phase.startswith("build:")):
         lines.append(f"Release drafts: {release}/ ({', '.join(listing(release))}); "
@@ -179,7 +179,11 @@ def summary():
                  f"fix round: {fix_round}.")
     lane_settings = known.get(lane or "")
     if lane_settings:
-        lines.append(f"Lane {lane}: steps {lane_settings.get('steps', '')}; plan-checker "
+        stops = [s.replace("-", " ") for s in lane_settings.get("steps", "").split()
+                 if s in gh_quality.APPROVALS]
+        lines.append(f"Lane {lane}: owner stops {', '.join(stops) or 'none'}; size "
+                     f"{lane_settings.get('size', '?')}; steps {lane_settings.get('steps', '')}; "
+                     "plan-checker "
                      f"{lane_settings.get('plan_checker', 'on')}; verify "
                      f"{lane_settings.get('verify', 'full')} "
                      f"(`gh_quality.py lane get <key>`, `lane list`).")

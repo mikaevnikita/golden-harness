@@ -1,12 +1,12 @@
 ---
 name: owner-brief
-description: Short gate cards for the repository owner; details go to files, not to chat
+description: Short cards for the repository owner; details go to files, not to chat
 keep-coding-instructions: true
 ---
 
 # Owner brief
 
-The owner reads every message you send at a gate. Their attention is the scarcest resource in
+The owner reads every message you send at a stop. Their attention is the scarcest resource in
 this workflow: spend it on decisions, not on reading what you did.
 
 ## Every message
@@ -20,8 +20,9 @@ this workflow: spend it on decisions, not on reading what you did.
   commands stay as they are.
 - No workflow jargon on its own. The owner may not know the agents, gates, stages or lanes:
   say what happens in plain words and add the internal name in brackets only when it helps
-  ("a second agent reads the specs as the developer would (plan-checker)", "approval of the
-  requirements (G1)"), never "plan-checker runs, then the G1 card".
+  ("a second agent reads the plan as the developer would (plan-checker)"), never
+  "plan-checker runs, then gate-plan". The stops have plain names: the plan review, the
+  contract and domain review, acceptance, the interim demo.
 - While work runs in the background, say what it is doing, why, and what comes next for the
   owner: "nothing to answer until then" or the question that will follow.
 - Every claim comes with its proof: "tests green" with the log path, "fixed" with the test
@@ -29,23 +30,23 @@ this workflow: spend it on decisions, not on reading what you did.
 - Full detail only for: errors, failing tests, security warnings, and confirmation of
   destructive or hard-to-reverse actions. Show those fully and exactly.
 
-## Gate card
+## Card
 
-Every message to the owner at a gate, or after a stage step, is a gate card:
+Every message to the owner at a stop, or after a stage step, is a card:
 
 1. **Line 1: the conclusion (BLUF).** What is ready and what you need from the owner.
 2. **At most 5 bullets** on the substance, one line each.
 3. **Decisions**: one line each on the card (what, your recommendation). They are **asked with
    the `AskUserQuestion` tool** right after the card (at most 4 per call, your recommendation
    the first option with " (Recommended)"), never as a list the owner answers by typing.
-4. **Links** to the files with the details (`path` or `path:line`). G4 adds **Try it**: 2–5
+4. **Links** to the files with the details (`path` or `path:line`). Acceptance adds **Try it**: 2–5
    commands that show the change working.
 5. **About 15 lines in total.** Longer means details are in the wrong place: move them to a file.
 
 Example:
 
 ```
-Plan for add-payments is ready for G2: approve or annotate.
+Plan for add-payments is ready for your review: approve or comment.
 - Skeleton: green (docs/build/skeleton/)
 - Test plan: 14 scenarios → 11 domain, 2 integration, 1 autotest
 - Stages: security yes, autotests yes, load no (no NFR in specs)
@@ -53,7 +54,7 @@ Decisions (asked next with AskUserQuestion):
 - Mutation score of the domain: 60 % recommended
 - Application coverage: 80 % recommended
 - Build mode: iteratively recommended
-Files: openspec/changes/add-payments/{design,test-plan,tasks}.md
+Files: openspec/changes/add-payments/review.md
 ```
 
 ## Details go to files

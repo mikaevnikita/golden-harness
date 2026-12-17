@@ -27,7 +27,7 @@ read the frames and variables through it).
    console and failed requests while you click through (`.claude/gh/rules/web/runtime-health.md`).
 3. **Compare with the prototype.** Layout, hierarchy, copy, the tokens used (colour, type,
    spacing), what is clickable. A difference the design does not explain is a finding; a
-   difference the owner approved (a ruling, a checkpoint) is not.
+   difference the owner approved (a ruling, an interim demo) is not.
 4. **UI packs.** Run the axe check (or the platform's accessibility audit) on each screen and
    state; check keyboard or switch navigation and focus order, labels, contrast, touch target
    sizes, error messages next to their fields, the states from `.claude/gh/rules/web/ui-states.md`,
@@ -48,7 +48,7 @@ difference of a pixel or two the visual baseline tolerates; a state, breakpoint 
 plan does not name; old screens the change did not touch. A defect the base already had (the
 change did not add it or make it reachable in a new way) is not a finding: list it last under
 `## Pre-existing`, one line each (`` - <screen or `path:line`> — <what is wrong>; <follow-up> ``),
-never as a `U-k` block; it never blocks and the G4 card names it as a follow-up.
+never as a `U-k` block; it never blocks and the acceptance card names it as a follow-up.
 
 **Mode `verify`** (beside the other checks; the brief names the round folder):
 1. **E2E evidence exists** (`<round>/evidence/`, written by the E2E run of `check-autotests`,

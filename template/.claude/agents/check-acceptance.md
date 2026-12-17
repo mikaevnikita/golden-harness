@@ -25,9 +25,18 @@ Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` 
 4. `tasks.md`: every task `[x]` has gate evidence (a log that exists and shows PASS).
 5. The deliverables in .claude/gh/PROJECT.md that this change affects exist.
 
+**Bug lane** (the change's `.openspec.yaml` has `skip_specs: true`; there is no `acceptance.md`
+and no delta spec): skip steps 2 and 3. Instead, for every row of `test-plan.md`: its test
+(`Test` column, `<path>::<test name>`) exists and asserts what the row says → covered / partial
+/ missing, with evidence. Then by `## Kind`: `bug` or `perf` — the reproducing (or guard) test
+fails for the reason in `design.md` without the fix (its RED log in `docs/build/<change>/`) and
+passes now; `refactor` — every guard test the plan names still exists unchanged and passes
+(`docs/build/<change>/guard.json` recorded them green before the change, and gate-tamper finds
+no change to them). A missing or partial row makes the verdict FAIL.
+
 Write `acceptance.md` in the round directory from your brief: verdict on line 1 (`PASS` or
 `FAIL`), a table scenario → status → evidence, a table check → test(s) → status → evidence,
-then findings (scenario or check ID, what is missing, evidence). A missing or partial mandatory
+(bug lane: a table test-plan row → test → status → evidence), then findings (scenario, check or row ID, what is missing, evidence). A missing or partial mandatory
 check makes the verdict FAIL. Report: the verdict line and the file path.
 
 Hand back at most about 15 lines (status or verdict, counts, file paths); everything else goes to your report file.

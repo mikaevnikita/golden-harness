@@ -189,7 +189,7 @@ def outcome(cases, path, name):
 
 def accepted_none(test_plan):
     """(accepted, reason) from the test plan's `## Test results` section: the owner accepted
-    at G2 that the stack writes no test report (`- none: <reason>`). The reason may be empty
+    at the plan review that the stack writes no test report (`- none: <reason>`). The reason may be empty
     (the caller refuses that)."""
     m = re.search(r"^##\s+Test results\s*$(.*?)(?=^##\s|\Z)", test_plan or "", re.M | re.S | re.I)
     body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S) if m else ""

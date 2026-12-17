@@ -42,27 +42,27 @@ code in build.
 ## The agents
 
 ### planner
-- **When:** `design:plan` (part 2 of `/gh-design`); in shape with brief `drafts` after G1 is
-  sent.
+- **When:** `design:plan` (part 2 of `/gh-design`), and again when the owner's plan review
+  comments change the plan.
 - **Reads:** `acceptance.md`, specs, `design.md`, the enabled rule packs, the project defaults,
-  the `to-tickets` reference.
-- **Writes:** `test-plan.md`, `plan.md`, `tasks.md` of the change; drafts only in
-  `notes/drafts/{design,test-plan}.md`. Runs `gate-plan`. One dependency upgrade per task.
+  the change's `## Setup`, the `to-tickets` reference.
+- **Writes:** `test-plan.md`, `plan.md`, `tasks.md` of the change. Every test-plan row names its
+  test as `<path>::<test name>` in the `Test` column. In medium and large it proposes waves
+  when tasks do not overlap. Runs `gate-plan`. One dependency upgrade per task.
 - **Never:** writes state files; sets a value looser than the default on its own (it proposes
-  it as a G2 decision).
+  it as a decision for the plan review).
 
 ### plan-checker
-- **When:** beside G1 (no brief, only the change name), beside G2 (brief `plan`), before the
-  verify FAIL card, G3 and G4 cards (brief `rulings`), after a design amend (brief `amend`).
-  Lane Q (`plan_checker = off`) turns off only the checks beside G1 and G2; the rulings and
-  amend checks run in every lane. Its prompt also names G2s in lane S, but `/gh-fix` does not
-  start it there.
-- **Reads:** the gate's documents, as the engineer who must build from them; beside G1 also
-  `notes/interview.md`, to find an owner's answer the specs softened or dropped. Beside G2 it
-  flags horizontal tasks (cut by layer, nothing to try); a foundation task is fine when its
-  `Demo:` says what it makes possible.
-- **Writes:** nothing (tools `Read, Grep, Glob`). It hands back questions, sorted by the main
-  session.
+- **When:** once, right before the plan review (brief `plan`), in lanes with
+  `plan_checker = on` (medium and large; off in bug and small). Also before the verify FAIL
+  card and the acceptance card (brief `rulings`), on a fix plan, and after a design amend
+  (brief `amend`); these run in every lane.
+- **Reads:** the documents of the plan review, as the engineer who must build from them, and
+  `notes/interview.md`, to find an owner's answer the specs softened or dropped. It flags
+  horizontal tasks (cut by layer, nothing to try); a foundation task is fine when its `Demo:`
+  says what it makes possible.
+- **Writes:** nothing (tools `Read, Grep, Glob`). It hands back questions. What the documents
+  can settle, the main session fixes; what needs the owner goes to the top of `review.md`.
 - **Never:** settles a call that belongs to the owner (a status code, a limit, a threshold the
   specs do not give).
 
@@ -171,7 +171,8 @@ code in build.
 - **Does:** `gate-trace`, then reads each scenario's tests against its WHEN/THEN, and each
   mandatory check `AC-n.k` of the change's `acceptance.md` against the tests the plan names
   (does a test assert that check, not only the normal case); then the task evidence and the
-  deliverables. A missing or partial mandatory check is FAIL.
+  deliverables. A missing or partial mandatory check is FAIL. In the bug lane (no
+  `acceptance.md`) it checks the reproducing or guard tests and the test-plan rows instead.
 - **Writes:** `acceptance.md` in the verify round. Changes nothing else.
 
 ### check-autotests

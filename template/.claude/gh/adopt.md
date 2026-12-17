@@ -7,7 +7,7 @@ no `code` paths. Part 1 showed the stack **as it is** and asked only the missing
 (*Approved stack* in `.claude/gh/PROJECT.md`):
 nothing is rewritten, re-laid out or re-tooled here. This step teaches the machine gates the
 repository's own commands and fixes the line between old code and new code. No owner gate: the
-result goes on the G2 card. A new tool the owner has not approved still needs their "yes"
+result goes into the plan review. A new tool the owner has not approved still needs their "yes"
 (WORKFLOW.md rule 5).
 
 **Ground rules.** The repository's own files stay as they are: the root `CLAUDE.md`, the
@@ -46,7 +46,7 @@ does the steps itself only when the subagent cannot run.
      repository's own command and the runner's own option or variable (the header of
      `commands.mk` lists hints; Gradle and Maven write one already: copy it). The same for
      `autotests` and `securitytests` once they are on. A runner that cannot write one is the
-     owner's call at G2 (`test-plan.md` → `## Test results`);
+     owner's call at the plan review (`test-plan.md` → `## Test results`);
    - `arch`: the architecture contracts for **new modules and the target layout** (step 4);
      old modules are listed as allowed exceptions in the contract's own config;
    - `mutate-incr` / `mutate`: on the domain files changed since `$GH_BASE` (both), never the
@@ -54,7 +54,7 @@ does the steps itself only when the subagent cannot run.
    - `contract`: the linters on the contract files in `api/` once a change writes one (lint
      the existing specs if the repository has them; describing an undocumented API is a change
      of its own);
-   - `autotests`, `loadtests`, `securitytests`: wait until a G2 turns them on.
+   - `autotests`, `loadtests`, `securitytests`: wait until a plan review turns them on.
    The gates run lint, types, arch, test and mutation at the same time: set `GH_SERIAL` in
    `commands.mk` (its header) to the targets that must run alone — a mutation tool that changes
    the source in place, two commands sharing one build folder (two `./gradlew` calls).
@@ -85,7 +85,7 @@ does the steps itself only when the subagent cannot run.
      `<path glob> <text of the line>`, so the check stays green on old code and catches ours.
    - Something red on the untouched code (failing tests, a broken build): **stop and tell the
      owner** with the log. The workflow does not start on a red baseline; the options are a
-     lane S fix first, or narrowing the command to the changed files (lint, types) with an ADR.
+     bug lane fix first, or narrowing the command to the changed files (lint, types) with an ADR.
      Never skip or delete a failing test of the team.
 4. **Architecture as-is and target** — `openspec/architecture.md` in two parts: **As is**
    (components, folders, the layers as they actually depend on each other, the known
@@ -117,10 +117,10 @@ does the steps itself only when the subagent cannot run.
    question to the owner on the next card. No stub stays in the repository; the next
    card lists the rulings in one line.
 
-Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
-card: one line "adopted: baseline green" with the log path, one line "gate canaries: N of N
+Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. In the plan
+review: one line "adopted: baseline green" with the log path, one line "gate canaries: N of N
 caught", what the commands call, and the
 line between old and new code. The first change's Quality decisions are about **changed
-code** (say so in the *Why* column of the coverage and mutation rows). The card ends with one
+code** (say so in the *Why* column of the coverage and mutation rows). The review ends with one
 line offering `/gh-tour`: a guided tour of the adopted codebase (read-only, any stage; it
 builds on the *As is* part of `openspec/architecture.md` written in step 4).

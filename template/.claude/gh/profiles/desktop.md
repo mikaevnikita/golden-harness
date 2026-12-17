@@ -47,7 +47,7 @@ Qt (C++/QML or PySide), .NET MAUI / Avalonia (C#), Flutter or Compose Multiplatf
 
 ## Shape additions
 The UI additions from `web.md` (flows, screen and window list, states, low-fi HTML wireframes
-in `notes/wireframes/`, shown at G1). Plus questions about behaviour:
+in `notes/wireframes/`, shown at the plan review). Plus questions about behaviour:
 - which OSes, and what differs per OS (shortcuts, menus);
 - what happens to unsaved work on a crash or forced quit;
 - file types it opens and saves, and their compatibility with older versions;
@@ -59,7 +59,7 @@ Design part 1, topic 4:
   Figma MCP server when available.
 - **Windows, menus and shortcuts** per OS.
 - **Clickable prototype** of the key windows with all states (HTML, or a running dev build),
-  in `notes/prototype/`, shown at **G2**.
+  in `notes/prototype/`, shown at the **plan review**.
 - **Process model and IPC** — the IPC surface, one entry per operation
   (`.claude/gh/rules/desktop/ipc-security.md`).
 - **File format and settings** — versioned, with migrations; where they live per OS.
@@ -90,8 +90,8 @@ into its `console` and `network` lists (`.claude/gh/rules/desktop/runtime-health
   `.claude/gh/rules/desktop/packaging-signing.md`.
 - `stages.autotests`: **black-box E2E through the UI** of the built app on each target OS,
   through the driver design chose (see *Test levels*), written by `autotest-writer` from the
-  specs. **On by default** for a change that touches this component (lanes S and Q: off; the
-  owner turns it off at G2 or with `project.ui_autotests = off`).
+  specs. **On by default** for a change that touches this component (lanes bug and small: off; the
+  owner turns it off at the start or the plan review or with `project.ui_autotests = off`).
 - `stages.load`: **performance budgets**: startup time to the first usable window, memory at
   idle and with a large document, frame time while scrolling, installer size.
 
@@ -108,7 +108,7 @@ hijacking, DLL/dylib hijacking from writable folders, secrets in local files.
 
 ## Try it / Demo
 - Demo lines: what a person does in a window and sees.
-- "Try it" at G4: how to run the dev build (`make run`), where the CI packages for each OS are
+- "Try it" at acceptance: how to run the dev build (`make run`), where the CI packages for each OS are
   downloaded, the steps of 1–3 key scenarios, plus the E2E evidence of the last verify round
   (the link to its `evidence/index.md`, at most 3 key screenshots inline), or **screenshots or
   a short video** per OS that differs when there is no E2E, in `docs/release/<change>/`.

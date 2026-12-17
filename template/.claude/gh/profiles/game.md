@@ -57,9 +57,9 @@ core):
 - target platforms, frame rate and minimum hardware (performance requirements);
 - accessibility options (subtitles, remapping, colour-blind modes, difficulty);
 - the screen list (menus, HUD, pause, settings) with states, and low-fi HTML wireframes of the
-  menus and HUD in `notes/wireframes/`, shown at G1.
+  menus and HUD in `notes/wireframes/`, shown at the plan review.
 
-The GDD is part of G1. Its mechanics with numbers become requirements with scenarios.
+The GDD is shown at the plan review. Its mechanics with numbers become requirements with scenarios.
 
 ## Design topics
 Design part 1, topic 4:
@@ -72,7 +72,7 @@ Design part 1, topic 4:
 - **Performance budget** — frame time and memory per hardware tier
   (`.claude/gh/rules/game/performance-budget.md`).
 - **Prototype** — a grey-box playable build (or HTML mock of menus and HUD) for the key
-  mechanic, shown at **G2**.
+  mechanic, shown at the **plan review**.
 
 ## Test levels
 
@@ -86,11 +86,11 @@ Design part 1, topic 4:
 | performance | benchmark scene on target hardware | when `stages.load = yes` |
 | property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. FsCheck, proptest); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
-**Playtest checkpoint.** In build, after the first task that makes a mechanic playable (lane
-L, iteratively, as checkpoint C1), and again before release, the owner **plays the build**.
+**Playtest.** In build, after the first task that makes a mechanic playable (the large lane's
+interim demo), and again before release, the owner **plays the build**.
 The card gives the build path or run command, what to try (the scenarios) and 2–4 questions
 about feel. Answers that change a number or a rule go back to shape (T15) or design (T14),
-never straight into code. Feel is not tested by machines, so this checkpoint is where it is
+never straight into code. Feel is not tested by machines, so this playtest is where it is
 judged.
 
 ## Quality keys meaning
@@ -123,14 +123,14 @@ hacks, packet tampering), save tampering, piracy (an ADR on what is worth defend
 ## Try it / Demo
 - Demo lines: what the player does and sees (`Demo: press Jump near a ledge → the character
   climbs; the climb counter in the debug HUD goes up`).
-- "Try it" at G4: the build to download or the run command, the controls, 1–3 things to try,
+- "Try it" at acceptance: the build to download or the run command, the controls, 1–3 things to try,
   plus **a short gameplay video** of the key scenarios (recorded from the E2E or a manual
   capture) in `docs/release/<change>/`.
 
 ## Release
 CI builds per platform from a clean checkout and versions them by the tag. Save-format
 migrations are tested from every released version. Builds go to a test branch first (Steam
-beta branch, TestFlight, internal track), then the playtest checkpoint, then release. Patch
+beta branch, TestFlight, internal track), then the playtest, then release. Patch
 notes. Rollback is the previous build on the store branch, and saves stay readable by it
 (forward compatibility, or a refusal with a clear message).
 

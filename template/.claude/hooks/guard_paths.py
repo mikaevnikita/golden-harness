@@ -15,7 +15,7 @@ test group belongs to that group only: it is writable in the group's stage even 
 matches `code`.
 
 Stages that set the project up — `init` (the first /gh-shape: languages, channel, OpenSpec)
-and `design:skeleton` (after the first design, before G2: layout, paths, commands, CI, a green skeleton) —
+and `design:skeleton` (after the first design, before the plan review: layout, paths, commands, CI, a green skeleton) —
 are the only ones that write linter, type checker and CI configuration. Once the stack is
 chosen, `skeleton-builder` may build the skeleton while the rest of design is written: in
 `design` its writes follow the rules of `design:skeleton` (AHEAD), except `design.md`, which
@@ -354,16 +354,18 @@ ALLOWED = {
     "idle": [],
     "shape": [f"{C}/proposal.md", f"{C}/acceptance.md", f"{C}/specs/*", f"{C}/notes/*",
               f"{C}/.openspec.yaml", "openspec/glossary.md"],
-    # Part 1, architecture (decided at G2): model, interfaces, schema, contract, stack, ADRs.
-    "design": [f"{C}/design.md", f"{C}/notes/*", *LIVING, "api/*", "openspec/glossary.md",
+    # Part 1, architecture (shown at the plan review): model, interfaces, schema, contract,
+    # stack, ADRs; after the plan review, the optional contract and domain review's document.
+    "design": [f"{C}/design.md", f"{C}/contract-review.md", f"{C}/notes/*", *LIVING, "api/*", "openspec/glossary.md",
                ".claude/gh/PROJECT.md", SUPPRESSIONS_FILE],
     # Once, after the first design: the approved stack becomes a green skeleton.
     # design.md: names the skeleton's lint check of the design renamed (rulings).
     "design:skeleton": [".claude/gh/PROJECT.md", "README.md", ".gitignore", ".github/*", *LIVING,
                         f"{C}/design.md",
                         "Makefile", ".claude/gh/gh.mk", ".claude/gh/*", "docs/build/skeleton/*"],
-    # Part 2, the plan (G2): test plan with the quality decisions, tasks.
-    "design:plan": [f"{C}/test-plan.md", f"{C}/plan.md", f"{C}/notes/*"],
+    # Part 2, the plan: test plan with the quality decisions, tasks, and review.md, the plan
+    # review's one document assembled from the sources.
+    "design:plan": [f"{C}/test-plan.md", f"{C}/plan.md", f"{C}/review.md", f"{C}/notes/*"],
     "build:scaffold": REPORTS,
     "build:red": REPORTS,
     "build:green": REPORTS,
@@ -546,7 +548,7 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
             if group in OPT_IN and group not in drafts:
                 return (f"{rel} belongs to {group} ({PATHS_FILE}); the change has not turned "
                         "them on: its test-plan.md ## Security tests needs the owner's "
-                        "`Decision: yes` from G2.")
+                        "`Decision: yes` from the plan review.")
             if phase in (owner, "design:skeleton"):
                 return None
             if (phase == gh_wave.MERGE_STAGE and group == "tests" and agent
@@ -1092,7 +1094,7 @@ def main():
     # A wave's worktree: the stage rules apply to the path inside it.
     tree, rel = gh_wave.locate(root, os.path.relpath(path, root).replace(os.sep, "/"))
     if unlocked(active_unlock(root), rel.replace(os.sep, "/")):
-        return  # the owner's unlock (gh_guard.py), shown at session start and on the G4 card
+        return  # the owner's unlock (gh_guard.py), shown at session start and on the acceptance card
 
     phase = read_word(root, ".claude/phase")
     if phase is None:

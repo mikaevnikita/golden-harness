@@ -1,6 +1,6 @@
 ---
 name: gh-release
-description: Stage release - merge the design delta into the living docs, README and CHANGELOG, run gate-release on the change's branch (nothing of the workflow, no secrets, no workflow words, builds clean), prepare the Try-it commands, write the one commit and a short PR description, squash the branch into that commit. Ends at G4; archive, push and PR only after approval.
+description: Stage release - merge the design delta into the living docs, README and CHANGELOG, run gate-release on the change's branch (nothing of the workflow, no secrets, no workflow words, builds clean), prepare the Try-it commands, write the one commit and a short PR description, squash the branch into that commit. Ends at acceptance, the owner's last stop; archive, push and PR only after approval.
 disable-model-invocation: true
 ---
 
@@ -77,7 +77,7 @@ written in (`.claude/gh/defaults.ini`).
    - **Commit**: one Conventional Commit for the whole PR, so the history stays clean whatever
      the merge style. Subject = the PR title (`feat(bulk-payments): all-or-nothing bulk
      payments`), body 1–3 lines. Exception: the skeleton of a new project, when the owner
-     committed it at G2 (`build: project skeleton`), stays its own commit before the feature
+     committed it at the plan review (`build: project skeleton`), stays its own commit before the feature
      one, so the reviewer does not look for the feature among config files (step 5).
    - **PR description** by `.claude/gh/pr-template.md` — or the team's own PR template when the
      repository has one (that file lists where to look): Context (ticket, why), What changed,
@@ -108,8 +108,10 @@ written in (`.claude/gh/defaults.ini`).
      `python3 -I .claude/gh/scripts/release_clean.py check --base <base>` is PASS again;
      `git status --porcelain` is empty.
 
-**G4** — card, opening with the **facts** that decide: gate-release, the verify round
-(`docs/verify/<name>/round-N/summary.md`: each check PASS, or skipped by whom), gate-security
+**Acceptance** — card, opening with the **facts** that decide: gate-release, the verify round
+(`docs/verify/<name>/round-N/summary.md`: each check PASS, or skipped by whom) and one line
+"verify found N, fixed in K rounds" (N = the findings of every round's `summary.md`, K = the
+fix rounds, `.claude/fix-round`; "verify found nothing" when round 1 passed), gate-security
 when security ran, the tests (count, all passing; the `trace results` line of `quality.log`:
 every planned test ran and passed, or "not checked" when the owner accepted no report); a check that did not run or could not be
 checked is named as "not checked", never as clean. The review can only **veto**: the card says
@@ -129,25 +131,29 @@ the tests in two lists — those that prove the owner's mandatory checks (count 
 and the **technical** ones added for coverage (`docs/build/<change>/technical-tests.md` and the
 `tech` rows of `test-plan.md`, one line each: test, what it covers),
 review should items left from build (an owner who rejects one or leaves it: `review_check.py
-outcome … rejected|wontfix`), the rulings of the change (`notes/rulings.md`, one line
-each; `plan-checker` with the brief `rulings` runs before the card and each `ask` line is a
-decision on it), the guard's unlocks during the change (`python3 -I
+outcome … rejected|wontfix`), **what the agent decided by itself**: `acceptance.md` →
+`## Assumed for you`, the rulings of the change (`notes/rulings.md`, one line
+each, the fixes of the automatic fix rounds among them) and the tamper rulings, so the owner
+can overturn any of them (before the card run `plan-checker` with the brief `rulings`, the
+change and the commit the build started from: every `ask` line becomes a decision waiting on
+the card, keep the ruling or overturn it, never a silent line in the list); the guard's unlocks during the change (`python3 -I
 .claude/gh/scripts/gh_guard.py status --short` for an open one, and the `unlock` lines of
 `.claude/guard-log` since the change began: paths, the owner's words, when), the exceptions
 the change added (`suppressions_diff.py added --change <name>`: one line each with its ADR,
 or "no new exceptions"; a line without an ADR is a defect to fix before the card), risks, what was left out, and the capabilities whose living specs the
-archive will update after approval (`openspec/specs/<capability>/`; none in lane S). Open the
+archive will update after approval (`openspec/specs/<capability>/`; none in the bug lane). Open the
 code review of `<base>...HEAD` and `pr.md` per `.claude/gh/owner-gate.md`.
 
 - Code changes requested → nothing was archived or pushed, so nothing to undo; the commit
   stays and later work goes on top of it (release squashes again). Go back with the owner's
   choice: **T14** (`/gh-design`) or build (`printf 'build:red\n' > .claude/phase` with new
-  tasks `G4-n`).
+  tasks `ACC-n`).
 - Approved → `python3 -I .claude/gh/scripts/release_clean.py approve --change <name>`: it
-  writes `Status: accepted by owner, <date>, G4, commit <sha>` into `pr.md`, naming the
-  squashed commit the owner saw. An owner-requested change after this is a new G4 (fix it,
+  writes `Status: accepted by owner, <date>, acceptance, commit <sha>` into `pr.md`, naming the
+  squashed commit the owner saw. An owner-requested change after this is a new acceptance
+  (fix it,
   squash, the card again, `approve` again). Then **T16**:
-  1. **Archive in place**: `openspec archive <name> --yes` (lane S, `skip_specs: true`:
+  1. **Archive in place**: `openspec archive <name> --yes` (the bug lane, `skip_specs: true`:
      `--skip-specs`) merges the delta specs into `openspec/specs/` and moves the change's
      documents to `openspec/changes/archive/` (excluded: they stay on this computer, never in
      git). `openspec validate --all --strict`; then `git add openspec/specs` and
@@ -156,7 +162,7 @@ code review of `<base>...HEAD` and `pr.md` per `.claude/gh/owner-gate.md`.
   2. `python3 -I .claude/gh/scripts/release_clean.py approved --change <name>` must PASS:
      HEAD differs from the approved commit only in `openspec/specs/` (the archive's amend),
      with the same message and a clean tree. FAIL → push nothing, show the owner what changed
-     (its output) and run G4 again.
+     (its output) and show the acceptance card again.
   3. `git push -u origin <branch>`, `gh pr create --base <base> --head <branch>` with the
      description.
   4. `printf 'idle\n' > .claude/phase`, `: > .claude/change`, `rm -f .claude/fix-round`.

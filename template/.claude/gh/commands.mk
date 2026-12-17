@@ -31,7 +31,7 @@
 # cargo-nextest `--profile ci` with `[profile.ci.junit]`, Gradle and Maven copy
 # `build/test-results/` or `target/surefire-reports/`, .NET `--logger "junit;LogFilePath=<f>"`,
 # phpunit `--log-junit <f>`, rspec `rspec_junit_formatter`. A stack that cannot write one is the
-# owner's call at G2 (test-plan.md -> `## Test results`), never a stub that writes nothing.
+# owner's call at the plan review (test-plan.md -> `## Test results`), never a stub that writes nothing.
 #
 # Point a tool at the product's folders (`ruff check src tests`, `eslint src`) or pass the
 # exclusion as a flag (`--extend-exclude`, `--ignore-pattern '.claude/**'`); never add the

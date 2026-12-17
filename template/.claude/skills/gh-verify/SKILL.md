@@ -1,6 +1,6 @@
 ---
 name: gh-verify
-description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones; check-autotests once more for security tests when the owner turned them on), ui-reviewer on the E2E evidence when a UI component changed, plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to /gh-fix (G3).
+description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones; check-autotests once more for security tests when the owner turned them on), ui-reviewer on the E2E evidence when a UI component changed, plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to an automatic fix round (/gh-fix B, at most 2).
 disable-model-invocation: true
 ---
 
@@ -31,18 +31,19 @@ owner whether to commit before verifying: release squashes the change's branch i
      the E2E evidence that `check-autotests` writes to `<round>/evidence/`, so start it as soon
      as `check-autotests` hands back, not in this message; without autotests it starts here
      and takes the screenshots itself (its report says so).
-   For a stage not approved, write its file yourself: `skipped by owner, G2` (security tests: only when the change was asked about them, else no file).
+   For a stage not approved, write its file yourself: `skipped by owner at the plan review` (security tests: only when the change was asked about them, else no file).
    **Fast verify** (the change's lane has `verify = trace` — `python3 -I
-   .claude/gh/scripts/gh_quality.py lane get verify`, lane Q — or the owner chose it at
+   .claude/gh/scripts/gh_quality.py lane get verify`, the small lane — or the owner chose it at
    `/gh-release`): no checkers, no
-   `ui-reviewer` and no `gate-verify`; run `make -f .claude/gh/gh.mk gate-trace` (every scenario has a test) into
-   `trace.log`, write each other file as `skipped by owner, fast verify` (lane Q: `skipped,
-   lane Q verifies by trace`), and say so on top of `summary.md`. Every task `[x]` still holds
-   (`trace_check.py done`).
+   `ui-reviewer` and no `gate-verify`; run `make -f .claude/gh/gh.mk gate-verify-fast` into
+   `trace.log`: the quality and tamper checks, every task `[x]`, every scenario has a test, and
+   the planned tests ran and passed in the JUnit reports of a fresh test run (`trace_check.py
+   results`). Write each other file as `skipped by owner, fast verify` (small lane: `skipped,
+   the small lane verifies by trace and test results`), and say so on top of `summary.md`.
    Autotests, security tests and load use separate Docker Compose project names so they do not collide. A
    perf target missed while autotests were running is rerun alone before it counts as FAIL.
 4. **Release drafts, in the same message** (one more Agent call, `general-purpose` with
-   `run_in_background`; skip it in lane S and for a fast verify). Brief it with paths: the
+   `run_in_background`; skip it in the bug lane and for a fast verify). Brief it with paths: the
    change, `.claude/skills/gh-release/SKILL.md` steps 1 and 4 as the method, the languages
    (`owner.commits`, `owner.documents`), and the rule that it writes **only**
    `docs/release/<name>/drafts/` (the guard refuses anything else in verify) and runs nothing
@@ -61,7 +62,7 @@ owner whether to commit before verifying: release squashes the change's branch i
    mutation) into `quality.log`; it is the `quality` row of the summary.
    It also checks that every task is `[x]` (`trace_check.py done`); mutation runs only when the
    change's `tests.mutation` is above 0. Last, every test the plan names ran and passed in the
-   run's JUnit reports (`trace results`); `NOT CHECKED` there (the owner's G2 `none`) is "not
+   run's JUnit reports (`trace results`); `NOT CHECKED` there (the owner's `none` at the plan review) is "not
    checked" on the cards, never clean.
    It starts with `gate-tamper` (the change's diff hides no skipped, deleted or weakened test,
    no ignored failure, lowered threshold or new ignore; the sealed tests unchanged): a finding
@@ -77,12 +78,15 @@ PASS (every check that ran) → **T12**: wait for the release drafts if they are
 `printf 'release\n' > .claude/phase`, card (one line: the release drafts are ready), next
 command `/gh-release`.
 
-Every card of this stage lists the rulings made since the last gate (`notes/rulings.md`). Before the card run `plan-checker` with the brief `rulings`, the change and the
-commit of the last gate; every `ask` line becomes a decision on the card (keep the ruling /
-overturn it), never a silent line in the list.
+The rulings made along the way (`notes/rulings.md`) are not a card here: the acceptance card
+lists them, so the owner can overturn any of them.
 
-FAIL → card: the failing checks, must-fix findings by ID (should and nit as counts; a UI
-finding with its screenshot path), the report path, for UI changes the link to
-`evidence/index.md` and at most 3 key screenshots inline (`evidence_index.py key
-<round>/evidence`: failed steps first), next command `/gh-fix V-N-1 V-N-2 …` (or `/gh-fix` for all). The fix round
-number is in `.claude/fix-round`; after round 2 the owner decides what happens next.
+FAIL → no owner stop: a short chat line (the failing checks, must-fix findings by ID, the
+report path), then run `/gh-fix` section B on all open findings at once. The fix round runs
+by itself, at most 2 rounds (`.claude/fix-round`), checked by the gates. The owner is asked
+only when a fix would change something approved (criteria, contract, a design decision, a
+threshold) or when 2 rounds did not fix it; that card shows the failing checks, the must-fix
+findings by ID (should and nit as counts; a UI finding with its screenshot path), the report
+path, for UI changes the link to `evidence/index.md` and at most 3 key screenshots inline
+(`evidence_index.py key <round>/evidence`: failed steps first). The acceptance card later
+says "verify found N, fixed in K rounds" from the rounds' `summary.md` files.

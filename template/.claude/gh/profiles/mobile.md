@@ -56,7 +56,7 @@ Kotlin Multiplatform with shared logic). Then, in this order:
 ## Shape additions
 The same UI additions as `web.md` → *Shape additions*: user flows, the screen list, every
 screen's states (normal, empty, loading, error, no access, **offline**), low-fi HTML wireframes
-in `notes/wireframes/` at a phone size, shown at G1. Plus questions about behaviour:
+in `notes/wireframes/` at a phone size, shown at the plan review. Plus questions about behaviour:
 - what works offline and what the user sees;
 - which permissions the feature needs and what happens when refused;
 - notifications: when, what they say, where a tap leads;
@@ -69,7 +69,7 @@ Design part 1, topic 4:
   Figma through a Figma MCP server when available.
 - **Screens, navigation and deep links** — the navigation graph and each link's parameters.
 - **Clickable prototype** of the key screens with all states (HTML at phone size, or a build
-  in a simulator), in `notes/prototype/`, shown at **G2**; the reference for snapshot
+  in a simulator), in `notes/prototype/`, shown at the **plan review**; the reference for snapshot
   baselines and `ui-reviewer`.
 - **Offline and sync** — the local schema, the sync and conflict rule (ADR), the idempotency
   keys of queued writes.
@@ -107,7 +107,7 @@ with the crashes and errors found in the log. Another driver does the same with 
 screenshot command and the same log sources.
 
 **Snapshot baselines are the exception to "every new test fails first"** (same rule as
-`web.md`): recorded only after the owner approved the screen (G2 prototype or a checkpoint),
+`web.md`): recorded only after the owner approved the screen (the plan review's prototype or an interim demo),
 then guarding against regressions; files under `__Snapshots__/`, `snapshots/`,
 `src/test/snapshots/`, `goldens/` are written by the tool through `make`, and the path guard
 does not count them as new tests.
@@ -121,8 +121,8 @@ does not count them as new tests.
   `.claude/gh/rules/mobile/secure-storage.md`; MobSF static scan.
 - `stages.autotests`: **black-box E2E through the UI** on a simulator/emulator (Maestro by
   default; Detox, XCUITest, Espresso, Patrol), written by `autotest-writer` from the specs.
-  **On by default** for a change that touches this component (lanes S and Q: off; the owner
-  turns it off at G2 or with `project.ui_autotests = off`).
+  **On by default** for a change that touches this component (lanes bug and small: off; the owner
+  turns it off at the start or the plan review or with `project.ui_autotests = off`).
 - `stages.load`: **performance budgets**: cold start time, frame time on the key lists
   (no janky frames above the budget), app download size, memory; measured with XCTest metrics
   / Macrobenchmark / Flutter DevTools on a reference device or emulator.
@@ -142,7 +142,7 @@ links, man-in-the-middle, repackaged apps, old vulnerable versions in the field.
 ## Try it / Demo
 - Demo lines: what a person does in the app and sees (`Demo: open Orders offline → the
   offline banner and the cached list`).
-- "Try it" at G4: how to run it (`make run-ios` / `make run-android`, or `npx expo start`, or
+- "Try it" at acceptance: how to run it (`make run-ios` / `make run-android`, or `npx expo start`, or
   a TestFlight / internal testing build link), the steps of 1–3 key scenarios, plus
   the E2E evidence of the last verify round (the link to its `evidence/index.md`, at most 3
   key screenshots inline), or **screenshots or a short screen recording** of the key

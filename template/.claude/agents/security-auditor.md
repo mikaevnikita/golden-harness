@@ -41,7 +41,7 @@ invariant; XSS where the framework escapes output and no raw-HTML escape hatch i
 secret or weak value in test code or fixtures; a log line with no secret or personal field; a
 missing hardening header the profile does not require; a finding in code the change did not
 touch. Report these with `Severity: low` and `Confidence: low`: `gate-review` keeps them in the
-ledger for the G4 card, and they go to no fp-check and no fix task.
+ledger for the acceptance card, and they go to no fp-check and no fix task.
 
 Write the file named in your brief (`docs/build/<change>/security-auditor-<n>.md`): a compliance
 table, an invariants table, an edge-case table, then one block per candidate, the field names in

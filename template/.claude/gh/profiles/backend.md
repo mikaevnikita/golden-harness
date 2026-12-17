@@ -88,16 +88,16 @@ Design part 1, topic 4 (profile topics), after stack, domain model and interface
    operation on the same rows sees. Then check every **pair** of operations: both take their
    locks, explicit and implicit, in one global order, or the pair can deadlock and the design
    changes (lock the parent first, one statement for all rows, drop the FK lock with a
-   different write order). The table goes on the G2 card as one line per operation. Plan the
+   different write order). The table goes into the plan review as one line per operation. Plan the
    `RT:backend/db-concurrency/no-deadlock` and `parallel-invariants` tests for the **first
    task** that writes shared rows (a spike: they run against the real database before the
-   rest is built, so a wrong lock order is found in hours, not at verify).
+   rest is built, so a wrong lock order is found early, not at verify).
 - **Contract `api/openapi.yaml` (API first)** — design is the only stage that changes it, and
    it is written before any endpoint code: every operation, request and response schema, every
    error status with its body, examples. `make -f .claude/gh/gh.mk gate-contract` validates and lints it
    (before the skeleton exists, validate it with the approved linter directly).
 
-G2 card adds: the ER diagram with one line per schema choice (chosen option, the main
+The plan review adds: the ER diagram with one line per schema choice (chosen option, the main
 rejected alternative and why), and the endpoint list (method, path, success and error
 statuses).
 
@@ -153,7 +153,7 @@ SSRF in outgoing calls.
 ## Try it / Demo
 - Demo lines: an HTTP request and its visible result (`POST /refunds for a paid order → 201,
   the balance goes back up by the amount`).
-- "Try it" at G4: start command (`docker compose up`) and 1–3 `curl` requests with the
+- "Try it" at acceptance: start command (`docker compose up`) and 1–3 `curl` requests with the
   expected answers, from `.claude/gh/PROJECT.md` → *Commands* → local start and example request.
 
 ## Release

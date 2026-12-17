@@ -25,7 +25,7 @@ The profile named in your brief says what the suite is (`.claude/gh/profiles/<pr
    axe violations (service, unless the test lists the error wrongly). Link
    `evidence/index.md` in the report.
 
-**Brief `securitytests`** (the change's owner said yes at G2): the same steps with
+**Brief `securitytests`** (the change's owner said yes at the plan review): the same steps with
 `gate-securitytests`, PROJECT.md *Security tests*, `securitytests/README.md`, the log
 `<round dir>/securitytests.log` and the report `securitytests.md` (no evidence step). Each
 failure is a defence that let an attack through: the surface, the attack (intent, technique),

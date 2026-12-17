@@ -20,7 +20,7 @@ session runs `unlock`:
   and `lock` puts them back. Claude Code reloads settings files while it runs: no restart.
 - it closes itself when the stage changes (`gh_phase.py`, the guard's check after a shell
   command, the session start) or with `lock`.
-The session start prints an open unlock, and the G4 card names it (`status --short`).
+The session start prints an open unlock, and the acceptance card names it (`status --short`).
 A subagent may not run `unlock` or `lock` (the guard refuses the command); the orchestrator
 runs `unlock` only when the owner asked for it in their own words (WORKFLOW.md section 4).
 Standard library only.
@@ -217,7 +217,7 @@ def describe(data):
 
 
 def short(root):
-    """One line for the session start and the G4 card, or None while locked."""
+    """One line for the session start and the acceptance card, or None while locked."""
     data = active(root)
     if data is None:
         return None
@@ -267,7 +267,7 @@ def cmd_unlock(root, args):
     for p in problems:
         print(f"Note: {p}.")
     print(f"It closes when the stage changes, or now with `{SCRIPT} lock`. The session start "
-          "and the G4 card show it.")
+          "and the acceptance card show it.")
     return 0
 
 

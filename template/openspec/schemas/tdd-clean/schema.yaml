@@ -15,10 +15,11 @@ artifacts:
       Write in the documents language (owner.documents in .claude/gh/defaults.ini).
       Explain WHY (the problem, who has it) and WHAT changes in behaviour, not HOW.
       List the capabilities touched: new ones and existing ones from openspec/specs/.
-      Record the lane: S (bugfix / refactor, no behaviour change in specs),
-      Q (quick: a small low-risk change with a time budget), M (feature in an existing
-      system), L (new project or large feature), or a team lane from
+      Record the lane: bug (a fix, perf or refactor, no behaviour change in specs),
+      small (a small low-risk change, 1-3 tasks), medium (a feature in an existing system,
+      3-8 tasks), large (a new project or a large feature, several waves), or a team lane from
       `python3 -I .claude/gh/scripts/gh_quality.py lane list`.
+      Under `## Setup`, the owner's choices on the start screen (| Key | Value | Why |).
       Under `## Components`, name the components the change touches (names from
       .claude/gh/PROJECT.md → Components); a web, mobile or desktop one starts UI E2E tests on.
       No technology names. Use the terms from openspec/glossary.md when it exists.
@@ -26,7 +27,7 @@ artifacts:
 
   - id: acceptance
     generates: acceptance.md
-    description: Acceptance criteria and their checks in plain words, approved by the owner (G1)
+    description: Acceptance criteria and their checks in plain words, shown to the owner at the plan review
     template: acceptance.md
     instruction: |
       Write in the documents language, for a person who does not read specs: no technology,
@@ -36,13 +37,12 @@ artifacts:
       Under each criterion, the checks in plain words, `AC-n.k`, as checkboxes: the normal
       case, the edge cases, the errors (what the user sees, what stays unchanged). `[x]` marks
       a mandatory check: a planned test must prove it. Propose the marks; the owner changes
-      them at G1. Then one line "<N> more technical checks for coverage, no decision needed"
+      them at the plan review. Then one line "<N> more technical checks for coverage, no decision needed"
       (in the documents language) for the checks the builder adds on their own.
       Every criterion is carried by at least one spec scenario (`Criterion: AC-n` under the
       scenario) and every scenario names one; `trace_check.py criteria` checks both ways.
-      End with `## Status` (G1 is recorded there).
-      Below it, only when you decided something without asking (the lane capped the questions,
-      or the owner left it to you), `## Assumed for you`: one line each, "- <assumption> —
+      At the end, only when you decided something without asking (the owner said "enough
+      questions" or left it to you), `## Assumed for you`: one line each, "- <assumption> —
       <why>"; each one is still a criterion or scenario above (`trace_check.py interview`).
     requires:
       - proposal
@@ -110,7 +110,7 @@ artifacts:
       tests.scope, tests.coverage_domain, tests.coverage_other, tests.mutation,
       tests.integration, stages.security, stages.autotests, stages.load. Start from the project
       defaults (.claude/gh/defaults.ini); a value looser than the default gets its reason here
-      and is named to the owner at G2.
+      and is named to the owner at the plan review.
       Build mode: iteratively, at-once or waves (the lane's build_mode recommends one; waves
       needs `Files:` on every task of tasks.md).
     requires:
@@ -119,15 +119,15 @@ artifacts:
 
   - id: plan
     generates: plan.md
-    description: The work plan in plain words, approved with the design (G2)
+    description: The work plan in plain words, shown at the plan review
     template: plan.md
     instruction: |
       Write in the documents language, for a person who does not read code. One row per task
       in build order: the task number (`N.M`, as in tasks.md), what starts working after it
       (what a person can see or try), the tasks it waits for, what can run in parallel with
-      it (the tasks of its wave, `trace_check.py waves`), a rough time. Then the rough total. tasks.md is derived from this plan: the same
+      it (the tasks of its wave, `trace_check.py waves`). No time estimates. tasks.md is derived from this plan: the same
       task numbers, nothing more and nothing less (gate-plan checks both ways).
-      End with `## Status` (G2 is recorded there).
+      End with `## Status` (the plan review's approval is recorded there).
     requires:
       - design
       - test-plan

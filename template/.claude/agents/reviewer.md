@@ -110,7 +110,7 @@ enabled rule pack or a design line says otherwise — then quote that line:
 | The same cause at several places | one finding, the other places as extra locations |
 | Old code the change did not touch | outside the change |
 | A defect that was already in the base, not introduced by the change | goes to `## Pre-existing` (below), never a finding |
-| A different design you would prefer, when the approved one works | the owner approved it at G2 |
+| A different design you would prefer, when the approved one works | the owner approved it at the plan review |
 
 Write the file named in your brief (`docs/build/<change>/review-<n>.md`). Line 1 is the verdict:
 `clean` or `N must-fix` (N = the must-fix blocks below). Then one block per finding, the field
@@ -148,7 +148,7 @@ Confidence: high
 add or change the lines, and the change does not make it reachable in a new way) is not this
 change's finding. List it, last in the report, under one heading `## Pre-existing`, one line
 each: `` - `src/app/old.py:12` — <what is wrong>; <the follow-up in one line> ``. They never
-block, never become a fix task and are not counted in line 1; the G4 card names their count so
+block, never become a fix task and are not counted in line 1; the acceptance card names their count so
 the owner can open a follow-up. No `## F-<k>` block goes under that heading. Leave the section
 out when there is nothing to list.
 

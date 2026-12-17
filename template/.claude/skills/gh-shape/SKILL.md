@@ -1,6 +1,6 @@
 ---
 name: gh-shape
-description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). Then the grill-with-docs interview (the method read from the vendored files) over a tree of the business entities and their lifecycles, with the business edge cases of every requirement (with proposed answers), a second pass over non-functional requirements, technical edge cases, the enabled packs and the profile's additions (rounds with proposed values) until no open question is left and the owner confirms - one round of up to 8 questions in lane Q, the rest assumed and listed in acceptance.md; the lane (S, Q, M, L or the team's own, each with steps, approvals, time and fit) and the main session's context window, proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the owner marks the mandatory ones), delta specs whose scenarios name their criteria, openspec/glossary.md. Ends at G1; the builder check runs beside it.
+description: Stage shape - create a change and work out WHAT and WHY with the owner. The first run in a repository sets OpenSpec and the components up (languages, channel and models are asked by /gh-setup). The start screen: the owner says in a few words what they want; the agent proposes a lane (bug, small, medium, large or the team's own, with its stops and size in plain words) and a setup list with a recommendation each (security check, UI tests through the browser, API autotests, load tests, mutation testing, parallel build, a separate contract and domain review), recorded in proposal.md ## Setup. Then the grill-with-docs interview (the method read from the vendored files) over a tree of the business entities and their lifecycles, with the business edge cases of every requirement (with proposed answers), and a second pass over non-functional requirements, technical edge cases, the enabled packs and the profile's additions; every round offers "Enough questions - decide the rest yourself", and the rest is assumed and listed in acceptance.md. proposal.md, acceptance.md (10-20 acceptance criteria in plain words with their checks, the mandatory ones marked), delta specs whose scenarios name their criteria and openspec/glossary.md are written as the interview goes. Ends with one question, "here is what I understood, right?" (not an approval); after the machine checks the change moves on to design by itself.
 argument-hint: "[optional: what to build, in any words]"
 disable-model-invocation: true
 ---
@@ -15,8 +15,9 @@ Preconditions, by the current stage:
   again what it already answers. The same after a compaction in the middle of the interview.
 - `design`, `design:plan`, `build:*` or `verify` (**T15**, the owner says a requirement is
   wrong or ambiguous, or a criterion or check is): keep the change, `python3 -I .claude/gh/scripts/gh_phase.py set
-  shape --reason "<the owner's words>"` (a hand-written move back is reverted by the guard), fix only the affected criteria, checks and delta specs, then G1 again for
-  what changed. After G1 go back to design (G2 again for what the change touches).
+  shape --reason "<the owner's words>"` (a hand-written move back is reverted by the guard), fix only the affected criteria, checks and delta specs, ask the "right?" question again for
+  what changed (*When the interview ends*), run the checks (*Check, then on to design*), then
+  on to design and the plan review for what the change touches.
 - anything else: stop and say which stage we are in.
 
 Talk in the chat language and write in the documents language (`owner.chat`,
@@ -38,21 +39,31 @@ The owner never has to name the change. Find out what it is about, then name it 
 3. `openspec new change <name> --schema tdd-clean`, then `printf '<name>\n' > .claude/change`,
    `printf '0\n' > .claude/fix-round`, `printf 'shape\n' > .claude/phase`,
    `python3 -I .claude/gh/scripts/suppressions_diff.py snapshot --change <name>` (the base
-   the G2 and G4 cards list new suppressions against).
+   the plan review and the acceptance card list new suppressions against).
 4. **The change's branch** — one branch per change, from start to PR, named the team's way:
    `<branch>` = `python3 -I .claude/gh/scripts/gh_quality.py branch <name>` (`project.branch`,
    `feature/<name>` by default). On the base branch (`project.base`, else `main`): `git switch -c
    <branch> <base>` (uncommitted product edits move along). Already on another branch the owner
    chose: stay on it and say so in one line. Nothing to ask; the workflow's files are not in git
    (`.git/info/exclude`), so every commit on the branch holds only product files.
-5. **The lane and the main session's context window** — asked now, in one `AskUserQuestion`
-   call: the lane sets how deep shape goes (section 3), the window how long this change's
-   session runs before it compacts (section 3, *Context window*).
+5. **The start screen** (section 3): the lane and the main session's context window in one
+   `AskUserQuestion` call, then the setup list in a second one. Nothing else is asked before
+   the interview.
 
 ## 1. Interview: business requirements and business edge cases
 
-A lane with `shape_rounds` 1 (Q) asks sections 1 and 2 together in one round of at most
-`shape_questions` questions (section 3).
+**Every round offers a way out, in every lane.** Each `AskUserQuestion` call of the
+interview ends with one more question, "[Enough] Enough questions — decide the rest
+yourself?", options `Go on asking (Recommended)` / `Enough, decide the rest yourself` (so a call holds at most 3 interview questions). On
+"Enough" you stop asking: every question still open (in this section and the second pass)
+is decided by you, never silently — each a line in `acceptance.md` → `## Assumed for you`
+(section 4), shown in the plan review under *Decided for you*, where the owner may overturn
+any. Then go straight to the "right?" question (*When the interview ends*). There is no cap on
+rounds or questions: the tree and the owner decide when it ends.
+
+**Write as you go.** `proposal.md`, `acceptance.md` and the delta specs are written while the
+interview runs (section 4): after each round, the criteria, checks and scenarios its answers
+settled. The end of the interview only completes them.
 
 Read `.claude/gh/PROJECT.md`, the task, `openspec/glossary.md`, `openspec/adr/`, the living specs
 (`openspec list --specs`, `openspec/specs/`) and the code the change touches. Name the
@@ -123,7 +134,7 @@ Notes go to the change's files, not to
 user of the service can see: rules, limits, who may do what, what the user gets in each case.
 Never ask about tables, columns, the DB schema, indexes, locks, endpoints and their paths,
 headers, status codes, libraries, layers or the code structure: they are decided in `/gh-design`
-(G2), where you propose them yourself. If such a question comes to mind, rephrase it as
+(and shown at the plan review), where you propose them yourself. If such a question comes to mind, rephrase it as
 behaviour ("may two people book the same seat?", not "a unique index on seat_id?"); if it
 cannot be rephrased, write it to `openspec/changes/<name>/notes/for-design.md` and do not ask.
 If the owner volunteers a technical detail, note it there too. Read the code to know what
@@ -166,16 +177,15 @@ Round 2, after "Yes, in parts":
 
 Each accepted case becomes a scenario of that requirement.
 
-**When the interview ends.** Not when you have "enough": when the tree has no open question
-left — every root and branch visited (the second pass included), every fact looked up, the
-last `Open:` of the log `none` — **and the owner confirms**. Put the confirmation as the last
-question of the last call (or one call of its own): "[Covered] That is everything I would
-build from; anything to add before I write the documents?", the 3–5 line summary of what
-you will write in its context, options `Nothing, write them (Recommended)` / `One more topic`.
-A lane that caps the rounds or the questions (`shape_rounds`, `shape_questions`) ends at its
-cap instead: what is still open is not dropped and not decided silently — decide each item
-yourself and list it in `acceptance.md` → `## Assumed for you` (section 4), and the G1
-approval is the confirmation.
+**When the interview ends.** When the tree has no open question left — every root and
+branch visited (the second pass included), every fact looked up, the last `Open:` of the log
+`none` — or the owner chose "Enough" (the rest assumed, above). Then finish the documents
+(section 4) and ask one question of its own: "[Right] Here is what I understood. Right?",
+with a 3–5 line summary of what will be built in its context (what the user can do, the main
+rules, what is out of scope, how many things were assumed for you), options `Yes, go on
+(Recommended)` / `Not quite` (the owner says what under Other or in the next answer). It is
+not an approval: the owner approves the plan once, at the plan review. "Not quite" → fix the
+documents, then ask again. "Yes" → the checks (*Check, then on to design*).
 
 ## 2. Second pass: non-functional requirements, technical edge cases, packs and profile (mandatory)
 
@@ -254,90 +264,108 @@ From the answers of the second pass, for each touched component, still WHAT and 
 - **UI components** (`web`, `mobile`, `desktop`): **low-fi wireframes**, one plain HTML file
   per screen in
   `openspec/changes/<name>/notes/wireframes/<screen>.html` (boxes, labels, real text, every
-  state reachable). They are shown at G1 with the specs. A wireframe shows what is on the
+  state reachable). They are shown at the plan review with the specs. A wireframe shows what is on the
   screen and what the user can do, never a visual design or a technology.
 - **game**: a short game design document in `openspec/changes/<name>/notes/gdd.md` (the core
   loop, the goal, controls, what the player sees and feels, win and lose) — the first change
   writes it, later changes amend it. Game feel that needs playing is marked for the playtest
   checkpoint.
 
-## 3. Lane
+## 3. Start screen: lane and setup
 
-Asked in *Start*, step 5, before the interview: the lane decides how many rounds of questions
-shape has and how many scenarios the specs may hold. `python3 -I .claude/gh/scripts/gh_quality.py
-lane list` prints every lane — the built-in S, Q, M, L from `.claude/gh/lanes.ini` and the
-team's own from `defaults.ini` — with its steps, approvals, rough time and when it fits.
+Asked in *Start*, step 5, before the interview. The owner has said in a few words what they
+want (step 1); you propose how much ceremony the change gets and what is checked. No
+threshold is asked here: the thresholds come from the project defaults and the lane, and the
+plan review shows them.
 
-One `AskUserQuestion`, one option per lane (S only when the request may be a bug), your
-recommendation first and marked " (Recommended)". Each option's description says, in plain
-words, what the owner gets: the steps in one line, the number of approvals, the rough time,
-when it fits, and what is lighter (Q: one round of up to 8 questions, the rest assumed
-for you and listed for G1, at most 8 scenarios, no builder
-check, verify only checks every scenario has a test; no mutation, security, UI E2E or load
-tests to start with; S also starts without UI E2E). When the change touches a UI component,
-the M and L options say "UI E2E tests on: a test per scenario that clicks through the app and
-keeps a screenshot of every step". The question itself names the **reason for the recommendation from the task**:
-- a time budget in the task or the request ("in an hour", "by tonight", "quick") → **Q**,
-  unless the change touches money, access or personal data (then M, and say why Q does not fit);
-- a defect or a refactor without behaviour change → **S**: stop and suggest `/gh-fix` instead;
-- new or changed behaviour in an existing system → **M**;
-- a new project or a large feature → **L**;
-- a team lane whose *fits* matches the task better → that lane.
-
-**Context window**, the second question of the same call: "Context window of the main
-session". Read the current one first (`python3 -I .claude/gh/scripts/gh_models.py show`, line
-`window main = <v>`). Options **200k**, **400k**, **1m** in this order (the current value,
-when it is none of them, as a fourth option); the current one marked " (current)" in its
-label (no "Recommended" here: it is the owner's call). The question says in one line why it matters: a bigger window
-means fewer compactions, but the model's attention spreads and every turn costs more. Another
-value comes through "Other" (100k to 1m). When the answer differs from the current one:
-`python3 -I .claude/gh/scripts/gh_models.py window main <v>` (it writes `autoCompactWindow`
-into `.claude/settings.local.json`; Claude Code reloads it, no restart; agents above it run at
-it). The agents' windows are not asked here (`/gh-setup`, `gh_models.py window`).
+**First call: the lane and the context window.** `python3 -I .claude/gh/scripts/gh_quality.py
+lane list` prints every lane: the built-in `bug`, `small`, `medium` and `large` from
+`.claude/gh/lanes.ini` and the team's own from `defaults.ini`, each with its summary, size,
+steps and when it fits. One `AskUserQuestion` call, two questions:
+- **Lane**: one option per lane (`bug` only when the request may be a defect), your
+  recommendation first and marked " (Recommended)". Each option's description says in plain
+  words what the owner gets: the stops (the plan review and acceptance; `large` adds an
+  interim demo, which approves nothing), the size (`small` 1-3 tasks, `medium` 3-8, `large` 8
+  or more in several waves) and what is lighter (`small`: no builder check, and a fast verify
+  that checks every scenario has a test and the planned tests ran and passed). Never a time.
+  The question names the reason for the recommendation, from the task:
+  - a defect, a slow thing or a refactor without behaviour change → `bug`: stop and suggest
+    `/gh-fix` instead;
+  - a small, low-risk feature or tweak → `small`, unless it touches money, access or personal
+    data (then `medium`, and say why `small` does not fit);
+  - new or changed behaviour in an existing system → `medium`;
+  - a new project or a large feature → `large`;
+  - a team lane whose *fits* matches the task better → that lane.
+- **Context window of the main session.** Read the current one first (`python3 -I
+  .claude/gh/scripts/gh_models.py show`, line `window main = <v>`). Options **200k**, **400k**,
+  **1m** in this order (the current value, when it is none of them, as a fourth option); the
+  current one marked " (current)" in its label (no "Recommended" here: it is the owner's
+  call). One line says why it matters: a bigger window means fewer compactions, but the
+  model's attention spreads and every turn costs more. Another value comes through "Other"
+  (100k to 1m). When the answer differs from the current one: `python3 -I
+  .claude/gh/scripts/gh_models.py window main <v>` (it writes `autoCompactWindow` into
+  `.claude/settings.local.json`; Claude Code reloads it, no restart; agents above it run at
+  it). The agents' windows are not asked here (`/gh-setup`, `gh_models.py window`).
 
 After the answer: `python3 -I .claude/gh/scripts/gh_quality.py lane set <lane> "<one line why>"`
-once `proposal.md` exists (write it with that line otherwise). The lane's shape depth from now
-on: `lane get shape_rounds` (0 = the full interview and second pass, until the tree is
-empty; 1 = the business questions, the business edge cases and the non-functional values
-together in **one** round) and `lane get shape_questions` (0 = no limit; Q: 8, sent as two
-`AskUserQuestion` calls of up to 4 — the first with the roots that decide the most, the
-second with what their answers opened, the edge cases and the non-functional values that
-matter most; every question still independent within its call). What the capped round leaves
-unasked is decided by you, never silently: each item a line in `acceptance.md` → `## Assumed
-for you` (section 4), counted on the G1 card; G1 approval covers them, and the owner may
-overturn any. And `lane get scenario_budget` (0 = no limit; else at most that many
-scenarios in the delta specs: merge or move the rest under `## Not needed` with the reason;
-`trace_check.py criteria` fails over the budget — cut scenarios, or propose lane M to the
-owner and `lane set M` after the answer). Q still writes `acceptance.md` and passes
-`trace_check.py criteria`.
+once `proposal.md` exists (write it with that line otherwise).
 
-**Own lane.** When the owner asks for a lane of their own ("like Q but with security"),
-`python3 -I .claude/gh/scripts/gh_quality.py lane define <name> from=<S|Q|M|L> key=value…`
-saves it in `defaults.ini` and it is offered from then on. It never drops the irremovable
-minimum (G1, G4, a failing test first, gate-task, one review pass, the branch check before
-the PR): the command refuses and says which step; tell the owner in one line why it stays.
-If the interview shows the lane is wrong (a Q task turns out to move money), propose the
-right one with the reason and `lane set` it after the answer.
+**Second call: the setup.** Its recommendations depend on the lane, so it comes after the
+answer. Two questions with `multiSelect`: **Checks** (the first four items below) and **How
+it is built** (the last three). Each item is an option; its label ends with " (Recommended)"
+when you recommend it on, and its description says in one line what it gives and why you
+recommend it or not. Show only the items that fit the touched components.
+
+| Item | Key it sets | Recommend on when |
+|---|---|---|
+| Security check | `stages.security` | the lane starts it on (`large`), or the change touches money, access, personal data or outside input; a fintech or crypto pack keeps it on (say so) |
+| UI tests through the browser | `stages.autotests` | a `web`, `mobile` or `desktop` component is touched (on by default there, unless `project.ui_autotests = off`) |
+| API autotests | `stages.autotests` | a backend or worker component with an API, in `medium` and `large` |
+| Load tests | `stages.load` | the task names a load or speed number, or the lane is `large` |
+| Mutation testing | `tests.mutation` | the domain holds business rules; off in `small` |
+| Parallel build | `build.mode` | `medium` and `large` (on by default there), unless the work is one thread |
+| Approve the API contract and domain model separately? | `review.contract` | a public API is added or changed, or business rules about money or access |
+
+Write the answers into `proposal.md` → `## Setup`, a table `| Key | Value | Why |` with
+exactly these keys, one row each: `stages.security`, `stages.autotests` (`yes` when either
+autotest item is picked), `stages.load` (`yes` / `no`), `tests.mutation` (off = `0`, on =
+the project default from `gh_quality.py get tests.mutation`), `build.mode` (on = `waves`,
+off = the lane's `build_mode`, or `iteratively` when that is `waves`), `review.contract`
+(`yes` / `no`). *Why* is the owner's choice or your reason in a few words. These rows are the
+change's first Quality decisions: `gh_quality.py table --change <name>` starts from them, and
+the plan review shows them again. `gh_quality.py check --change <name>` fails on an unknown
+key or value there.
+
+**Own lane.** When the owner wants this choice as a lane of their own ("like small but with
+security"), `python3 -I .claude/gh/scripts/gh_quality.py lane define <name> from=<lane>
+key=value…` saves it in `defaults.ini` and it is offered from then on. It never drops the
+irremovable minimum (the plan review, acceptance, a failing test first, gate-task, one review
+pass, the branch check before the PR): the command refuses and says which step; tell the
+owner in one line why it stays. If the interview shows the lane is wrong (a `small` task
+turns out to move money), propose the right one with the reason and `lane set` it after the
+answer. Older changes keep working: the lane letters S, Q, M and L read as `bug`, `small`,
+`medium` and `large`.
 
 ## 4. Write
 
-For each artifact, get its instructions and template with
+Written as the interview goes (section 1) and completed when it ends. For each artifact,
+get its instructions and template with
 `openspec instructions <artifact> --change <name> --json` and follow them (context and rules
 are constraints, not text to copy). In the documents language:
 
 - `proposal.md` — why (with a `Ticket:` line when the owner named an issue link; ask once if
-  the request reads like a ticket), what changes, capabilities (new and modified), **Lane**,
+  the request reads like a ticket), what changes, capabilities (new and modified), **Lane**, **Setup** (section 3),
   **Components** (the names from `.claude/gh/PROJECT.md` → *Components* the change touches, one
   line each; a `web`, `mobile` or `desktop` one starts the change with UI E2E tests on),
   impact, `## Not needed`.
-- `acceptance.md` — **what the owner approves at G1**, for a reader who does not read specs:
+- `acceptance.md` — **what the owner reads at the plan review**, for a reader who does not read specs:
   10–20 criteria `AC-n`, numbered across the change and grouped under one heading per thing
   the user does ("Pay an invoice", "See the history"); each criterion one line and an example
   with real values. Under each, its checks `AC-n.k` in plain words as checkboxes: the normal
   case, the edge cases, the errors (what the user sees, what stays unchanged). Mark `[x]` the
   checks you recommend as mandatory (a planned test must prove each; the business edge cases
   the owner settled in the interview, money, access and data loss always), `[ ]` the rest;
-  the owner changes the marks at G1. Close each criterion with one line "<N> more technical
+  the owner changes the marks at the plan review. Close each criterion with one line "<N> more technical
   checks for coverage, no decision needed" in the documents language. Fewer than 10 criteria
   is fine for a small change; more than 20 means the change should be split (step 2 of
   *Start*). Example:
@@ -356,7 +384,7 @@ are constraints, not text to copy). In the documents language:
   each with why or where it goes ("- Refunds in a second currency: a later change"), from the
   interview's "not now" answers and the obvious neighbours of the change the owner might
   assume are in; `- none` when nothing near it is left out. The owner sees the edge of the
-  change at G1, and a later "but I thought it also…" has a line to point at.
+  change at the plan review, and a later "but I thought it also…" has a line to point at.
 - `specs/<capability>/spec.md` — a new capability starts with `## Purpose`; then delta
   sections; every requirement SHALL/MUST with its scenarios WHEN/THEN. **The scenarios make
   the criteria exact**: the normal case, every accepted business edge case, every
@@ -367,9 +395,8 @@ are constraints, not text to copy). In the documents language:
   names. In a Russian spec the headings, SHALL / MUST and **WHEN** / **THEN** / **AND** stay
   English ("Система SHALL …"); the capability directory is English kebab-case; requirement and
   scenario names are short English phrases (they give the IDs); the text under them is in the documents language.
-- `## Assumed for you` in `acceptance.md` (last section, after `## Status`) — what you
-  decided without asking, because a lane's cap ended the interview or the owner left it to
-  you ("you decide"): one line each, `- <the assumption, in behaviour words> — <why: the task,
+- `## Assumed for you` in `acceptance.md` (last section) — what you decided without asking,
+  because the owner chose "Enough questions" or left it to you ("you decide"): one line each, `- <the assumption, in behaviour words> — <why: the task,
   the domain, what is typical>`, e.g. `- A refund of 0 is refused as invalid — nothing to pay
   back; usual for payment systems`. Each assumption that sets behaviour still becomes a
   criterion or scenario like any answer; the section only says it was not asked. No `AC-n`
@@ -379,15 +406,16 @@ are constraints, not text to copy). In the documents language:
 - `openspec/glossary.md` — only when the interview settled a domain term that is ambiguous or
   means something special here (created with the first such term); ordinary words stay out.
 
-## Check, then G1
+## Check, then on to design
 
+When the owner says the summary is right, run the machine checks. They decide; the owner is
+not asked again.
 - `openspec validate <name> --strict` passes; `python3 -I .claude/gh/scripts/trace_check.py ids --change
   <name>` lists the scenario IDs (each requirement has one or more) and reports no name
   without an ID.
 - `python3 -I .claude/gh/scripts/trace_check.py criteria --change <name>` passes: every
-  scenario names a criterion, every criterion has a scenario and at least one check,
-  `## Out of scope` is filled (lines, or `- none`), and the scenarios fit the lane's
-  `scenario_budget`.
+  scenario names a criterion, every criterion has a scenario and at least one check, and
+  `## Out of scope` is filled (lines, or `- none`).
 - Every new capability has a `## Purpose` of at least 50 characters (strict validation of
   the living spec rejects a missing or shorter one after archive).
 - `python3 -I .claude/gh/scripts/trace_check.py interview --change <name>` passes: every
@@ -401,57 +429,29 @@ are constraints, not text to copy). In the documents language:
 - `python3 -I .claude/gh/scripts/spec_lint.py --change <name>` — advisory, never blocks:
   vague words in requirements and scenarios (lists in `.claude/gh/spec-lint/`, one per
   language) and scenarios of one requirement with the same GIVEN/WHEN but another THEN. Fix
-  what you can; its summary line (`spec lint: N warnings (log: …)`) goes on the card.
+  what you can; its summary line (`spec lint: N warnings (log: …)`) goes to the plan review.
 
-**G1** — the owner approves the criteria and their checks. The main document is
-`acceptance.md`; `proposal.md`, the delta specs, `openspec/glossary.md` and, for UI
-components, the wireframes (`notes/wireframes/*.html`; in `terminal` the card lists them with
-`open <path>`) are behind it. Card: lane, the number of criteria and of mandatory checks per
-user action, what is out of scope (the lines of `## Out of scope`, or "nothing left out"), the non-functional requirements with their numbers and the ones marked not
-needed, open risks, the rulings made so far, the assumptions as one line with a link
-("Assumed for you: 5, see acceptance.md#assumed-for-you — approving G1 accepts them; say which
-to change"; no line when there are none); the `spec lint` summary line with its log path
-(only when it warns); for a change touching a UI component one line
-"UI E2E tests: on" (or "off: lane S / Q" or "off: turned off for the project"; settled at G2);
-the decision "the mandatory checks as marked / change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
-**before** the builder check, so the owner reads while it runs.
+A failed check is fixed in shape first (a question to the owner only when the fix changes
+what gets built). The builder check (`plan-checker`) does not run here: it runs once, right
+before the plan review, in the lanes that have it.
 
-**Builder check, beside G1** (unless the change's lane turns it off: `python3 -I
-.claude/gh/scripts/gh_quality.py lane get plan_checker` prints `off`; then the card says
-nothing about it). Right after the card is
-sent, start the `plan-checker` agent in the background with the change name, and say in plain
-words on the card what runs, for example: "A second agent reads the same documents as a
-developer who has to build from them and cannot ask us anything, and checks that every
-criterion and its scenarios say the same thing. Its few questions for you join this approval
-in a minute or two; nothing to answer before." When it returns, sort its questions:
-- **already answered** by the interview or the project → write the answer into the spec,
-  `acceptance.md` or the proposal;
-- **minor** — a sensible builder could settle it without changing what gets built → settle it
-  yourself, write it in, and add it to `notes/rulings.md` (see `/gh-build`, *Rulings*);
-- **the owner's** — only the owner can answer, and the answer changes what gets built.
-The owner's pile joins **the same G1 round**: append it to `acceptance.md` under `## Questions`
-(`:::question` blocks in `plannotator`), and ask it in the gate's own call — the
-`AskUserQuestion` of the approval in `terminal` (the questions first, "Approve G1?" last), the
-gate session of `acceptance.md` in `plannotator` (open it once the check is back). There is no
-separate round of questions; `nothing important left` → the approval alone. Rerun `criteria`
-and `interview` after any edit.
+**Drafts while the interview runs** (WORKFLOW.md rule 9). Once the business section is
+settled (the roots and their edge cases), start the `planner` agent with
+`run_in_background`, brief `drafts`: the change name, and that it writes **only**
+`openspec/changes/<name>/notes/drafts/` (the stage is still `shape`, so `design.md` and
+`test-plan.md` stay closed): `design.md` — part 1 of `/gh-design` as far as it does not need
+the stack (domain model, interfaces in plain terms, the profile topics that do not depend on
+a technology, observability, rollout, threats), with the decisions marked as
+recommendations; `test-plan.md` — one row per check of `acceptance.md` written so far
+(mandatory and the technical ones the criteria count), its scenario and the level, without
+commands. Every lane gets the drafts. Say it in one plain line ("Meanwhile an agent drafts the
+design and the test plan from what is settled; an answer that changes them updates or
+discards them"). It hands back a few lines; do not read the drafts now. When a later answer
+changes what a draft rests on (a criterion or a mandatory check added, removed or changed;
+the scope or the lane), delete the affected draft and say so in one line.
 
-**Drafts while the owner reads** (WORKFLOW.md rule 9). In the same message as `plan-checker`,
-start the `planner` agent with `run_in_background`, brief `drafts`: the change name, and that
-it writes **only** `openspec/changes/<name>/notes/drafts/` (the stage is still `shape`, so
-`design.md` and `test-plan.md` stay closed): `design.md` — part 1 of `/gh-design` as far as it
-does not need the stack (domain model, interfaces in plain terms, the profile topics that do
-not depend on a technology, observability, rollout, threats), with the decisions marked as
-recommendations; `test-plan.md` — one row per check of `acceptance.md` (mandatory and the
-technical ones the criteria count), its scenario and the level, without commands. Lane Q
-(`plan_checker = off`) still gets the drafts. Say it on the card in one plain line ("Meanwhile
-an agent drafts the design and the test plan from these checks; a change you make here
-updates or discards them"). It hands back a few lines; do not read the drafts now.
-
-After approval: write the answers in (and remove `## Questions`), the final check marks,
-`Status: accepted by owner, <date>, G1` in `## Status` of `acceptance.md`,
-`printf 'design\n' > .claude/phase`, next command `/gh-design`. If the owner's answers
-changed what the drafts rest on (a criterion or a mandatory check added, removed or changed;
-the scope or the lane), delete `notes/drafts/` or the affected draft and say so on the
-closing card ("the design draft was discarded: the scope changed"); otherwise the card says
-they are kept for `/gh-design`.
+**On to design.** When the checks pass: `printf 'design\n' > .claude/phase`, and go on with
+the steps of `/gh-design` (`.claude/skills/gh-design/SKILL.md`) in the same session, without a question. Tell the owner in one or two lines:
+the lane, the number of criteria and of mandatory checks, the assumptions as one line with a
+link ("Assumed for you: 5, see acceptance.md#assumed-for-you; the plan review lists them"),
+and that the next stop is the plan review. `/gh-design` folds the drafts in.

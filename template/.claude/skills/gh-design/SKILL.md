@@ -1,29 +1,34 @@
 ---
 name: gh-design
-description: Stage design - HOW the change is built, HOW it is checked and in what order. Part 1, architecture (the stack per component in the first change, domain model, interfaces with signatures, the topics of each touched component's profile - e.g. database schema, transactions and the OpenAPI contract for backend, design system and a clickable prototype for UI - observability, rollout, threats and ADRs), no gate of its own. Then, once per repository, the green skeleton. Part 2, the plan (the quality decisions - required tests, thresholds, mutation, security / autotests / load stages, TDD cycle - the test plan built from the approved checks, plan.md with order, parallel work and time, tasks derived from it, build mode). One approval for both, G2; the first change's decisions become the project defaults.
+description: Stage design - HOW the change is built, HOW it is checked and in what order. Part 1, architecture (the stack per component in the first change, domain model, interfaces with signatures, the topics of each touched component's profile - e.g. database schema, transactions and the OpenAPI contract for backend, design system and a clickable prototype for UI - observability, rollout, threats and ADRs), no gate of its own. Then, once per repository, the green skeleton. Part 2, the plan (the quality decisions - required tests, thresholds, mutation, security / autotests / load stages, TDD cycle - the test plan built from the approved checks, plan.md with order and parallel work, tasks derived from it, build mode). No stop on the way: one owner stop at the end, the plan review over one document, review.md; then, when chosen at the start, the contract and domain review. The first change's decisions become the project defaults.
 disable-model-invocation: true
 ---
 
 Preconditions, by the current stage:
-- `design` with an active change whose `acceptance.md` is accepted (G1): part 1.
+- `design` with an active change that shape handed over (its machine checks passed): part 1.
 - `design:skeleton`: the skeleton is being built or checked — start `skeleton-builder` again
   with the brief "resume" (*Skeleton* below; it reads what is already built).
 - `design:plan`: part 2.
 - `build:*` (**T14**, the owner agreed to a change of the design):
   - an interface, the database schema or the contract must change → `python3 -I
-    .claude/gh/scripts/gh_phase.py set design --reason "<the owner's words>"`, change only what is needed, then `design:plan` for what it touches, G2
-    for the changed part, then back to `build:scaffold`;
+    .claude/gh/scripts/gh_phase.py set design --reason "<the owner's words>"`, change only what is needed, then `design:plan` for what it touches,
+    a short plan review of the changed part, then back to `build:scaffold`;
   - only the test plan, the work plan, a stage, a threshold or the TDD cycle → `python3 -I
-    .claude/gh/scripts/gh_phase.py set design:plan --reason "<the owner's words>"`, G2 for the changed part, then back to `build:red`.
+    .claude/gh/scripts/gh_phase.py set design:plan --reason "<the owner's words>"`, a short plan review of the changed part, then back to `build:red`.
   Uncheck the tasks the change reopens.
 - anything else: stop and say which stage we are in.
 
-**Drafts from shape.** `/gh-shape` started a draft of part 1 and of the test plan while the
-owner read G1 (`notes/drafts/design.md`, `notes/drafts/test-plan.md`; session start names
-them). Start part 1 from the design draft: check every line against the approved
-`acceptance.md` and specs, keep what holds, and write `design.md` yourself; the test-plan
-draft goes to the `planner` in part 2. A draft whose basis G1 changed was already discarded;
-if one still disagrees with the approved checks, delete it rather than patch it.
+**Drafts from shape.** When shape left drafts (`notes/drafts/design.md`,
+`notes/drafts/test-plan.md`; session start names them), start part 1 from the design draft:
+check every line against `acceptance.md` and the specs, keep what holds, and write
+`design.md` yourself; the test-plan draft goes to the `planner` in part 2. A draft that
+disagrees with the criteria is deleted, not patched.
+
+**No stop until the plan review.** Shape ended with the owner's "right?" and its machine
+checks; design and planning run through. Ask the owner on the way only for a real trade-off:
+the stack, a new library or tool (WORKFLOW.md rule 5), or a choice that blocks the rest with
+no confident recommendation. Everything else is decided with a recommendation and shown at
+the plan review.
 
 **First, in part 1:** if shape left `notes/packs.md`, move its lines into `.claude/gh/PROJECT.md`
 (*Rule packs* import lines, *Security kits*, kit sources in *Approved stack*) and run
@@ -39,13 +44,13 @@ vocabulary for modules, interfaces, depth and seams (a reference, not a session)
 documents language; code names, the contract and scenario IDs stay English. Get each
 artifact's instructions with `openspec instructions <artifact> --change <name> --json`.
 
-## Part 1 — architecture (no gate of its own; its decisions go to G2)
+## Part 1 — architecture (no stop; its decisions go to the plan review)
 
 The stack (topic 1) is chosen **first, with the owner, interactively**: everything after it is
 written in the chosen language. Every other topic you work out yourself, with a
 recommendation and the main alternative; skip what the change does not touch. Ask the owner
 during the other topics only when a choice blocks the rest and you have no confident
-recommendation (a new technology always counts). Everything else goes to the G2 card.
+recommendation (a new technology always counts). Everything else goes to the plan review.
 
 1. **Stack** — only while the skeleton is not built (the first change, `Skeleton: not built
    yet` or `not adopted yet` at session start), or when the change needs a new technology. Write the options to
@@ -74,7 +79,7 @@ recommendation (a new technology always counts). Everything else goes to the G2 
      round: ADR `openspec/adr/0001-stack.md` (per slice: the choice, the alternatives
      considered, why; link `notes/stack-options.md`); the rows of *Approved stack* in
      `.claude/gh/PROJECT.md` (owner, date) are written right after the last answer: the answers
-     are the owner's approval, and the skeleton is built from them before G2. Tools only some
+     are the owner's approval, and the skeleton is built from them before the plan review. Tools only some
      stages need (mutation, autotests, load) are proposed in part 2, when the stages are
      decided.
    - **Then start the skeleton at once, in the background** (only while it is not built): the
@@ -109,7 +114,7 @@ recommendation (a new technology always counts). Everything else goes to the G2 
    what is logged (metadata only, or masked text with a retention period); how it is tested
    (the fake model client, recorded answers, the injection fixture). The packs' rules are the
    checklist (`.claude/gh/rules/llm-app/`). The model choice and the fallback are one line
-   each on the G2 card.
+   each in the plan review.
 5. **Observability** — from the observability requirements of the specs,
    `.claude/gh/rules/common/observability.md` (when enabled) and the profile's *Observability*: the log
    format and the fields of every line (time, level, request or job or session id,
@@ -144,7 +149,7 @@ recommendation (a new technology always counts). Everything else goes to the G2 
    (precedence domain > profile > common; the ADR states both rules in its own words and the
    one we follow). **ADRs go to colleagues in the PR, so write them for the team:** "we"
    decided, and why, in the product's terms. Never the words of the workflow: no owner,
-   agent, gate (G1, G2, ...), rule pack, `RT:` ID, ruling, `suppressions.txt`, `.claude/`
+   agent, gate or stop name (plan review, acceptance, ...), rule pack, `RT:` ID, ruling, `suppressions.txt`, `.claude/`
    path or change folder (`make -f .claude/gh/gh.mk gate-traces` catches them). A lint exception
    says which rule, where, and why the code is right as it is. **With a
    `domain/fintech` or `domain/crypto` pack enabled, the first change writes the full threat
@@ -179,31 +184,32 @@ baseline) as the guide says, and continue it (`SendMessage`) with the answers. T
 `printf 'design:plan\n' > .claude/phase`. The main session builds the skeleton itself only
 when the subagent cannot run (the guard allows both).
 
-The design's decisions are asked at G2, with the plan (*G2* below). A G2 answer that changes
-the design → `printf 'design\n' > .claude/phase`, change only that part (and its ADR), back
-to `design:plan`, adjust the plan, then the card again with only what changed; an answer that
-changes the layout or the commands reopens `design:skeleton` for that part.
+The design's decisions are shown at the plan review, with the plan (*Plan review* below). A
+comment there that changes the design is applied as *After the owner's comments* says; one
+that changes the layout or the commands reopens `design:skeleton` for that part.
 
-## Part 2 — how it is checked, and the plan (ends at G2)
+## Part 2 — how it is checked, and the plan (ends at the plan review)
 
 **Written by the `planner` subagent**, so the main session keeps its context for the gate.
 Start it with the change name (paths, not content; name `notes/drafts/test-plan.md` when
 shape left one, its starting point); it follows this section from *Quality
-decisions* to *Check, then G2*, writes `test-plan.md`, `plan.md` and `tasks.md`, runs
-`gate-plan` and hands back about 15 lines (gate line, counts, the quality values with the
-looser ones named, the decisions for the owner). Build the G2 card from that summary and
-`plan.md`; read `test-plan.md` only in parts, for what the card needs. The main session writes
-the plan itself only when the subagent cannot run (the guard allows both).
+decisions* to *review.md*, writes `test-plan.md`, `plan.md` and `tasks.md`, runs `gate-plan`
+and hands back about 15 lines (gate line, counts, the quality values with the looser ones
+named, the decisions for the owner). When the lane has the builder check, that is the end of
+its first pass: continue it after the check with what to fix and what goes to the owner, and
+it assembles review.md. Without the check it assembles review.md in the same pass. The main session writes the plan itself only
+when the subagent cannot run (the guard allows both).
 
 ### Quality decisions
 
 All decisions about checking are made here, before any code. **First change** (the session
 start says `built-in defaults`): propose each value from the project and its risk; the
-values the lane starts with (the rows `table --change <name>` marks `lane <X> starting value`)
-stay unless the risk says otherwise.
+values the lane and the start screen set (the rows `table --change <name>` marks as the lane's
+starting value or `chosen at the start`, from `proposal.md` → `## Setup`) stay unless the risk
+says otherwise.
 **Later changes**: propose the project defaults (`python3 -I .claude/gh/scripts/gh_quality.py table
---change <name>`: the lane's starting values replace them, e.g. lane Q starts with mutation 0
-and no security, autotests or load; a fintech or crypto pack keeps security on; a change that
+--change <name>`: the lane's starting values and the start screen's choices replace them,
+e.g. the small lane starts with mutation 0 and no security, autotests or load; a fintech or crypto pack keeps security on; a change that
 touches a `web`, `mobile` or `desktop` component starts with `stages.autotests = yes`, marked
 `UI E2E`, unless its lane sets it or the owner turned it off with `project.ui_autotests`)
 and change a value only for a reason this change gives. Write them into `test-plan.md` →
@@ -212,8 +218,8 @@ profile; **what each one means for a component is in its profile** (*Quality key
 e.g. `stages.autotests` is E2E through the UI for `web`, `stages.load` is the performance
 budgets for UI, game and smart-contract components. When the change touches several
 components, *Why* names what the value means for each. When the stack's runner cannot write
-a JUnit report (skeleton or adoption said so), G2 asks the owner to accept that: the yes is
-`- none: <reason>` under `## Test results`, and the cards say "not checked" for test runs.
+a JUnit report (skeleton or adoption said so), the plan review asks the owner to accept that: the yes is
+`- none: <reason>` under `## Test results`, and the acceptance card says "not checked" for test runs.
 
 | Key | Values | What it decides |
 |---|---|---|
@@ -223,28 +229,28 @@ a JUnit report (skeleton or adoption said so), G2 asks the owner to accept that:
 | `tests.coverage_other` | % | line coverage of the rest; 0 = not enforced (80 is usual with scope `all`) |
 | `tests.mutation` | % | mutation score of the domain; finds tests that run code without checking it, costs minutes per run; 0 = off |
 | `stages.security` | yes / no | the security review in build; yes for money, auth, personal data, input from outside — say which requirement or threat makes it yes |
-| `stages.autotests` | yes / no | black-box tests of the running service through its API, or E2E through the UI for a UI component (on by default there: a test per scenario with a screenshot per step and runtime-health checks; a `no` is a note on the G2 card); no for a library or CLI |
+| `stages.autotests` | yes / no | black-box tests of the running service through its API, or E2E through the UI for a UI component (on by default there: a test per scenario with a screenshot per step and runtime-health checks; a `no` is a note in the plan review); no for a library or CLI |
 | `stages.load` | yes / no | load tests against several instances; yes only when an NFR has numbers to check |
 | `process.tdd_cycle` | task / test | tests are always written first; **task**: all tests of a task, then the code; **test**: one test, then its code, then the next — strictest, catches code nobody asked for early, noticeably slower; the guard enforces it |
 
 A value looser than the project default (lower threshold, a stage turned off, `test` → `task`)
-is the owner's decision at G2: say it plainly on the card. `make -f .claude/gh/gh.mk gate-quality` prints
+is the owner's decision at the plan review: say it plainly there. `make -f .claude/gh/gh.mk gate-quality` prints
 such values as notes. Stricter values need no special mention.
 
 Recommendations that follow from the enabled packs:
 - a `domain/fintech` or `domain/crypto` pack is enabled → `stages.security = yes`, always
   (`make -f .claude/gh/gh.mk gate-quality` fails otherwise);
 - a `domain/fintech` pack → recommend `tests.mutation` 80 (money rules are where a surviving
-  mutant costs most); a lower value is the owner's call, named on the card;
+  mutant costs most); a lower value is the owner's call, named in the plan review;
 - an `llm-app/` pack → recommend `stages.security = yes` (untrusted text reaches the model)
-  and, if not listed yet, the `llm` security kit; `no` is the owner's call, named on the card.
+  and, if not listed yet, the `llm` security kit; `no` is the owner's call, named in the plan review.
   No stage is forced;
-- the `llm` kit or an `llm-app/` pack is on (and the lane has G2) → ask the owner **separately**
+- the `llm` kit or an `llm-app/` pack is on (and the lane has a design step) → ask the owner **separately**
   whether this change gets **security tests** (prompt-injection regression tests against the
   app started locally, `securitytest-writer`, `.claude/gh/security-kits.md` → *Security
   tests*). Off by default and never a lane's or the project's value: recommend yes only for a
   reason the change gives (a new input surface that reaches the model, a tool the model can
-  call). Before G2 the plan says `Decision: no — off by default, asked at G2`; the answer goes to `test-plan.md` → `## Security tests` as `Decision: yes — <the
+  call). Until the plan review the plan says `Decision: no — off by default, asked at the plan review`; the answer goes to `test-plan.md` → `## Security tests` as `Decision: yes — <the
   owner's words>` or `Decision: no — <the owner's words>`; `gate-plan` fails while it is
   missing, has no words, or says yes with no kit or pack on. Without the yes the guard refuses
   `securitytests/`;
@@ -253,7 +259,7 @@ Recommendations that follow from the enabled packs:
 
 When a stage is turned on that needs a tool the stack does not have yet (a mutation tool, an
 autotest runner, a load tool), propose it here (WORKFLOW.md rule 5) and add its `make` target
-and *Approved stack* row after G2.
+and *Approved stack* row after the plan review.
 
 ### Test plan and tasks
 
@@ -267,11 +273,13 @@ and *Approved stack* row after G2.
   minimal tests per scenario ID at the lowest level that proves it, the
   mandatory groups (integration tests only when `tests.integration = yes`; unit tests of every
   module when `tests.scope = all`; the contract tests that check every response against
-  `api/openapi.yaml`), `## Quality decisions` (above), and `## Build mode` (recommend
-  iteratively — always for a lane whose steps have `C1` (`lane get steps`; lane L), which then gets checkpoint C1 after the first task (in waves: after the first wave); at-once
-  suits a small change with stable interfaces; waves suits many tasks that touch different
-  files — lane L starts with it, `lane get build_mode` — and needs a `Files:` line on every
-  task; `trace_check.py waves` prints the waves for `plan.md`). Observability gets rows too: every
+  `api/openapi.yaml`), `## Quality decisions` (above), and `## Build mode` (start from
+  `gh_quality.py get build.mode --change <name>`: the start screen's choice, else the lane's;
+  waves — parallel build, on by default in the medium and large lanes — when the tasks touch
+  different files, and every task then needs a `Files:` line; `trace_check.py waves` prints
+  the waves for `plan.md`; tasks that all overlap → iteratively; at-once suits a small change
+  with stable interfaces. A lane whose steps have `interim-demo` (large) shows the owner an
+  interim demo after the first task, in waves after the first wave; it is not an approval). Observability gets rows too: every
   observability scenario of the specs by its ID, plus one test per `design.md` →
   `## Observability` item that a test can prove (a request's log line carries the request id;
   a rejected operation increments its error counter; no secret or personal field appears in
@@ -298,12 +306,12 @@ and *Approved stack* row after G2.
   result), propose a `property` row for it: the test generates many inputs and checks the
   invariant on each, with the stack's property library (e.g. Hypothesis, fast-check, jqwik,
   proptest). It sits beside the example rows, never in place of them. A library not yet in
-  *Approved stack* is a G2 decision (WORKFLOW.md rule 5); without the owner's yes the row
+  *Approved stack* is a plan review decision (WORKFLOW.md rule 5); without the owner's yes the row
   stays an example-based test.
-- `plan.md` — **the work plan the owner approves at G2**, in the documents language and plain
-  words: one row per task in build order — the task number, what starts working after it
-  (what a person can see or try), the tasks it waits for, what can run in parallel with it, a
-  rough time — then the rough total. Write it first; `tasks.md` is derived from it.
+- `plan.md` — **the work plan the owner sees at the plan review**, in the documents language
+  and plain words: one row per task in build order — the task number, what starts working
+  after it (what a person can see or try), the tasks it waits for, what can run in parallel
+  with it. No time estimates. Write it first; `tasks.md` is derived from it.
 - `tasks.md` — the tasks of `plan.md`, the same numbers (`gate-plan` checks every task is in
   both), cut by the rules of mattpocock `to-tickets` (step 3 of
   `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`; its tracker publishing is not
@@ -338,74 +346,112 @@ and *Approved stack* row after G2.
   The task's tests must fail before its code exists (RED); a planned test that would pass on
   the current code tests nothing new — drop it or say what it guards.
 
-### Check, then G2
+### Check
 
 - `make -f .claude/gh/gh.mk gate-plan` passes (criteria and scenarios match both ways; every
   mandatory check has a test-plan row with its scenario; every scenario has a test-plan row
   and a task; no unknown IDs or checks; `plan.md` and `tasks.md` list the same tasks; every
   task has a `Demo:` line; the Quality decisions table is complete and valid; the security
   tests decision is recorded when the `llm` kit or an `llm-app/` pack is on; every required
-  test of the enabled packs is planned or `n/a` with a reason; the contract lints).
+  test of the enabled packs is planned or `n/a` with a reason; the contract lints; review.md,
+  once assembled, is in order and not older than its sources).
 - `openspec validate <name> --strict` passes; `openspec status --change <name> --json` shows
   every planning artifact done.
 
-**G2** — one card over design and plan, in separate blocks, the decisions asked per
-`.claude/gh/owner-gate.md` (`AskUserQuestion` in `terminal`, up to 4 per call; `:::question`
-blocks in `plan.md` and `design.md` in `plannotator`), each with your recommendation:
+**Builder check, once, right before the plan review** (unless the lane turns it off:
+`python3 -I .claude/gh/scripts/gh_quality.py lane get plan_checker` prints `off`; on in the
+medium and large lanes, off in bug and small). Once the plan passes gate-plan, start
+`plan-checker` with the brief `plan` and the change name, and wait for it. It reads the
+criteria, the specs and the interview record, then design, test plan and plan, as the engineer
+who must build from them. Sort what it reports (it marks each item as fixable from the
+documents or for the owner), then hand the result to the `planner`. What the documents already settle is fixed in
+the sources (a ruling in `notes/rulings.md`, one line each). What only the owner can answer
+goes to the top of review.md, under `## Decisions waiting for you`, with your recommendation.
+There is never a separate round of questions.
 
-1. **Design**: the signatures of the domain interfaces; what each touched profile adds
-   (*Design topics*: `backend` — the ER diagram with one line per schema choice (chosen, the
-   main alternative, why), the endpoint list with method, path, success and error statuses,
-   and the `## Concurrency` table (one line per operation: locks in order, implicit locks, the
-   pairs checked); UI — the screen list with states, the **clickable prototype** to open or
-   annotate (in `plannotator` an annotate session on the prototype or the running localhost
-   app; in `terminal` the start command and the URL), the token summary; …); observability
-   (log fields, metrics, spans — one line each); rollout (the flag or "no flag", why); in the
-   first change the stack as chosen (one line per slice) and "skeleton: green" with the log
-   paths; the design decisions, one line each (the recommendation, the ADR link); the
-   **exceptions**: every line `python3 -I .claude/gh/scripts/suppressions_diff.py added
-   --change <name>` prints (a lint, type, coverage, mutation or scanner exception the change
-   added to `.claude/gh/suppressions.txt`), one line each with its ADR, or "no new exceptions".
-2. **Plan**: `plan.md` as a short list, one line per task in build order, in plain words
-   (`N.M what it delivers, what a person can see or try — blocked by … — parallel with … —
-   ~time`; more than 12 tasks → the first 12 and "+K more in `plan.md`"), the total time;
-   test counts per level, and how many tests prove the owner's mandatory checks and how many
-   are technical; the decisions: the two questions of `to-tickets` — **is the granularity
-   right?** (right / too coarse: split … / too fine: merge … / move a task out of this
-   change) and **are the blocking edges right?** (each task waits only for the tasks that
-   really gate it: right / change …) — any answer but "right": the `planner` fixes `plan.md`
-   and `tasks.md` and reruns `gate-plan`; show the list again; required tests (scope, integration), thresholds (coverage, mutation), the stages
-   (security, autotests, load — each yes/no with the reason from the requirements), the TDD
-   cycle, the build mode; with the `llm` kit or an `llm-app/` pack on, **security tests**
-   (yes/no) as its own question, never folded into the stages; every value looser than the project default marked as such (what
-   the default says, what you propose, why), and with a fintech or crypto pack every value
-   below the built-in default (the `note:` lines of `gate-quality`); new tools for the stages.
-3. **Infrastructure**: everything the approved values will run, so nothing surprises the
-   owner in build: containers and images (database, broker, the service for autotests, the
-   load topology), tools to install (mutation, autotest runner, load tool, browsers,
-   emulators), each `make` target still a stub that a stage needs (`gh_quality.py stubs
-   --verify --change <name>`) and who fills it, rough run time of the heavy checks (mutation,
-   load).
+### review.md
 
-The main document is `plan.md`; `design.md`, the new ADRs, the contract files, the prototype
-and `test-plan.md` are behind it (`tasks.md` follows from `plan.md`). Send the card and the
-documents first.
+`openspec/changes/<name>/review.md` is the one document of the plan review, in the documents
+language. The `planner` **assembles it from the sources** (proposal, acceptance.md, the delta
+specs, design.md, test-plan.md, plan.md, tasks.md, `notes/rulings.md`) after the builder
+check. The sources stay the truth: a change goes to the source and review.md is assembled
+again, never edited on its own. `trace_check.py review` (in gate-plan) fails when a source is
+newer than review.md, when a section is missing or out of order, or when it holds the API
+contract or the domain model (those belong to the contract and domain review, or stay in
+`design.md`). The sections, in this order, with these headings:
 
-**Builder check of the plan, beside G2** (unless the change's lane turns it off: `python3 -I
-.claude/gh/scripts/gh_quality.py lane get plan_checker` prints `off`): right after
-the card is sent, start `plan-checker` in the background with the brief `plan` and the change
-name. It reads design, test plan and plan as the builder and checks that every mandatory check
-can be tested where the plan puts it (a function, an endpoint, a screen state at the planned
-level). Sort its questions as in `/gh-shape` (answered, a ruling, the owner's); the owner's
-join the same G2 round as decisions of the gate (`## Questions` in `plan.md`, or the
-`AskUserQuestion` of the approval in `terminal`), never a separate round.
+1. `## Decisions waiting for you`: each with your recommendation and the main alternative.
+   The builder check's owner questions come first, then values looser than the project
+   default, the security tests question when asked, and new tools and libraries (rule 5).
+   Write "none" when it is empty.
+2. `## What and why`: a few lines from the proposal; the lane and the start screen's choices.
+3. `## Acceptance criteria`: the criteria in plain words, the mandatory checks marked.
+4. `## Test scenarios`: the scenarios in plain words (WHEN → THEN), grouped by criterion.
+5. `## Stack`: in the first change, the stack as chosen (one line per slice) and "skeleton:
+   green" with the log path; later, only what this change adds, or "no change".
+6. `## How it is built`: the architecture as a mermaid diagram (components, layers, the calls
+   between them), and what each touched profile adds. For a backend: the schema choices, one
+   line each with the main alternative; the endpoint list with statuses; the `## Concurrency`
+   table. For UI: the screen list with states, the **clickable prototype** to open, the token
+   summary. Then observability, rollout (the flag or "no flag", and why), the design
+   decisions with their ADR links, and the exceptions that `python3 -I
+   .claude/gh/scripts/suppressions_diff.py added --change <name>` prints, or "no new
+   exceptions".
+7. `## Edge cases`: a table of case → how it is handled → the test that proves it.
+8. `## Checks and thresholds`: the Quality decisions (scope, integration, coverage, mutation,
+   the stages, the TDD cycle, the build mode). Mark each value looser than the project
+   default (the default, the value, why). Give test counts per level, and how many prove the
+   mandatory checks and how many are technical. List the required tests, and what the
+   approved values will run: containers, tools to install, and the `make` targets that are
+   still stubs (`gh_quality.py stubs --verify --change <name>`).
+9. `## Tasks and waves`: one line per task in build order (`N.M what a person can see or
+   try — blocked by … — parallel with …`), the waves, and which agent does what
+   (test-writer, implementer, merger, the check agents). Ask the two `to-tickets` questions
+   here as decisions only when you doubt them: is the granularity right, and are the
+   blocking edges right.
+10. `## Decided for you`: `acceptance.md` → `## Assumed for you` and the rulings, one line
+    each, so the owner can overturn any of them.
 
-After approval: write the answers in (continue the `planner` with them, or a new one with
-the answers and the change name), the final values into `## Quality decisions`, the security
-tests answer into `## Security tests` (when asked),
-`Status: accepted by owner, <date>, G2` in `## Status` of `plan.md`; **in the first change**
-record them as the project defaults:
-`python3 -I .claude/gh/scripts/gh_quality.py record --change <name>` (later changes leave the defaults
-alone unless the owner says "make it the default"; values equal to the lane's starting values
-are left out, so a first change in lane Q does not make mutation 0 the project default). Then `printf 'build:scaffold\n' >
-.claude/phase`, next command `/gh-build`.
+The **bug lane** uses the short version: `## Decisions waiting for you`, `## Root cause`,
+`## The fix`, `## The test`, `## Checks and thresholds`, `## Tasks`, `## Decided for you`.
+
+### Plan review, the one main stop
+
+Run gate-plan with review.md assembled, then show it to the owner as
+`.claude/gh/owner-gate.md` says. In `terminal`: a short summary and the path, and the
+decisions as `AskUserQuestion`, up to 4 per call, each with your recommendation. In
+`plannotator`: an annotate session on review.md. The owner reads one document and answers
+once: approve, or comments.
+
+**After the owner's comments**, one agent applies them all: the `planner` (continue it, or
+start a new one with the comments and the change name). A comment on the design or the
+contract needs `python3 -I .claude/gh/scripts/gh_phase.py set design --reason "plan review
+comments"` first; a comment on a criterion or a scenario needs `set shape --reason "plan
+review comments"`. The agent edits the sources, then the stage goes back to `design:plan`.
+Rerun gate-plan (and the builder check when the lane has it), assemble review.md again, and
+tell the owner in a few lines what changed. Then build starts. There is no second approval,
+unless a fix brought something new (a new library, a change of the contract, a looser
+value): ask only about that.
+
+After approval, write the final values into `## Quality decisions`, the security tests answer
+into `## Security tests` (when asked), and `Status: accepted by owner, <date>, plan review`
+into `## Status` of `plan.md`. **In the first change**, record them as the project defaults:
+`python3 -I .claude/gh/scripts/gh_quality.py record --change <name>`. Later changes leave the
+defaults alone unless the owner says "make it the default". Values equal to the lane's
+starting values are left out, so a first change in the small lane does not make mutation 0
+the project default.
+
+### Contract and domain review (only when chosen at the start)
+
+When `python3 -I .claude/gh/scripts/gh_quality.py get review.contract --change <name>` prints
+`yes` (the start screen's choice; recommended when the change adds or changes a public API, or
+business rules with money or access), run `python3 -I .claude/gh/scripts/gh_phase.py set
+design --reason "contract and domain review"`. One agent finishes only the contract files in
+`api/` (they pass `gate-contract`) and the domain model in `design.md`, and puts both in plain
+words, with the files linked, into `openspec/changes/<name>/contract-review.md`. The owner
+approves it or comments; comments are applied once, the same way. On approval,
+`printf 'design:plan\n' > .claude/phase` and add `Status: accepted by owner, <date>, contract
+review` to `## Status` of `plan.md`. The contract is written before any code on either side
+(rule 7).
+
+Then `printf 'build:scaffold\n' > .claude/phase`; the next command is `/gh-build`.

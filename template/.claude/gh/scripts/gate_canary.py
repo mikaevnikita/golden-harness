@@ -229,7 +229,7 @@ def skip_reason(root, c, values, change, configured):
         except OSError:
             accepted = False
         if accepted:
-            return f"the owner accepted no test report at G2 ({reason or 'no reason'})"
+            return f"the owner accepted no test report at the plan review ({reason or 'no reason'})"
     if t not in configured:
         return f"`{t}` is not configured in commands.mk (a stub)"
     if configured[t]:

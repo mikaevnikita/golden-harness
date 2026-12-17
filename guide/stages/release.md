@@ -1,4 +1,4 @@
-# Release: one commit, reviewed once (`/gh-release`, gate G4)
+# Release: one commit, reviewed once (`/gh-release`, acceptance)
 
 Sources: `template/.claude/skills/gh-release/SKILL.md`, `template/.claude/gh/WORKFLOW.md` §3,
 §4 and §5, `template/.claude/gh/owner-gate.md`, `template/.claude/gh/pr-template.md`,
@@ -14,9 +14,9 @@ flowchart TD
   GR -- green --> TRY[Try it per profile]
   TRY --> PR[pr.md, commit.txt]
   PR --> SQ[squash into one commit, release_clean check]
-  SQ --> G4[G4 card]
-  G4 -- changes --> B[T14, or build:red with G4-n tasks]
-  G4 -- approved --> AR[openspec archive, amend commit, push, gh pr create, idle]
+  SQ --> AC[acceptance card]
+  AC -- changes --> B[T14, or build:red with ACC-n tasks]
+  AC -- approved --> AR[openspec archive, amend commit, push, gh pr create, idle]
 ```
 
 ## Input
@@ -24,7 +24,7 @@ flowchart TD
 - The stage `release` (T12 from verify).
 - The release drafts in `docs/release/<change>/drafts/`, when verify wrote them.
 - If verify never ran, the skill asks: Full (Recommended) or Fast. A lane with
-  `verify = trace` (Q) always runs the fast one.
+  `verify = trace` (small) always runs the fast one (`gate-verify-fast`).
 
 ## Steps
 
@@ -46,17 +46,18 @@ All by the main session.
    contract needs an external audit, or `audit-package.md` from `audit-prep-assistant`.
 5. **Squash**: `git add -A`, `git reset --soft $(git merge-base <base> HEAD)`,
    `git commit -F docs/release/<change>/commit.txt`, then `release_clean.py check` again. A
-   new project's skeleton committed at G2 stays its own commit.
-6. **G4 card.** It lists every exception the change added to `suppressions.txt`, one line
+   new project's skeleton committed at the plan review stays its own commit.
+6. **Acceptance card.** It lists every exception the change added to `suppressions.txt`, one line
    each with its ADR (`suppressions_diff.py added`).
 7. **After approval (T16):**
-   1. `release_clean.py approve --change <change>` writes the G4 `Status` into `pr.md` with
-      the SHA of the commit you approved.
-   2. `openspec archive <change> --yes` (`--skip-specs` in lane S), `openspec validate --all
+   1. `release_clean.py approve --change <change>` writes `Status: accepted by owner, <date>, acceptance, commit <sha>`
+      into `pr.md` with the SHA of the commit you approved.
+   2. `openspec archive <change> --yes` (`--skip-specs` in the bug lane), `openspec validate --all
       --strict`, `git commit --amend` to add the merged specs.
    3. `release_clean.py approved --change <change>`: the commit may differ from the approved
       one only in `openspec/specs/`, with the same message. Any other difference stops the
-      push and you see G4 again. A change you ask for after approval is a new G4 too.
+      push and you see the acceptance card again. A change you ask for after approval is a new
+      acceptance too.
    4. Push and `gh pr create`.
    5. Set the stage to `idle` and clear the state files.
 
@@ -85,7 +86,7 @@ from `.claude/gh/pr-template.md`: Context (ticket, why), What changed, Decisions
 — backward-compatible migrations, no N+1; web — checked widths and a11y; a game — tuned values
 old → new; a contract — storage layout and the audit). If your repository has its own
 `.github/pull_request_template.md`, that one is used instead. "Try it" is shown only to you at
-G4. Neither the commit nor the PR carries `Co-Authored-By: Claude` or "Generated with Claude
+acceptance. Neither the commit nor the PR carries `Co-Authored-By: Claude` or "Generated with Claude
 Code": `/gh-setup` sets Claude Code's `attribution` setting off in the repository (yours, if
 you already set one, is kept). To turn it off everywhere, put
 `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` in `~/.claude/settings.json`.
@@ -94,7 +95,7 @@ you already set one, is kept). To turn it off everywhere, put
 
 - `gate-release` (with `gate-traces` and `gate-living`), `release_clean.py check` after the
   squash. See `guide/gates.md`.
-- Gate **G4** (owner): the code is reviewed once, over the full diff of the squashed commit.
+- **Acceptance** (owner): the code is reviewed once, over the full diff of the squashed commit.
   `Status` goes in `docs/release/<change>/pr.md` and names the approved commit; nothing is
   pushed while the code differs from it.
 
@@ -103,20 +104,21 @@ you already set one, is kept). To turn it off everywhere, put
 | File | Notes |
 |---|---|
 | `openspec/architecture.md`, `openspec/security-model.md`, `openspec/adr/*`, README, CHANGELOG | in the PR |
-| `docs/release/<change>/{pr.md,commit.txt}` | local; G4 `Status` in `pr.md` |
-| `docs/release/<change>/media/`, `audit-package.md`, `perf.md` (lane S perf) | local |
-| the squashed commit on the change's branch | reviewed at G4 |
+| `docs/release/<change>/{pr.md,commit.txt}` | local; acceptance `Status` in `pr.md` |
+| `docs/release/<change>/media/`, `audit-package.md`, `perf.md` (bug lane perf) | local |
+| the squashed commit on the change's branch | reviewed at acceptance |
 
 ## What the owner sees
 
-The G4 card (`skills/gh-release/SKILL.md`, `owner-gate.md` §1 and §3): facts first; the
+The acceptance card (`skills/gh-release/SKILL.md`, `owner-gate.md` §1 and §3): facts first; the
 `review_check.py summary` line; `git diff --stat`; 3–7 "look here" points with `file:line`;
-Try it; the living docs line; the feature flag; the tests in two lists (the owner's checks,
+Try it; "verify found N, fixed in K rounds"; the living docs line; the feature flag; the tests in two lists (the owner's checks,
 technical); should items, rulings, risks, left out, capabilities. With channel `plannotator`
-G4 is a review session of `<base>...HEAD` (§2). Example (illustrative):
+acceptance is a review session of `<base>...HEAD` (§2). Example (illustrative):
 
 ```
-add-payments is ready for G4: gates green, 1 commit on feature/add-payments.
+add-payments is ready for acceptance: gates green, 1 commit on feature/add-payments.
+- verify found 2, fixed in 1 round
 - review: 6 findings, 4 fixed, 1 rejected, 1 unproven
 - 23 files, +812 −40 (git diff --stat)
 - Look here: src/payments/refund.py:41 (lock order), api/openapi.yaml:120 (422 body)
@@ -125,12 +127,12 @@ add-payments is ready for G4: gates green, 1 commit on feature/add-payments.
 Try it:
   make up && curl -s localhost:8080/payments -d @examples/pay.json
 Tests: 18 for your checks, 9 technical (docs/build/add-payments/technical-tests.md)
-Approve G4?
+Approve?
 ```
 
 ## Going back
 
-- Changes requested at G4: T14 (design or plan) or `build:red` with `G4-n` tasks.
+- Changes requested at acceptance: T14 (design or plan) or `build:red` with `ACC-n` tasks.
 - A wrong requirement → shape (T15).
 - Full table: `guide/README.md` → *Going back*.
 
@@ -138,8 +140,8 @@ Approve G4?
 
 | Lane | Change in release |
 |---|---|
-| S | no release drafts; `openspec archive --skip-specs`; perf fixes add before/after in `docs/release/<change>/perf.md` |
-| Q | verify is the fast one if it never ran |
-| M, L | as above |
+| bug | no release drafts; `openspec archive --skip-specs`; perf fixes add before/after in `docs/release/<change>/perf.md` |
+| small | verify is the fast one if it never ran |
+| medium, large | as above |
 
-Every lane keeps G4 and the branch check (irremovable minimum).
+Every lane keeps acceptance and the branch check (irremovable minimum).

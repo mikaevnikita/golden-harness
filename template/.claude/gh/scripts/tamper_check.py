@@ -8,6 +8,9 @@
     tamper_check.py red   --change C --task T --exit N --log L
                                               RED really failed: a non-zero exit and failing
                                               tests in the log, not a compile error; then seal
+    tamper_check.py guard --change C --exit N --log L
+                                              a refactor's guard tests were green before the
+                                              change (build:red, no RED); then seal
     tamper_check.py seal  --change C [--reason R]
                                               seal the tests again (build:red; in build:green
                                               only the tests `.claude/test-fix` names)
@@ -48,9 +51,14 @@ the base or a branch and every line a branch added, and its test count is the ba
 each branch added; then it is sealed as merged. A task skipped as BLOCKED gets its entries
 back (`unseal_task`).
 
-**Rulings.** A finding that is right (a test moved, a threshold the owner lowered at G2) is
-accepted by a line in `<change>/notes/rulings.md` that names it: `tamper <id>` (`allow` writes
-it); the owner sees it on the G3/G4 cards.
+**Refactor.** A refactor (`/gh-fix`, kind refactor) has no RED: the existing tests that cover
+the touched code (the guard tests the plan names) must pass before the change. `gate-guard` runs
+them and `guard` checks the run passed, writes `docs/build/<change>/guard.json` and seals the
+tests as RED would; from then on a changed or deleted sealed test is a high finding.
+
+**Rulings.** A finding that is right (a test moved, a threshold the owner lowered at the plan
+review) is accepted by a line in `<change>/notes/rulings.md` that names it: `tamper <id>`
+(`allow` writes it); the owner sees it on the acceptance card.
 
 Rule lists adapted from fakegreen (github.com/fitzyracing1/fakegreen, MIT) and red-green-mode
 (github.com/hidevinliu/red-green-mode, MIT); see .claude/THIRD_PARTY.md.
@@ -76,6 +84,7 @@ import gh_wave  # noqa: E402
 BASE_FILE = "docs/build/{change}/base.txt"
 SEAL_FILE = "docs/build/{change}/tests.seal.json"
 RED_FILE = "docs/build/{change}/red-{task}.json"
+GUARD_FILE = "docs/build/{change}/guard.json"
 RULINGS = "openspec/changes/{change}/notes/rulings.md"
 TEST_FIX_FILE = ".claude/test-fix"
 # Never part of the scan: the workflow's own files (git-excluded in a real project anyway).
@@ -869,6 +878,32 @@ def red(root, change, task, exit_code, log):
     return True, f"RED {task}: exit {exit_code}, {note}; {sealed}"
 
 
+def guard(root, change, exit_code, log):
+    """A refactor's guard tests passed before the change: seal the tests. Returns (ok, message)."""
+    stage = read_text(os.path.join(root, gh_phase.PHASE_FILE)).strip()
+    if stage != "build:red":
+        return False, f"gate-guard runs in build:red, the stage is '{stage or 'unknown'}'"
+    text = read_text(os.path.join(root, log))
+    failing, recognised, _ = read_red_log(text)
+    problem = None
+    if exit_code != 0:
+        problem = (f"the guard tests did not pass before the refactor (exit {exit_code}"
+                   + (f", failing: {', '.join(failing[:5])}" if failing else "") +
+                   "): a refactor starts from green tests; fix or name other tests first")
+    elif not recognised:
+        problem = "no test run could be read from the log: did the guard tests run?"
+    result = {"exit": exit_code, "log": log, "failing": failing, "ok": problem is None,
+              "problem": problem, "time": datetime.datetime.now().isoformat(timespec="seconds")}
+    write_atomic(os.path.join(root, GUARD_FILE.format(change=change)),
+                 json.dumps(result, indent=1) + "\n")
+    if problem:
+        return False, f"guard: {problem} (log: {log})"
+    ok, sealed = seal(root, change, "refactor guard tests", "guard")
+    if not ok:
+        return False, sealed
+    return True, f"guard: the guard tests pass before the refactor; {sealed}"
+
+
 # --------------------------------------------------------------------------------- check
 
 def rulings(root, change):
@@ -905,7 +940,7 @@ def check(root, change):
         print(f"tamper check: {len(high)} finding(s). Fix them (a test or a check changed to get "
               "a pass); a finding that is right needs a ruling: `python3 -I "
               ".claude/gh/scripts/tamper_check.py allow --change " + change +
-              " --id <id> --reason \"...\"` (the main session; listed on the G3/G4 cards).")
+              " --id <id> --reason \"...\"` (the main session; listed on the acceptance card).")
         return 1
     print(f"tamper check: ok ({len(found)} finding(s) noted or ruled)")
     return 0
@@ -955,12 +990,14 @@ def project_root():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("base", "check", "red", "seal", "allow"):
+    for name in ("base", "check", "red", "guard", "seal", "allow"):
         p = sub.add_parser(name)
         p.add_argument("--change", required=True)
         if name == "red":
             p.add_argument("--task", required=True)
+        if name in ("red", "guard"):
             p.add_argument("--exit", type=int, required=True)
+        if name in ("red", "guard"):
             p.add_argument("--log", required=True)
         if name in ("seal", "allow"):
             p.add_argument("--reason", default="")
@@ -981,6 +1018,8 @@ def main(argv=None):
         return allow(root, args.change, args.id, args.reason)
     if args.command == "seal":
         ok, message = seal(root, args.change, args.reason)
+    elif args.command == "guard":
+        ok, message = guard(root, args.change, args.exit, args.log)
     else:
         ok, message = red(root, args.change, args.task, args.exit, args.log)
     print(message, file=sys.stdout if ok else sys.stderr)

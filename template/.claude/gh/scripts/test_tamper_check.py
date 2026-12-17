@@ -246,11 +246,11 @@ class TamperTests(unittest.TestCase):
         fid = out.split("HIGH ", 1)[1].split()[0]
         self.stage("build:green")
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(tc.allow(self.root, CH, fid, "owner lowered it at G2"), 0)
+            self.assertEqual(tc.allow(self.root, CH, fid, "owner lowered it at the plan review"), 0)
             self.assertEqual(tc.allow(self.root, CH, "deadbeef", "x"), 1)
         rulings = self.read(f"openspec/changes/{CH}/notes/rulings.md")
         self.assertIn(f"tamper {fid}", rulings)
-        self.assertIn("owner lowered it at G2", rulings)
+        self.assertIn("owner lowered it at the plan review", rulings)
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
         self.assertIn(f"RULED {fid}", out)
@@ -335,6 +335,28 @@ class TamperTests(unittest.TestCase):
                 failing, recognised, problem = tc.read_red_log(log)
                 self.assertIsNone(problem)
                 self.assertIn(test, failing)
+
+    def test_guard_seals_green_guard_tests_of_a_refactor(self):
+        self.stage("build:green")
+        ok, message = tc.guard(self.root, CH, 0, self.red_log("==== 3 passed in 0.1s ====\n"))
+        self.assertFalse(ok)
+        self.assertIn("build:red", message)
+        self.stage("build:red")
+        ok, message = tc.guard(self.root, CH, 1, self.red_log(
+            "FAILED tests/test_calc.py::test_add - assert 1 == 2\n==== 1 failed in 0.1s ====\n"))
+        self.assertFalse(ok)
+        self.assertIn("did not pass before the refactor", message)
+        self.assertFalse(os.path.exists(os.path.join(self.root, tc.SEAL_FILE.format(change=CH))))
+        ok, message = tc.guard(self.root, CH, 0, self.red_log("nothing ran\n"))
+        self.assertFalse(ok)
+        self.assertIn("did the guard tests run", message)
+        ok, message = tc.guard(self.root, CH, 0, self.red_log("==== 3 passed in 0.1s ====\n"))
+        self.assertTrue(ok, message)
+        self.assertTrue(os.path.isfile(os.path.join(self.root, tc.GUARD_FILE.format(change=CH))))
+        self.stage("build:green")
+        self.assertEqual(self.rules(), [])
+        self.write("tests/test_calc.py", TEST.replace("add(-1, 2) == 1", "add(-1, 2) >= 0"))
+        self.assertIn("test-changed-after-red", self.rules(seal=True))
 
     def test_red_with_unreadable_output_passes_with_a_note(self):
         self.stage("build:red")

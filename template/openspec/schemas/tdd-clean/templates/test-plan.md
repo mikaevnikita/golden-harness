@@ -29,16 +29,17 @@
 
 <!-- Leave empty: the test runs write JUnit XML reports and gate-verify (and gate-autotests,
      gate-securitytests) checks that every test named above ran and passed. Only when the
-     stack cannot write a report, the owner accepts that at G2 with one line, and the cards
+     stack cannot write a report, the owner accepts that at the plan review with one line, and the cards
      then say "not checked" for it:
 - none: <why the stack writes no test report>
 -->
 
 ## Quality decisions
 
-<!-- All nine keys, decided at G2 before any code. Start from the project defaults
-     (`python3 .claude/gh/scripts/gh_quality.py table`); the first change sets them. A value looser than
-     the project default is named on the G2 card and its reason is written here. -->
+<!-- All nine keys, decided at the plan review before any code. Start from the project
+     defaults and the start screen's choices (proposal.md `## Setup`; `python3
+     .claude/gh/scripts/gh_quality.py table`); the first change sets the defaults. A value looser
+     than the project default is named in the plan review and its reason is written here. -->
 
 | Key | Value | Why |
 |---|---|---|
@@ -58,5 +59,11 @@
 one gate), or waves (tasks in parallel waves from `trace_check.py waves`; every task needs
 `Files:` in tasks.md). The lane's `build_mode` is the starting recommendation. -->
 
+## Kind
+
+<!-- Bug lane only: bug, perf or refactor. A refactor has no RED: its guard tests are the
+     existing tests that cover the touched code, listed here as `<path>::<test name>`. They must
+     pass before the change (`gate-guard` seals them) and stay green and unchanged. -->
+
 ## Status
-<!-- Lane S only: accepted by owner, <date>, G2s. Other lanes record G2 in plan.md. -->
+<!-- Bug lane only: accepted by owner, <date>, plan review. Other lanes record it in plan.md. -->

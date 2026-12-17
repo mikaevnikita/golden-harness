@@ -63,7 +63,7 @@ in this order (skip and say why; show what the framework settles):
 18. hosting and deploy (static CDN, Vercel/Netlify/Cloudflare, a container behind the backend).
 
 ## Shape additions
-For every change that touches a web component, shape (G1) also produces, still WHAT not HOW:
+For every change that touches a web component, shape also produces, still WHAT not HOW:
 - **user flows**: the steps a user takes for each requirement (one mermaid flowchart or a
   numbered list per flow);
 - **the screen list**: every screen or dialog the change adds or changes;
@@ -72,7 +72,7 @@ For every change that touches a web component, shape (G1) also produces, still W
   are no orders yet?");
 - **low-fi wireframes**: one plain HTML file per screen (boxes, labels, real text, no styling
   beyond layout) in `openspec/changes/<change>/notes/wireframes/<screen>.html`, with every
-  state reachable (tabs or `?state=` links). They are part of G1: in `plannotator` they open
+  state reachable (tabs or `?state=` links). They are shown at the plan review: in `plannotator` they open
   for annotation; in `terminal` the card lists their paths and how to open them
   (`open notes/wireframes/<screen>.html`).
 - Non-functional second pass: supported browsers and devices, breakpoints, languages and RTL,
@@ -90,7 +90,7 @@ Design part 1, topic 4 (profile topics), after stack, domain model and interface
   client).
 - **Clickable prototype** — static HTML (or a running localhost app) of the key screens with
   every state from the screen list, built with the chosen tokens, in
-  `openspec/changes/<change>/notes/prototype/`. It is shown at **G2**. In `plannotator` it is
+  `openspec/changes/<change>/notes/prototype/`. It is shown at the **plan review**. In `plannotator` it is
   annotated (Plannotator can annotate a running localhost app). In `terminal` the card gives
   the start command and URL. The approved prototype is the reference for visual baselines and
   for `ui-reviewer`.
@@ -99,7 +99,7 @@ Design part 1, topic 4 (profile topics), after stack, domain model and interface
 - **Client-side state and caching** — what is cached, invalidated after which mutation,
   optimistic or not.
 
-G2 card adds: the screen list with states, the prototype link, the token summary.
+The plan review adds: the screen list with states, the prototype link, the token summary.
 
 ## Test levels
 
@@ -129,7 +129,7 @@ at the round folder and `ui-reviewer` reads the evidence there.
 
 **Visual baselines are the exception to "every new test fails first".** A baseline is a
 recorded picture, not an assertion written in advance. It is recorded only after the owner
-approved the screen, either the G2 prototype or the screen shown at a checkpoint. From then on
+approved the screen, either the prototype of the plan review or the screen shown at an interim demo. From then on
 it guards against regressions. A baseline update is reviewed like a test change. Baseline
 files (`__screenshots__/`, `*-snapshots/`, `__snapshots__/`, `*.snap`, `*.png` under the test
 paths) are written by the test tool through `make`, and the path guard does not count them as
@@ -147,8 +147,8 @@ new tests.
 - `stages.security`: the security step with `.claude/gh/rules/web/web-security.md` as the checklist.
 - `stages.autotests`: **black-box E2E through the UI** (Playwright) against the running app,
   written by `autotest-writer` from the specs, with axe checks on the screens it visits.
-  **On by default** for a change that touches this component (lanes S and Q: off; the owner
-  turns it off at G2 or with `project.ui_autotests = off`). The tests are Playwright code
+  **On by default** for a change that touches this component (lanes bug and small: off; the owner
+  turns it off at the start or the plan review or with `project.ui_autotests = off`). The tests are Playwright code
   written before the code they check; a model browsing the app is not the test, and
   Playwright's healer agent (it rewrites failing tests by itself) is not used: a failing test
   is fixed in the code, or by `autotest-writer` after a test-defect finding.
@@ -171,7 +171,7 @@ theft, open redirects, clickjacking, supply-chain scripts.
 ## Try it / Demo
 - Demo lines: what a person does on a screen and sees (`Demo: open /orders with no orders →
   the empty state with "Create order"`).
-- "Try it" at G4: the start command (`npm run dev`, or `docker compose up` for fullstack), the
+- "Try it" at acceptance: the start command (`npm run dev`, or `docker compose up` for fullstack), the
   URL, and the steps of 1–3 key scenarios. Plus the E2E evidence of the last verify round:
   the link to its `evidence/index.md` and at most 3 key screenshots inline
   (`evidence_index.py key`). Without E2E: **screenshots or a short video** of the key
