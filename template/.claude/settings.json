@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "deny": [
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/gh/vendor/**)",
+      "Edit(/.claude/gh/scripts/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -16,7 +25,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_paths.py\""
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_paths.py\"",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -25,7 +36,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_paths.py\""
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_paths.py\"",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -36,7 +49,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_paths.py\" post"
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_paths.py\" post",
+            "timeout": 120
           }
         ]
       },

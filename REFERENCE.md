@@ -192,12 +192,13 @@ The first `/gh-shape` asks which it is.
 │                             drafts in notes/drafts/ while G1 is open, the skeleton is built
 │                             ahead in design once the stack is chosen)
 ├── skills/gh-*/              the /gh-* commands
-├── hooks/                    guard_paths.py (writable paths per stage), session_start.py,
+├── hooks/                    guard_paths.py (writable paths per stage; fails closed), session_start.py,
 │                             done_gate.py (no finish with untested edits); SubagentStart runs
 │                             gh_timing.py hook, the done gate drops the subagent on SubagentStop
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
 ├── timing.json               the subagents that run now (gh_timing.py)
 ├── done-gate.json            who changed code or tests after their last test run
+├── guard-unlock.json         your open unlock of the guard (gh_guard.py; guard-log: every unlock and lock)
 ├── wave, wave-agents.json   the wave being built and its agents (build mode waves)
 ├── shared-files.txt        shared files no agent writes in a parallel wave (router, wiring)
 └── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
@@ -376,7 +377,17 @@ In short (details in [guide/guardrails.md](guide/guardrails.md) and
 
 - **Path guard.** Each stage, and each agent in it, writes only its own paths
   (`guard_paths.py`, `.claude/gh/paths.ini`). It refuses skip markers, suppressions, weaker
-  build settings and `--no-verify`, and reverts shell writes that break these rules.
+  build settings and `--no-verify`, and reverts shell writes that break these rules. It
+  fails closed: an error inside it blocks with what broke and how you unlock; the hooks block
+  on a crash or a timeout (`"onFailure": "block"`), and `permissions.deny` in the settings
+  closes the hooks, the engine's scripts, `vendor/` and the settings files to Edit and Write.
+- **Your unlock.** When you ask for it in your own words, the main session runs
+  `python3 -I .claude/gh/scripts/gh_guard.py unlock --paths <globs> --reason "<your words>"`
+  (`'*'` when the guard itself is broken; `lock` and `status` too). It opens the listed paths
+  and lifts the deny rules they touch until the stage changes or `lock`; the session start
+  prints it and the G4 card names it. A subagent can never run it.
+- **Subagents spawn no agents.** Every agent file has `disallowedTools: Agent`
+  (`harness_lint.py` checks it).
 - **No fake green.** RED ends with `gate-red`, which seals the tests; `gate-tamper` fails on a
   weakened, skipped or changed sealed test, an ignored failure or a lowered threshold.
 - **Proof, not claims.** Agents end with a status and pair each claim with its proof; small

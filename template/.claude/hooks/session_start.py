@@ -3,7 +3,11 @@
 whether the skeleton is built, the components with their profiles and the enabled rule packs
 (.claude/gh/PROJECT.md), the active change, lane, build mode and progress.
 
-Reads only files; never calls the OpenSpec CLI (session start must be fast and offline).
+An owner's unlock of the path guard (`gh_guard.py`) comes first, loudly; one given in an
+earlier stage is closed here (its deny rules put back in the settings).
+
+Reads files (and writes only to close a stale unlock); never calls the OpenSpec CLI (session
+start must be fast and offline).
 """
 import configparser
 import os
@@ -14,6 +18,7 @@ ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "scripts"))
 import gh_quality  # noqa: E402  (.claude/gh/scripts/gh_quality.py, stdlib only)
 import gh_models  # noqa: E402  (.claude/gh/scripts/gh_models.py: models per step)
+import gh_guard  # noqa: E402  (.claude/gh/scripts/gh_guard.py: the owner's unlock of the guard)
 
 
 def read(name):
@@ -132,12 +137,24 @@ def draft_lines(phase, change, base):
     return lines
 
 
+def guard_lines():
+    """The owner's unlock of the path guard, loud, first; or a line that a stale one closed."""
+    root = os.path.realpath(ROOT)
+    try:
+        closed = gh_guard.close_if_stage_changed(root)
+        line = gh_guard.short(root)
+    except OSError as e:
+        return [f"Guard unlock: cannot be read ({e})."]
+    return [f"!!! {text}" for text in (line, closed) if text]
+
+
 def summary():
     phase = (read(".claude/phase") or "missing").strip()
     change = (read(".claude/change") or "").strip()
     if change and not gh_quality.CHANGE_NAME.match(change):
         change = ""
-    lines = [f"Workflow stage: {phase} (WORKFLOW.md section 4; /gh-status for the next step).",
+    lines = [*guard_lines(),
+             f"Workflow stage: {phase} (WORKFLOW.md section 4; /gh-status for the next step).",
              *settings(change or None), *project_lines()]
     if phase == "build:amend":
         lines.append("Amend window open (gh_phase.py amend): finish the named files, then "

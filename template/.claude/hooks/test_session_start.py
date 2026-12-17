@@ -1,4 +1,5 @@
 """Tests for session_start.py."""
+import json
 import os
 import subprocess
 import sys
@@ -26,6 +27,18 @@ class SessionStartTests(unittest.TestCase):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
         return subprocess.run([sys.executable, "-I", SCRIPT], capture_output=True, text=True,
                               env=env, check=True).stdout
+
+    def test_an_open_unlock_of_the_guard_comes_first_and_a_stale_one_closes(self):
+        unlock = {"stage": "build:green", "paths": ["src/*"], "lifted": {},
+                  "entries": [{"reason": "go on", "by": "owner", "time": "t"}]}
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/guard-unlock.json", json.dumps(unlock))
+        first = self.run_hook().splitlines()[0]
+        self.assertTrue(first.startswith("!!! GUARD UNLOCKED"), first)
+        self.assertIn('"go on"', first)
+        self.write(".claude/phase", "build:review\n")
+        self.assertIn("Guard unlock closed", self.run_hook().splitlines()[0])
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude/guard-unlock.json")))
 
     def test_without_state(self):
         out = self.run_hook()

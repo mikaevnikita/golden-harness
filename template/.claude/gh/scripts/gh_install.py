@@ -76,7 +76,14 @@ NOT_SHIPPED = (INSTALL_FILE, INSTALLED_FILE, BACKUP_DIR + "/", ".gitignore")
 STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/test-fix",
                ".claude/amend", ".claude/phase-log", ".claude/timing.json",
                ".claude/wave", ".claude/wave-agents.json", ".claude/wave-agents.lock",
-               ".claude/done-gate.json", ".claude/done-gate.lock"]
+               ".claude/done-gate.json", ".claude/done-gate.lock",
+               ".claude/guard-unlock.json", ".claude/guard-log"]
+UNLOCK_FILE = ".claude/guard-unlock.json"  # gh_guard.py: the owner's unlock, and the deny rules it lifted
+# The static second lock (permissions.deny of the template's settings.json, kept equal to
+# gh_guard.DENY_RULES by a test): merged into the target's settings beside the user's own rules.
+OUR_DENY = ("Edit(/.claude/hooks/**)", "Edit(/.claude/gh/vendor/**)", "Edit(/.claude/gh/scripts/**)",
+            "Edit(/.claude/settings.json)", "Edit(/.claude/settings.local.json)")
+HOOK_FIELDS = ("timeout", "onFailure")  # updated on our hooks already in the settings
 OPENSPEC_CONFIG = "openspec/config.yaml"
 # Everything of the workflow besides its engine and project files: listed in
 # .git/info/exclude, never committed. A test checks each one against the default *Release
@@ -201,12 +208,26 @@ def tracked(target, prefix):
 
 # ------------------------------------------------------------------------------- merges
 
-def merge_settings(current, ours):
-    """`current` with our hooks, marketplaces and plugins added; (new dict, what was added)."""
+def merge_settings(current, ours, lifted=()):
+    """`current` with our hooks, marketplaces, plugins and deny rules added (the user's own
+    entries kept; our hooks already there get our `timeout` and `onFailure`); deny rules in
+    `lifted` (taken out by an open unlock of the guard) stay out until it closes.
+    (new dict, what was added)."""
     new = json.loads(json.dumps(current))
     added = []
     have = {h.get("command") for groups in new.get("hooks", {}).values()
             for g in groups for h in g.get("hooks", [])}
+    fields = {h.get("command"): {k: h[k] for k in HOOK_FIELDS if k in h}
+              for groups in ours.get("hooks", {}).values() for g in groups
+              for h in g.get("hooks", [])}
+    for groups in new.get("hooks", {}).values():
+        for g in groups:
+            for h in g.get("hooks", []):
+                want = fields.get(h.get("command")) or {}
+                if any(h.get(k) != v for k, v in want.items()):
+                    h.update(want)
+                    if "hook timeouts and failure mode" not in added:
+                        added.append("hook timeouts and failure mode")
     for event, groups in ours.get("hooks", {}).items():
         for group in groups:
             if all(h.get("command") in have for h in group.get("hooks", [])):
@@ -218,6 +239,13 @@ def merge_settings(current, ours):
             if name not in new.get(key, {}):
                 new.setdefault(key, {})[name] = value
                 added.append(f"{'marketplace' if key == 'extraKnownMarketplaces' else 'plugin'} {name}")
+    rules = [r for r in (ours.get("permissions") or {}).get("deny") or [] if r not in lifted]
+    deny = new.get("permissions", {}).get("deny") if isinstance(new.get("permissions"), dict) else None
+    missing = [r for r in rules if r not in (deny or [])]
+    if missing and isinstance(new.setdefault("permissions", {}), dict):
+        new["permissions"].setdefault("deny", []).extend(missing)
+        added.append(f"deny rules ({len(missing)}): edits of the guard, the engine's scripts and "
+                     "the settings")
     if "attribution" in ours and "attribution" not in new:
         new["attribution"] = ours["attribution"]
         added.append("attribution off (no Claude lines in commits and PRs)")
@@ -264,7 +292,23 @@ def unmerge_settings(current):
             del new[key]
     if new.get("attribution") == OUR_ATTRIBUTION:
         del new["attribution"]
+    perms = new.get("permissions")
+    if isinstance(perms, dict) and isinstance(perms.get("deny"), list):
+        perms["deny"] = [r for r in perms["deny"] if r not in OUR_DENY]
+        if not perms["deny"]:
+            del perms["deny"]
+        if not perms:
+            del new["permissions"]
     return new
+
+
+def lifted_rules(target, rel):
+    """The deny rules an open unlock of the guard took out of `rel` in the target."""
+    try:
+        data = json.loads(read_text(os.path.join(target, UNLOCK_FILE)) or "{}")
+        return tuple((data.get("lifted") or {}).get(rel) or ())
+    except (ValueError, AttributeError):
+        return ()
 
 
 def with_block(text, lines):
@@ -452,7 +496,7 @@ def make_plan(target, source, action="apply", allow_dirty=False):
     except ValueError:
         current = {}
         problems.append(f"{settings_rel} is not valid JSON: fix it first")
-    added = merge_settings(current, ours)[1]
+    added = merge_settings(current, ours, lifted_rules(target, settings_rel))[1]
     removed = old_main_model(target, current) if action == "update" else {}
     if action == "update" and not removed and ("model" in current or "effortLevel" in current):
         notes.append(f'{settings_rel}: "model" / "effortLevel" kept: not what 2.x wrote, '
@@ -590,7 +634,7 @@ def run_apply(plan):
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
     rel = SETTINGS_FILE
     current = json.loads(read_text(os.path.join(target, rel)) or "{}")
-    merged = merge_settings(current, ours)[0]
+    merged = merge_settings(current, ours, lifted_rules(target, rel))[0]
     for key in plan["settings"].get("remove", {}):
         merged.pop(key, None)
     write_settings(target, rel, merged)

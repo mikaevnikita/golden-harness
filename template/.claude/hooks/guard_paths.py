@@ -82,6 +82,16 @@ are not checked after shell commands.
 
 When the stage first moves into `build:*`, the post hook records the change's base for
 `tamper_check.py` (`docs/build/<change>/base.txt`).
+
+Fail closed: any error inside the guard (a malformed `paths.ini`, a broken script it imports)
+blocks the tool call with exit code 2 and says what broke, in which file, and how the owner
+unlocks. The settings add `"onFailure": "block"` for what the script cannot catch itself (a
+timeout, a missing interpreter). The owner's unlock (`.claude/gh/scripts/gh_guard.py unlock
+--paths <globs> --reason "<their words>"`, recorded in `.claude/guard-unlock.json`) lets the
+listed paths through while the stage it was given in lasts; `--paths '*'` lets work go on while
+the guard itself is broken. Only the main session runs it (a subagent's `gh_guard.py unlock|lock`
+is refused), the unlock file is never written by tools, and a shell write to it that the script
+did not make (`.claude/guard-log` did not move) is reverted. A stage change closes it.
 """
 import configparser
 import fnmatch
@@ -95,6 +105,113 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
+
+# ------------------------------------------------------- fail closed (stdlib only, first)
+
+UNLOCK_FILE = ".claude/guard-unlock.json"  # gh_guard.py: the owner's unlock
+GUARD_LOG = ".claude/guard-log"  # gh_guard.py: every unlock and lock, JSON lines
+GUARD_SCRIPT = re.compile(r"\bgh_guard\.py\b")
+GUARD_CMD = re.compile(r"\bgh_guard\.py\b[^;&|\n]*\b(unlock|lock)\b")
+UNLOCK_HINT = ("python3 -I .claude/gh/scripts/gh_guard.py unlock --paths '<paths, or * while the "
+               "guard is broken>' --reason \"<the owner's words>\"")
+EVENT = {}  # the hook input once main() has read it
+
+
+def project_dir(event):
+    return os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+
+
+def active_unlock(root):
+    """The owner's unlock in force (recorded in the stage that is current), or None."""
+    try:
+        with open(os.path.join(root, UNLOCK_FILE), encoding="utf-8") as f:
+            data = json.load(f)
+        with open(os.path.join(root, ".claude/phase"), encoding="utf-8") as f:
+            phase = f.read().strip()
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("paths"), list):
+        return None
+    return data if data.get("stage") == phase else None
+
+
+def unlocked(unlock, rel):
+    """True when the unlock lets `rel` through (never the unlock's own files)."""
+    return bool(unlock) and rel not in (UNLOCK_FILE, GUARD_LOG) and any(
+        fnmatch.fnmatch(rel, str(p)) for p in unlock.get("paths") or [])
+
+
+def lets_through(event):
+    """While the guard is broken: the main session's own gh_guard.py command, and what an
+    active unlock covers (`*` for a shell command)."""
+    tool_input = event.get("tool_input") or {}
+    root = project_dir(event)
+    unlock = active_unlock(root)
+    if event.get("tool_name") == "Bash" or sys.argv[1:] == ["post"]:
+        command = str(tool_input.get("command") or "")
+        if GUARD_SCRIPT.search(command) and not event.get("agent_id"):
+            return True
+        return bool(unlock) and "*" in (unlock.get("paths") or [])
+    target = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if not target:
+        return False
+    path = os.path.realpath(os.path.join(root, str(target)))
+    if os.path.commonpath([root, path]) != root:
+        return True  # outside the project: never governed
+    return unlocked(unlock, os.path.relpath(path, root).replace(os.sep, "/"))
+
+
+def fail_closed(exc):
+    """The exit code after an error inside the guard: 0 when the owner's unlock (or the
+    unlock command itself) lets the call through, else 2 with what broke, where, and how to
+    unlock."""
+    event = EVENT
+    if not event:
+        try:
+            event = json.loads(sys.stdin.read() or "{}")
+        except Exception:
+            event = {}
+    event = event if isinstance(event, dict) else {}
+    try:
+        if lets_through(event):
+            return 0
+    except Exception:
+        pass
+    root = project_dir(event)
+    frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+    where = ""
+    if frames:
+        f = frames[-1]
+        name = os.path.relpath(f.filename, root) if f.filename.startswith(root) else f.filename
+        where = f" (at {name}:{f.lineno})"
+    named = getattr(exc, "filename", None) or getattr(exc, "source", None)
+    print(f"Blocked by workflow guard: the guard itself failed, so it blocks every write until "
+          f"it is fixed (fail closed): {type(exc).__name__}: {exc}{where}."
+          + (f" File: {named}." if named else "")
+          + " Tell the owner what broke. Only the owner can let work go on meanwhile: when they "
+          f"ask for it in their own words, the main session runs `{UNLOCK_HINT}`, and "
+          "`python3 -I .claude/gh/scripts/gh_guard.py lock` once it is fixed. Never work "
+          "around the guard.", file=sys.stderr)
+    return 2
+
+
+def crashed(exc_type, exc, tb):
+    """sys.excepthook while the guard runs as a script: also an error while it loads."""
+    if exc is None:
+        exc = exc_type()
+    exc.__traceback__ = exc.__traceback__ or tb
+    code = 2
+    try:
+        code = fail_closed(exc)
+    finally:
+        sys.stderr.flush()
+        sys.stdout.flush()
+        os._exit(code)
+
+
+if __name__ == "__main__":
+    sys.excepthook = crashed
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "scripts"))
 try:
@@ -111,6 +228,10 @@ try:
     import tamper_check  # .claude/gh/scripts/tamper_check.py: build-file rules, the base, git
 except ImportError:  # pragma: no cover  (an older install without it)
     tamper_check = None
+try:
+    import gh_guard  # .claude/gh/scripts/gh_guard.py: the owner's unlock, closed on a stage change
+except ImportError:  # pragma: no cover  (an older install without it)
+    gh_guard = None
 
 C = "openspec/changes/{c}"
 SETUP = ("init", "design:skeleton")
@@ -203,7 +324,8 @@ TEST_DEFS = re.compile(
 SUBAGENT_REFUSED = re.compile(
     r"tamper_check\.py\b[^;&|\n]*\b(allow|seal|base)\b"
     r"|(>|\btee\b|\bcp\b|\bmv\b|\bsed\s+-i|\brm\b|\btruncate\b|\bln\b)[^;&|\n]*"
-    r"(\.claude/(phase|change|test-fix|amend|wave|fix-round)\b|tests\.seal\.json|/base\.txt"
+    r"(\.claude/(phase|change|test-fix|amend|wave|fix-round|guard-unlock|guard-log)\b"
+    r"|tests\.seal\.json|/base\.txt"
     r"|/red-[^/\s]*\.json|notes/rulings\.md)")
 NO_VERIFY = re.compile(r"--no-verify\b|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b"
                        r"|core\.hooksPath|\bHUSKY=0\b|\bSKIP=\S")
@@ -221,8 +343,7 @@ LIVING = ["openspec/architecture.md", "openspec/security-model.md", "openspec/ad
 # Workflow paths per stage; the stack groups each stage may write are in STACK below.
 ALLOWED = {
     # First /gh-shape in a repository: owner settings, OpenSpec config and schema.
-    "init": [".claude/gh/PROJECT.md", ".gitignore", "openspec/config.yaml", "openspec/schemas/*",
-             ".claude/settings.json"],
+    "init": [".claude/gh/PROJECT.md", ".gitignore", "openspec/config.yaml", "openspec/schemas/*"],
     "idle": [],
     "shape": [f"{C}/proposal.md", f"{C}/acceptance.md", f"{C}/specs/*", f"{C}/notes/*",
               f"{C}/.openspec.yaml", "openspec/glossary.md"],
@@ -286,7 +407,7 @@ EXPLAIN = ["docs/explain/*"]
 # re-vendoring; the living specs and the archive change only through `openspec archive`.
 ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_FIX_FILE,
                   ".claude/timing.json", ".claude/done-gate.json", ".claude/done-gate.lock",
-                  gh_phase.AMEND_FILE, gh_phase.LOG_FILE,
+                  gh_phase.AMEND_FILE, gh_phase.LOG_FILE, UNLOCK_FILE, GUARD_LOG,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
                   gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE, gh_wave.SHARED_FILE,
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*",
@@ -481,6 +602,9 @@ def check_command(command, agent=""):
     if NO_VERIFY.search(command or ""):
         return ("the command skips git hooks (--no-verify, commit -n, core.hooksPath, HUSKY=0, "
                 "SKIP=). The hooks are the project's checks; fix what they report.")
+    if agent and GUARD_CMD.search(command or ""):
+        return ("only the owner unlocks or locks the guard, through the main session; a "
+                "subagent reports what the guard refused to the orchestrator.")
     if agent and SUBAGENT_REFUSED.search(command or ""):
         return ("a subagent does not seal tests, record the base, accept tamper findings or "
                 "write the workflow's state files and rulings; report it to the orchestrator.")
@@ -530,6 +654,8 @@ def read_paths(root):
             parser.read_file(f)
     except FileNotFoundError:
         return {}
+    except configparser.Error as e:  # fail closed, naming the file
+        raise ValueError(f"{PATHS_FILE} does not parse ({' '.join(str(e).split())})") from e
     section = parser["paths"] if parser.has_section("paths") else {}
     return {g: (section.get(g) or "").split() for g in GROUPS}
 
@@ -581,7 +707,7 @@ DOCS = [f"{C}/proposal.md", f"{C}/design.md", f"{C}/test-plan.md", f"{C}/accepta
         "openspec/architecture.md", "openspec/security-model.md", "openspec/glossary.md",
         SUPPRESSIONS_FILE, ".claude/gh/commands.mk", PATHS_FILE, ".claude/gh/gh.mk"]
 DOC_DIRS = [C, "api", "openspec/adr", "openspec/specs"]
-STATE = [gh_phase.PHASE_FILE, gh_phase.AMEND_FILE]
+STATE = [gh_phase.PHASE_FILE, gh_phase.AMEND_FILE, UNLOCK_FILE]
 WATCHED_STAGES = ("build:", "verify")
 MAX_SAVED = 1 << 20  # bigger files are compared by hash only and cannot be restored
 STACK_WATCHED = ("code", "build", "tests", "autotests", "loadtests", "securitytests")
@@ -718,8 +844,15 @@ def take_snapshot(root, agent="", agent_id=""):
     if phase.startswith(WATCHED_STAGES) and not others_running(root, agent_id):
         stack = stack_state(root, read_paths(root))
     return {"phase": phase, "change": change,
-            "log": len(gh_phase.read_log(root)), "window": window.get("files") or [],
+            "log": len(gh_phase.read_log(root)), "guard_log": guard_log_size(root), "window": window.get("files") or [],
             "wave": wave, "files": {rel: file_state(root, rel) for rel in files}, "stack": stack}
+
+
+def guard_log_size(root):
+    try:
+        return os.path.getsize(os.path.join(root, GUARD_LOG))
+    except OSError:
+        return 0
 
 
 def snapshot_path(root, event):
@@ -781,6 +914,8 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
             new_phase = old_phase
     if gh_phase.AMEND_FILE in changed and not by_script:
         bad.append(gh_phase.AMEND_FILE)
+    if UNLOCK_FILE in changed and guard_log_size(root) == snap.get("guard_log", 0):
+        bad.append(UNLOCK_FILE)  # written by hand, not by gh_guard.py
     window = set(snap.get("window") or []) | set((gh_phase.read_window(root) or {}).get("files") or [])
     for entry in by_script:
         window.update(entry.get("files") or [])
@@ -820,7 +955,8 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
                 bad.append(rel)
                 if reasons is not None:
                     reasons[rel] = reason
-    return bad
+    unlock = active_unlock(root)  # the owner's unlock: its paths are not put back
+    return [rel for rel in bad if not unlocked(unlock, rel)]
 
 
 def restore(root, snap, paths):
@@ -861,8 +997,13 @@ def record_base(root):
 def post(event):
     """PostToolUse on Bash: revert what the command changed against the rules, and say so;
     then, on the way into build, record the change's base."""
-    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+    root = project_dir(event)
+    note = None
+    if gh_guard is not None and os.path.isdir(os.path.join(root, ".claude")):
+        note = gh_guard.close_if_stage_changed(root)  # an unlock ends with its stage
     snap = load_snapshot(root, event)
+    if note:
+        print(json.dumps({"systemMessage": note}))
     if snap is None:
         if os.path.isdir(os.path.join(root, ".claude")):
             record_base(root)
@@ -895,6 +1036,9 @@ def post(event):
 
 def main():
     event = json.load(sys.stdin)
+    if not isinstance(event, dict):
+        raise ValueError("the hook input is not a JSON object")
+    EVENT.update(event)
     tool_input = event.get("tool_input") or {}
     if sys.argv[1:] == ["post"]:
         if event.get("tool_name") == "Bash":
@@ -917,6 +1061,8 @@ def main():
     if os.path.commonpath([root, path]) != root:
         return  # outside the project: not governed by the workflow
     rel = os.path.relpath(path, root)
+    if unlocked(active_unlock(root), rel.replace(os.sep, "/")):
+        return  # the owner's unlock (gh_guard.py), shown at session start and on the G4 card
 
     phase = read_word(root, ".claude/phase")
     if phase is None:
@@ -949,5 +1095,16 @@ def main():
         block(reason)
 
 
+def run():
+    """main(), failing closed: an error inside the guard blocks (exit 2) unless the owner's
+    unlock lets the call through."""
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:
+        sys.exit(fail_closed(e))
+
+
 if __name__ == "__main__":
-    main()
+    run()

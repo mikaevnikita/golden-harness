@@ -1005,5 +1005,96 @@ class ShellStackTests(unittest.TestCase):
         self.assertIsNotNone(self.read(f"docs/build/{CH}/base.txt"))
 
 
+class FailClosedAndUnlockTests(unittest.TestCase):
+    """An error inside the guard blocks (exit 2); the owner's unlock (gh_guard.py) opens paths."""
+
+    setUp, tearDown, write, run_hook, run_bash, read, build_stage = (
+        MainTests.setUp, MainTests.tearDown, MainTests.write, MainTests.run_hook,
+        MainTests.run_bash, MainTests.read, MainTests.build_stage)
+
+    def guard_script(self, *args, agent=False):
+        """gh_guard.py run as the main session would (or a subagent: refused before it runs)."""
+        script = os.path.join(os.path.dirname(self.script), "..", "gh", "scripts", "gh_guard.py")
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)
+        return subprocess.run([sys.executable, "-I", script, *args], cwd=self.root, env=env,
+                              capture_output=True, text=True, check=False)
+
+    def test_an_error_inside_the_guard_blocks_with_the_file_and_the_unlock(self):
+        self.build_stage("build:green")
+        self.write(".claude/gh/paths.ini", "code = src/*\n")  # no section header
+        res = self.run_hook(os.path.join(self.root, "README.md"))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("the guard itself failed", res.stderr)
+        self.assertIn(".claude/gh/paths.ini does not parse", res.stderr)
+        self.assertIn("gh_guard.py unlock --paths", res.stderr)
+
+    def test_a_raising_check_exits_2(self):
+        from unittest import mock
+        import io
+        event = {"tool_name": "Write", "tool_input": {"file_path": os.path.join(self.root, "a")}}
+        with mock.patch.object(guard_paths, "main", side_effect=RuntimeError("boom")), \
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), \
+                mock.patch.object(sys, "stderr", io.StringIO()) as err, \
+                mock.patch.dict(os.environ, CLAUDE_PROJECT_DIR=self.root):
+            guard_paths.EVENT.clear()
+            with self.assertRaises(SystemExit) as raised:
+                guard_paths.run()
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("RuntimeError: boom", err.getvalue())
+
+    def test_unlock_opens_the_listed_paths_until_lock(self):
+        self.build_stage("build:green")
+        src = os.path.join(self.root, "src/x.py")
+        self.assertEqual(self.run_hook(src).returncode, 2)  # rule 11: not the main session
+        res = self.guard_script("unlock", "--paths", "src/*", "--reason", "owner: fix it yourself")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.run_hook(src).returncode, 0)
+        self.assertEqual(self.run_hook(os.path.join(self.root, "tests/t.py")).returncode, 2)
+        self.assertEqual(self.guard_script("lock").returncode, 0)
+        self.assertEqual(self.run_hook(src).returncode, 2)
+
+    def test_star_unlock_lets_work_go_on_while_the_guard_is_broken(self):
+        self.build_stage("build:green")
+        self.write(".claude/gh/paths.ini", "broken\n")
+        self.assertEqual(self.run_hook(os.path.join(self.root, "src/x.py"), tool="Bash").returncode, 2)
+        res = self.run_hook("python3 -I .claude/gh/scripts/gh_guard.py unlock --paths '*' "
+                            "--reason x", tool="Bash")
+        self.assertEqual(res.returncode, 0, res.stderr)  # the unlock command itself passes
+        self.assertEqual(self.guard_script("unlock", "--paths", "*", "--reason", "x").returncode, 0)
+        self.assertEqual(self.run_hook(os.path.join(self.root, "src/x.py")).returncode, 0)
+        self.assertEqual(self.run_hook("ls", tool="Bash").returncode, 0)
+
+    def test_the_unlock_file_is_never_written_by_tools(self):
+        self.build_stage("build:green")
+        self.guard_script("unlock", "--paths", "*", "--reason", "x")
+        for name in (".claude/guard-unlock.json", ".claude/guard-log"):
+            res = self.run_hook(os.path.join(self.root, name), "{}")
+            self.assertEqual(res.returncode, 2, name)
+
+    def test_a_subagent_may_not_unlock_or_lock(self):
+        self.build_stage("build:green")
+        for command in ("python3 -I .claude/gh/scripts/gh_guard.py unlock --paths '*' --reason x",
+                        "python3 .claude/gh/scripts/gh_guard.py lock"):
+            res = self.run_hook(command, tool="Bash", agent="implementer")
+            self.assertEqual(res.returncode, 2, command)
+            self.assertIn("only the owner unlocks", res.stderr)
+            self.assertEqual(self.run_hook(command, tool="Bash").returncode, 0, command)
+        status = "python3 -I .claude/gh/scripts/gh_guard.py status"
+        self.assertEqual(self.run_hook(status, tool="Bash", agent="implementer").returncode, 0)
+
+    def test_a_hand_written_unlock_is_reverted(self):
+        self.build_stage("build:green")
+        self.run_bash("""printf '{"stage":"build:green","paths":["*"]}' > .claude/guard-unlock.json""")
+        self.assertIsNone(self.read(".claude/guard-unlock.json"))
+
+    def test_a_stage_change_closes_the_unlock(self):
+        self.build_stage("build:green")
+        self.guard_script("unlock", "--paths", "src/*", "--reason", "x")
+        post = self.run_bash("printf 'build:review\\n' > .claude/phase")
+        self.assertIn("Guard unlock closed", post.stdout)
+        self.assertIsNone(self.read(".claude/guard-unlock.json"))
+        self.assertEqual(self.run_hook(os.path.join(self.root, "src/x.py")).returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

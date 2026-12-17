@@ -490,7 +490,25 @@ finding, a should or a nit never blocks. The card carries one line from the ledg
   file (code, build, tests) the one who ran the command may not write in that stage
   (compared through git; skipped while another subagent runs). It also refuses build files
   that hide a failure or lower a bar (`|| true`, `exit 0`, a lower `fail_under`), and records
-  the change's base for `gate-tamper` when the stage first enters build.
+  the change's base for `gate-tamper` when the stage first enters build. It **fails closed**:
+  an error inside the guard (a malformed `paths.ini`, a broken script) blocks every write with
+  what broke and in which file, and the hook settings block on a crash or a timeout
+  (`"onFailure": "block"`). A second, static lock sits in the settings: `permissions.deny`
+  refuses Edit and Write of `.claude/hooks/`, `.claude/gh/scripts/`, `.claude/gh/vendor/` and
+  the settings files (the workflow's own scripts still write them through the shell).
+- **The owner's unlock of the guard.** When the guard blocks work the owner wants done, or is
+  broken itself, only the owner lets it through: the main session runs
+  `python3 -I .claude/gh/scripts/gh_guard.py unlock --paths <globs> --reason "<the owner's
+  words>"` **only when the owner asked for it in their own words** (quoted in `--reason`),
+  never on its own initiative, never to get past a refusal it merely finds inconvenient, and
+  never from a subagent (the guard refuses `gh_guard.py unlock|lock` there; a subagent reports
+  what was refused). `--paths '*'` is for a broken guard. It records who, when, why, which
+  paths and the stage in `.claude/guard-unlock.json`, takes out the deny rules the paths touch
+  (Claude Code reloads the settings, no restart), and lets the listed paths through, also for
+  the main session in build. It closes itself when the stage changes, or with `gh_guard.py
+  lock` once the work is done; `gh_guard.py status` shows it, the session start prints it
+  loudly and the G4 card names it. When the guard cannot even start, Bash is blocked too: the
+  owner runs the unlock in their own terminal.
 - **Rulings.** Small calls the agent makes without the owner (an ambiguity a sensible builder
   settles, a refused review finding) are one line each in `<change>/notes/rulings.md`, listed
   on the G1, G3 and G4 cards so the owner can overturn them. A call that changes behaviour,

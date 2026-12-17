@@ -102,7 +102,9 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    set by the workflow: the owner picks it with `/model`. **Never ask for a restart for
    this.** From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
-2. **Output style** — set `"outputStyle": "owner-brief"` in `.claude/settings.local.json`. It applies
+2. **Output style** — set `"outputStyle": "owner-brief"` in `.claude/settings.local.json` with a
+   short `python3 -I -c` through the shell (the settings files are closed to Edit and Write by
+   `permissions.deny`; keep every other key). It applies
    from the owner's next message (Claude Code reloads this key); say nothing about it.
 3. **OpenSpec** — run `openspec --version` and look for `openspec/`.
    - Found, version >= 2.3: keep its specs, changes, default schema and installed skills.

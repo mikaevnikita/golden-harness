@@ -18,6 +18,7 @@ to the stage it came from. What may be named:
 - design: the change's `design.md`, `api/*` (the contract), `openspec/adr/*`,
   `.claude/gh/suppressions.txt`;
 - spec: the change's delta specs (`specs/*`).
+A stage change closes an open unlock of the path guard (`gh_guard.py`).
 Every write of this script is appended to `.claude/phase-log` (JSON lines); the guard's check
 after a shell command accepts a stage change only when this log moved with it.
 """
@@ -28,6 +29,12 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import gh_guard  # .claude/gh/scripts/gh_guard.py: the owner's unlock of the path guard
+except ImportError:  # pragma: no cover  (an older install without it)
+    gh_guard = None
 
 PHASE_FILE = ".claude/phase"
 CHANGE_FILE = ".claude/change"
@@ -119,6 +126,10 @@ def set_stage(root, old, new, files=()):
         entry["files"] = list(files)
     with open(os.path.join(root, LOG_FILE), "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
+    if gh_guard is not None:  # an owner's unlock of the guard ends with its stage
+        note = gh_guard.close_if_stage_changed(root)
+        if note:
+            print(note)
 
 
 def add_ruling(root, change, stage, call, why):

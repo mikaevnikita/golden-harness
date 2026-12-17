@@ -91,7 +91,8 @@ flowchart LR
   waves, each agent held to its own task's files. While you read a gate, agents draft the next
   stage (design and test plan, the skeleton, the release texts); the gate's checks, review and
   security, autotests and load all run side by side.
-- **Hooks and gates enforce the order.** A path guard lets each stage write only its own files.
+- **Hooks and gates enforce the order.** A path guard lets each stage write only its own files;
+  it fails closed, and only you can unlock it (`gh_guard.py unlock`, in your own words).
   Every task ends with `make` gates: lint, types, architecture, tests, coverage, mutation, spec
   validation. "Done" means the gate is green.
 - **Size-aware.** Four lanes: **S** for a bug or a slow query (`/gh-fix`, a short plan), **Q**

@@ -26,6 +26,27 @@ The gates named here are described in [gates.md](gates.md).
   `set +e`; clean-up such as `rm -rf build || true` passes), a stubbed test script, excluded
   tests, a lowered coverage or mutation threshold and weaker type or lint settings. Known gap:
   two separate writes of one test each pass the one-test rule; review catches the rest.
+- **Fail closed, and your unlock.** An error inside the guard (a malformed `paths.ini`, a
+  broken script) blocks the call with exit code 2 and says what broke, in which file, and how
+  to unlock; the hook settings add `"timeout"` and `"onFailure": "block"` so a crash or a
+  timeout blocks too ([hooks](https://code.claude.com/docs/en/hooks)). A static second lock,
+  `permissions.deny` in the settings (`Edit(/.claude/hooks/**)`, `Edit(/.claude/gh/scripts/**)`,
+  `Edit(/.claude/gh/vendor/**)`, `Edit(/.claude/settings.json)`,
+  `Edit(/.claude/settings.local.json)`; an `Edit` rule covers every built-in file-editing tool,
+  [permissions](https://code.claude.com/docs/en/permissions)), holds even if a hook does not
+  run; the workflow's own Python scripts still write there. When you ask for it in your own
+  words, the main session runs `python3 -I .claude/gh/scripts/gh_guard.py unlock --paths
+  <globs> --reason "<your words>"`: it records who, when, why, the paths and the stage in
+  `.claude/guard-unlock.json` (closed to tools; a hand-made one is reverted), lifts the deny
+  rules the paths touch (settings reload live), and lets those paths through, also for the
+  main session in build. `--paths '*'` is for a broken guard. It closes on a stage change or
+  with `gh_guard.py lock`, which puts the deny rules back; `status` shows it, the session start
+  prints it first and the G4 card names it. A subagent's `gh_guard.py unlock|lock` is refused.
+  The installer merges the deny rules into your settings beside your own and removes only them
+  on uninstall.
+- **Subagents spawn no agents.** Every agent file has `disallowedTools: Agent`
+  ([sub-agents](https://code.claude.com/docs/en/sub-agents)); `tools/harness_lint.py` fails on
+  an agent without it or with `Agent`/`Task` in its `tools`.
 - **Shell writes and the amend window.** After every shell command the guard compares the
   stage files and the change's documents with a snapshot taken before it and reverts a stage
   written back into shape or design by hand, or a document changed by `sed -i`, `python3 -`

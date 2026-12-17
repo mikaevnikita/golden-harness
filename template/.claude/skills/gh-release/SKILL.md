@@ -129,7 +129,9 @@ and the **technical** ones added for coverage (`docs/build/<change>/technical-te
 review should items left from build (an owner who rejects one or leaves it: `review_check.py
 outcome … rejected|wontfix`), the rulings of the change (`notes/rulings.md`, one line
 each; `plan-checker` with the brief `rulings` runs before the card and each `ask` line is a
-decision on it), risks, what was left out, and the capabilities whose living specs the
+decision on it), the guard's unlocks during the change (`python3 -I
+.claude/gh/scripts/gh_guard.py status --short` for an open one, and the `unlock` lines of
+`.claude/guard-log` since the change began: paths, the owner's words, when), risks, what was left out, and the capabilities whose living specs the
 archive will update after approval (`openspec/specs/<capability>/`; none in lane S). Open the
 code review of `<base>...HEAD` and `pr.md` per `.claude/gh/owner-gate.md`.
 

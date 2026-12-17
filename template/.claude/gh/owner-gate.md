@@ -5,7 +5,11 @@ approvals: **G1** (acceptance criteria and their mandatory checks, `/gh-shape`),
 and plan on one card, `/gh-design`), **G4** (the code, `/gh-release`); G3 only for a fix plan
 after verify findings, G2s instead of G2 in lane S (`/gh-fix`).
 The channel is `owner.channel` in `.claude/gh/defaults.ini` (`python3 .claude/gh/scripts/gh_quality.py get
-owner.channel`). Only an explicit approval passes a gate.
+owner.channel`). Only an explicit approval passes a gate. The same holds for the path guard:
+`gh_guard.py unlock` runs only when the owner asked for it in their own words, quoted in
+`--reason` (WORKFLOW.md section 4, *The owner's unlock of the guard*); a refusal is reported
+on a card, never unlocked to save a question. An open unlock is a line on every card until it
+closes (`python3 -I .claude/gh/scripts/gh_guard.py status --short`).
 
 ## 0. Asking the owner — always `AskUserQuestion`
 
