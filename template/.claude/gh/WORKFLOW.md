@@ -146,8 +146,14 @@ context, a real trade-off) are ADRs in `openspec/adr/`, written in design.
 ### Code rules
 - **KISS / YAGNI inside the layers.** No factories, strategies, builders or generic hierarchies
   unless design asked for them. Three clear duplicated lines beat a confusing helper.
+- **DRY is about knowledge, not form.** One business rule (a limit, a formula, a validation, a
+  mapping) has one home; the same rule in two places is a finding, similar-looking lines are not.
 - **Deep modules, few seams.** A small interface over real behaviour beats many shallow pieces
   (vocabulary: the `codebase-design` skill).
+- **SOLID and GRASP map onto the rules above.** Dependency inversion, low coupling and protected
+  variations = the layers and ports declared inside, implemented by adapters (checked by `arch`);
+  single responsibility = the reviewer's *Structure* check; open/closed only where design names
+  the variation point, never speculatively.
 - **Immutability.** Value objects and DTOs are immutable with the language's own means (frozen
   dataclasses, records, readonly types, unexported fields with no setters); no shared mutable
   defaults.

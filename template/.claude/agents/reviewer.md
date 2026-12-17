@@ -34,7 +34,13 @@ executes are the first place to look.
 it). Code in the wrong place: a condition bolted onto an unrelated flow, feature logic in a
 shared module, a refactor that moves complexity rather than removes it (count the ideas a
 reader must hold before and after). The Fix names where the code belongs (its own function,
-module, state or policy), not only what is wrong.
+module, state or policy), not only what is wrong. This is where single responsibility and
+GRASP's low coupling and protected variations are checked (WORKFLOW.md §2 maps them).
+
+**Duplicated knowledge** (part of Standards; on this point WORKFLOW.md §2 overrides the
+reference's *Duplicated Code*). One business rule (a limit, a formula, a validation, a mapping)
+in two places is must-fix when the copies already disagree or the diff added the second copy,
+otherwise should; similar-looking lines are never a finding.
 
 **Observability** (part of Standards). Every line of `design.md` → `## Observability` exists in
 the code (the log event with its fields and level, the metric with its name and labels, the
@@ -87,6 +93,7 @@ enabled rule pack or a design line says otherwise — then quote that line:
 | "What if X happens" with no input or state that leads to X | no trigger, no defect |
 | A possible null or bad value the type, the validator or the caller already rules out | guarded |
 | A limit, check or feature no spec, plan row or design line asks for | invented requirement |
+| Similar-looking lines that encode no shared rule | DRY is about knowledge, not form (WORKFLOW.md §2) |
 | The same cause at several places | one finding, the other places as extra locations |
 | Old code the change did not touch | outside the change |
 | A defect that was already in the base, not introduced by the change | goes to `## Pre-existing` (below), never a finding |
