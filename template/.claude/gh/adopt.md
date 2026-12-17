@@ -42,6 +42,11 @@ does the steps itself only when the subagent cannot run.
    - `test`: the repository's tests; coverage is enforced **on changed lines** (diff coverage:
      e.g. `diff-cover` over a Cobertura / LCOV report, or the stack's equivalent): changed
      domain lines >= `$GH_COVERAGE_DOMAIN` %, other changed lines >= `$GH_COVERAGE_OTHER` %;
+     and a JUnit XML report of the tests run into `$GH_JUNIT_DIR` when it is set, through the
+     repository's own command and the runner's own option or variable (the header of
+     `commands.mk` lists hints; Gradle and Maven write one already: copy it). The same for
+     `autotests` and `securitytests` once they are on. A runner that cannot write one is the
+     owner's call at G2 (`test-plan.md` → `## Test results`);
    - `arch`: the architecture contracts for **new modules and the target layout** (step 4);
      old modules are listed as allowed exceptions in the contract's own config;
    - `mutate-incr` / `mutate`: on the domain files changed since `$GH_BASE` (both), never the
@@ -64,7 +69,8 @@ does the steps itself only when the subagent cannot run.
    repository's code (a domain file of the target layout, or the old code where the command
    only looks there), and `make -f .claude/gh/gh.mk gate-canary` (logs in
    `docs/build/adopt/canary-*.log`). With `GH_BASE` the commands check changed code only, so
-   each canary is a change: the script stages it in its temporary worktree.
+   each canary is a change: the script stages it in its temporary worktree. The `junit`
+   canary names one of the team's passing tests (`planned:`) and keeps it out of the run.
    - A gate that does not catch its canary, or a `coverage` / `mutate` / `arch` canary that
      broke for another reason (its `expect:` not in the output): fix the command in
      `commands.mk` or the canary and run again (`gate-plan` needs a full passing run against

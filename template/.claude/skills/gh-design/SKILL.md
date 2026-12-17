@@ -211,7 +211,9 @@ and change a value only for a reason this change gives. Write them into `test-pl
 profile; **what each one means for a component is in its profile** (*Quality keys meaning*):
 e.g. `stages.autotests` is E2E through the UI for `web`, `stages.load` is the performance
 budgets for UI, game and smart-contract components. When the change touches several
-components, *Why* names what the value means for each.
+components, *Why* names what the value means for each. When the stack's runner cannot write
+a JUnit report (skeleton or adoption said so), G2 asks the owner to accept that: the yes is
+`- none: <reason>` under `## Test results`, and the cards say "not checked" for test runs.
 
 | Key | Values | What it decides |
 |---|---|---|
@@ -256,8 +258,8 @@ and *Approved stack* row after G2.
 ### Test plan and tasks
 
 - `test-plan.md` — **built from `acceptance.md`**: one row per test, its first column the
-  check it proves (`AC-n.k`) or `tech`, then the scenario ID, the level, what is checked, why
-  this level. Every mandatory check (`[x]`) gets a row with a scenario that names its
+  check it proves (`AC-n.k`) or `tech`, then the scenario ID, the test as it will be called
+  (`<path>::<test name>`), the level, what is checked, why this level. Every mandatory check (`[x]`) gets a row with a scenario that names its
   criterion; the technical checks the criterion's last line counts get `tech` rows (domain
   branches, input parsing, the errors the owner left unmarked); every scenario has at least
   one row. When the mandatory checks alone would not reach the coverage threshold, add `tech`

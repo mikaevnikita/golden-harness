@@ -119,8 +119,11 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 
 ### gate-trace
 - **Checks:** every scenario of the change has a test with its ID; every ID in tests exists;
-  no test carries an `RT:` ID; every test the plan names for a required test exists.
-- **Typical red:** a test without its scenario marker; a renamed scenario.
+  no test carries an `RT:` ID; every test the plan names for a required test exists; every
+  row of the test plan's `## Tests` names its test (`<path>::<test name>`) and that test
+  exists.
+- **Typical red:** a test without its scenario marker; a renamed scenario; a plan row whose
+  test was written under another name.
 - **What to do:** a verify finding; the fix goes through `/gh-fix` (test defect → its writer).
 
 ### gate-traces
@@ -133,8 +136,21 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 
 ### gate-verify
 - **Checks:** gate-tamper, gate-task with the full domain mutation instead of the incremental
-  one (unless 0), and every task `[x]`. Writes `quality.log` in the verify round.
-- **Typical red:** a surviving mutant in untouched domain code; a task left open.
+  one (unless 0), and every task `[x]`. Then every test the plan names (rows and `RT:` lines
+  in the `tests` group) ran and passed: the `test` target writes JUnit XML into
+  `GH_JUNIT_DIR` (`docs/build/<change>/junit/test`), and `trace_check.py results` finds each
+  planned test there. A test that is absent from the report, skipped, failed or errored fails
+  it. No report fails too, unless the owner accepted at G2 that the stack cannot write one
+  (`test-plan.md` → `## Test results`: `- none: <reason>`): then it prints `NOT CHECKED` and
+  the cards say "not checked". `gate-autotests` and `gate-securitytests` run the same check
+  for their groups. Writes `quality.log` in the verify round.
+- **How a test is found in the report:** by name, ignoring parameters (`[eur]`, `(int)`, data
+  sets) and the nesting a runner puts in front (`suite › name`, `Class.method`,
+  `mod::tests::name`); then by file: a `file` attribute or a path-like class or suite name,
+  else the file's name in the class name, else its folder as the Go package. A case tied to no
+  file, or to another file, does not count (rule and tests in `junit_report.py`).
+- **Typical red:** a surviving mutant in untouched domain code; a task left open; a planned
+  test deselected, skipped or renamed.
 - **What to do:** a verify finding `V-N-k`; `/gh-fix`.
 
 ### gate-security
@@ -163,11 +179,14 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 - **Checks:** each configured gate catches a known violation. The canaries in
   `.claude/gh/canaries/` (one per gate, written by `skeleton-builder`: an unused import for
   lint, a type error for types, a forbidden import for arch, a failing assertion for test, an
-  uncovered domain branch for coverage, a surviving mutant for mutate, an invalid contract)
+  uncovered domain branch for coverage, a surviving mutant for mutate, an invalid contract,
+  a planned test kept out of the run for junit)
   are applied one by one in a temporary `git worktree` of HEAD plus the uncommitted work, never
   in the working tree. With the canary the gate's target must fail; on the clean tree it must
   pass (`gate_canary.py`). A coverage, mutate or arch canary carries `expect: <regex>`, the
-  tool's message for its rule, which must appear in the target's output. Skipped with a note: `mutation = 0`, stages that are off, stub
+  tool's message for its rule, which must appear in the target's output. The junit canary
+  names a passing test (`planned:`): the clean run's JUnit report must show it passed, the
+  run with the canary in must not. Skipped with a note: `mutation = 0`, stages that are off, stub
   targets, targets an ADR declares unused (the note names the ADR). Logs `canary-*.log` in `docs/build/skeleton/` (adoption: `docs/build/adopt/`).
 - **Typical red:** `does NOT catch` (a linter pointed at the wrong folder, a threshold that
   never reaches the tool, an architecture contract with no layers); `missing` (a configured

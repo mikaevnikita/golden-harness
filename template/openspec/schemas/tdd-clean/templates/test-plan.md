@@ -2,14 +2,16 @@
 
 <!-- Built from acceptance.md: one row per test. Every mandatory check ([x] AC-n.k) has a row
      naming it and its scenario (gate-plan); the builder's technical checks are rows marked
-     `tech`. Lowest level that proves the check; higher only with a reason. Optional level
-     `property` for an invariant of domain code: many generated inputs, the invariant checked on
-     each, with the stack's approved property library, beside the example rows. -->
+     `tech`. Lowest level that proves the check; higher only with a reason. Test: the test as it
+     will be called, `<path>::<test name>` (gate-trace: it exists; gate-verify: it ran and
+     passed in the test report). Optional level `property` for an invariant of domain code:
+     many generated inputs, the invariant checked on each, with the stack's approved property
+     library, beside the example rows. -->
 
-| Check | Scenario ID | Level | What is checked | Why this level |
-|---|---|---|---|---|
-| AC-1.1 | `<capability>/<requirement>/<scenario>` | domain | | |
-| tech | `<capability>/<requirement>/<scenario>` | domain | | |
+| Check | Scenario ID | Test | Level | What is checked | Why this level |
+|---|---|---|---|---|---|
+| AC-1.1 | `<capability>/<requirement>/<scenario>` | `tests/domain/test_limit.py::test_rejects_a_payment_over_the_limit` | domain | | |
+| tech | `<capability>/<requirement>/<scenario>` | `tests/domain/test_limit.py::test_accepts_a_payment_at_the_limit` | domain | | |
 
 ### Mandatory groups
 <!-- From WORKFLOW.md section 3 and the enabled rule packs, mapped to rows above. -->
@@ -21,6 +23,15 @@
      reason. The ID stays here: the test code never carries it.
 - `RT:common/observability/request-id` → `tests/api/test_logging.py::test_log_lines_carry_the_request_id` (interface)
 - `RT:common/feature-flags/flag-off` — n/a: this change adds no flag
+-->
+
+## Test results
+
+<!-- Leave empty: the test runs write JUnit XML reports and gate-verify (and gate-autotests,
+     gate-securitytests) checks that every test named above ran and passed. Only when the
+     stack cannot write a report, the owner accepts that at G2 with one line, and the cards
+     then say "not checked" for it:
+- none: <why the stack writes no test report>
 -->
 
 ## Quality decisions

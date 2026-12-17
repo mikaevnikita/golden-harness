@@ -30,6 +30,12 @@ ifeq ($(GH_PROJECT_KIND),adopted)
 export GH_BASE := $(shell git merge-base HEAD $(GH_BASE_BRANCH) 2>/dev/null)
 endif
 GH_MK    := .claude/gh/gh.mk
+# Test reports: the test targets of commands.mk write JUnit XML into $(GH_JUNIT_DIR) (one
+# folder per run: test, autotests, securitytests); `trace_check.py results` reads them back
+# to prove that every test the change's plan names ran and passed.
+GH_JUNIT_ROOT := docs/build/$(or $(CHANGE),skeleton)/junit
+export GH_JUNIT_DIR ?= $(CURDIR)/$(GH_JUNIT_ROOT)/test
+gh-junit-clear = $(PYTHON) .claude/gh/scripts/junit_report.py clear
 SUB      := $(MAKE) --no-print-directory -f $(GH_MK)
 GH_SERIAL ?=
 
@@ -113,6 +119,7 @@ gate-contract:
 ## GH_MUTATION = 0) run at the same time, except those in GH_SERIAL (gh-checks above)
 gate-task: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --change $(CHANGE)
+	$(gh-junit-clear) "$(GH_JUNIT_DIR)"
 	$(call gh-checks,lint types arch test $(gh-mutate-incr))
 	$(OPENSPEC) validate $(CHANGE) --strict
 
@@ -169,12 +176,16 @@ gate-living:
 
 ## gate-verify: the quality part of verify, run by the orchestrator: gate-task with the full
 ## domain mutation in place of the incremental one (it covers the changed files) + every task
-## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL.
+## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL;
+## then every planned test of the `tests` group ran and passed in the JUnit reports of that run
+## (trace_check.py results; NOT CHECKED when the owner accepted no report at G2).
 ## Trace, autotests, security tests and load are run by the check-* agents in parallel.
 gate-verify: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --verify --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
+	$(gh-junit-clear) "$(GH_JUNIT_DIR)"
 	$(call gh-checks,lint types arch test $(gh-mutate))
+	$(PYTHON) .claude/gh/scripts/trace_check.py results --change $(CHANGE) --group tests --junit "$(GH_JUNIT_DIR)"
 	$(OPENSPEC) validate $(CHANGE) --strict
 
 ## gate-security: the latest security report (build:review) has every part of the fp-check method for
@@ -202,13 +213,18 @@ gate-release: gh-change gate-traces gate-living
 ## securitytests target under its own Docker Compose project (COMPOSE_PROJECT_NAME, default
 ## gh-<repo>-autotests / -loadtests / -securitytests, so they can run in parallel) and always tear it down afterwards, pass or fail: the service logs go
 ## to $GH_COMPOSE_LOGS first (when set), then `docker compose -p <name> down -v --remove-orphans`.
-## Nothing is left running after a failed or interrupted run.
+## Nothing is left running after a failed or interrupted run. The target writes its JUnit
+## reports into its own GH_JUNIT_DIR (docs/build/<change>/junit/<stage>); with an active change,
+## gate-autotests and gate-securitytests then check that every planned test of their group ran
+## and passed (trace_check.py results). Load scenarios are checked by check-perf, not here.
+gh-results = $(if $(CHANGE),$(if $(filter-out loadtests,$(1)), && $(PYTHON) .claude/gh/scripts/trace_check.py results --change $(CHANGE) --group $(1) --junit "$(GH_JUNIT_ROOT)/$(1)"))
 GH_COMPOSE_BASE := gh-$(shell basename "$(CURDIR)" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-')
 define gh-compose-run
 	@name="$${COMPOSE_PROJECT_NAME:-$(GH_COMPOSE_BASE)-$(1)}"; export COMPOSE_PROJECT_NAME="$$name"; \
 	trap 'if [ -n "$$GH_COMPOSE_LOGS" ]; then docker compose -p "$$name" logs --no-color > "$$GH_COMPOSE_LOGS" 2>&1; fi; \
 	      docker compose -p "$$name" down -v --remove-orphans > /dev/null 2>&1 || true' EXIT INT TERM; \
-	$(SUB) $(1)
+	$(gh-junit-clear) "$(GH_JUNIT_ROOT)/$(1)" && \
+	$(SUB) $(1) GH_JUNIT_DIR="$(CURDIR)/$(GH_JUNIT_ROOT)/$(1)" $(call gh-results,$(1))
 endef
 gate-autotests:
 	$(call gh-compose-run,autotests)

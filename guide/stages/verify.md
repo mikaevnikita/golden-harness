@@ -56,7 +56,9 @@ flowchart TD
 
 ## Checks and gates
 
-- `gate-verify` (gate-tamper, gate-task with the full domain mutation, every task `[x]`).
+- `gate-verify` (gate-tamper, gate-task with the full domain mutation, every task `[x]`, then
+  every planned test ran and passed in the JUnit report; "not checked" when the owner
+  accepted no report at G2).
 - `gate-trace` (inside check-acceptance, or alone in fast verify).
 - `gate-autotests`, `gate-loadtests`, `gate-securitytests` (run by the check agents, each in
   its own compose project).

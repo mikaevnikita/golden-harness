@@ -64,7 +64,14 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    per agent (`GH_TEST_SCHEMA` passed on as a product-named variable such as `TEST_DB_SCHEMA`,
    which the test fixture uses to create and drop its own schema) or no integration tests in
    `test-fast`, so they run one by one in the wave's gate-task; write the choice in
-   `.claude/gh/PROJECT.md` → *Commands*. Fill the table in
+   `.claude/gh/PROJECT.md` → *Commands*. Make `test`, `autotests` and `securitytests` write a
+   JUnit XML report of the tests they ran into the folder `GH_JUNIT_DIR` names, when it is set
+   (one or more `*.xml` files): the gates read it to prove that every test the plan names ran
+   and passed. Use the runner's own JUnit output and tie each test to its file where the
+   runner can (a `file` attribute, or a class or suite name made from the path); the header
+   of `commands.mk` lists flags of common runners as hints, to check against the stack's docs.
+   A stack whose runner cannot write one is the owner's call at G2, never a target that
+   writes nothing. Fill the table in
    `.claude/gh/PROJECT.md` → *Commands* as well. Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
    suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (G4 "Try it" is built from it; the
@@ -96,7 +103,11 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    from the domain into an outer layer; `test.patch` a failing assertion; `coverage.patch` an
    uncovered branch in the domain (target `test`); `mutate.patch` a domain test weakened so a
    mutant survives (unless `mutation = 0`); `contract.patch` an invalid contract file in `api/` (when there is one);
-   `autotests` / `securitytests` a broken expectation, only when those stages are on. A
+   `autotests` / `securitytests` a broken expectation, only when those stages are on;
+   `junit.patch` a planned test kept out of the run (a skip marker, a deselecting option, the
+   test renamed), with a `planned: <path>::<test name>` line naming that test of the
+   skeleton: the clean run's report must show it passed, the run with the canary in must not
+   (this proves the report is written and ties the test to its file). A
    canary is a unified diff against the skeleton (`<gate>.patch`) or a whole file
    (`<gate>.file` with a `path:` line); header lines first (`why:`, optional `target:`), a
    blank line, then the body (`.claude/gh/scripts/gate_canary.py` describes the format).
