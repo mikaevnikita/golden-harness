@@ -47,7 +47,8 @@ All by the main session.
 5. **Squash**: `git add -A`, `git reset --soft $(git merge-base <base> HEAD)`,
    `git commit -F docs/release/<change>/commit.txt`, then `release_clean.py check` again. A
    new project's skeleton committed at G2 stays its own commit.
-6. **G4 card.**
+6. **G4 card.** It lists every exception the change added to `suppressions.txt`, one line
+   each with its ADR (`suppressions_diff.py added`).
 7. **After approval (T16):**
    1. `release_clean.py approve --change <change>` writes the G4 `Status` into `pr.md` with
       the SHA of the commit you approved.

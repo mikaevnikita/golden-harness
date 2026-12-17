@@ -14,7 +14,8 @@ The only description of lane S: WORKFLOW.md, the README and `/gh-build` point he
    under Other — what they did, what they expected, what happened) Then name the change `fix-<short-slug>` yourself
    (say the name in one line; the owner may correct it); `openspec new change <name> --schema tdd-clean`;
    `printf '<name>\n' > .claude/change`; `printf '0\n' > .claude/fix-round`;
-   `printf 'shape\n' > .claude/phase`. Add `skip_specs: true` to its `.openspec.yaml`.
+   `printf 'shape\n' > .claude/phase`,
+   `python3 -I .claude/gh/scripts/suppressions_diff.py snapshot --change <name>`. Add `skip_specs: true` to its `.openspec.yaml`.
    Switch to the change's branch as `/gh-shape` (*Start*, step 4) does.
    **Kind**: `bug` (wrong behaviour) or `perf` (right answer, too slow or too heavy: a slow
    query or endpoint, N+1, memory, a timeout). Say which in one line; the owner may correct it.

@@ -353,7 +353,10 @@ blocks in `plan.md` and `design.md` in `plannotator`), each with your recommenda
    app; in `terminal` the start command and the URL), the token summary; …); observability
    (log fields, metrics, spans — one line each); rollout (the flag or "no flag", why); in the
    first change the stack as chosen (one line per slice) and "skeleton: green" with the log
-   paths; the design decisions, one line each (the recommendation, the ADR link).
+   paths; the design decisions, one line each (the recommendation, the ADR link); the
+   **exceptions**: every line `python3 -I .claude/gh/scripts/suppressions_diff.py added
+   --change <name>` prints (a lint, type, coverage, mutation or scanner exception the change
+   added to `.claude/gh/suppressions.txt`), one line each with its ADR, or "no new exceptions".
 2. **Plan**: `plan.md` as a short list, one line per task in build order, in plain words
    (`N.M what it delivers, what a person can see or try — blocked by … — parallel with … —
    ~time`; more than 12 tasks → the first 12 and "+K more in `plan.md`"), the total time;

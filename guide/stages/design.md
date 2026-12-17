@@ -121,7 +121,9 @@ decisions.
 During part 1, interactive questions with the recommendation first. At the end, one G2 card
 with three blocks (`skills/gh-design/SKILL.md`):
 
-- **Design**: signatures, profile topics, observability, rollout, stack, ADRs.
+- **Design**: signatures, profile topics, observability, rollout, stack, ADRs, and every
+  exception the change added to `suppressions.txt`, one line each with its ADR
+  (`suppressions_diff.py added`), so you see them without opening the ADRs.
 - **Plan**: at most 12 tasks, test counts, the two `to-tickets` questions (granularity and
   blocking edges), the quality values with the looser ones named, security tests.
 - **Infrastructure**: containers, tools, stubs (`gh_quality.py stubs --verify`), run time.

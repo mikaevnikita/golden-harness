@@ -36,7 +36,9 @@ The owner never has to name the change. Find out what it is about, then name it 
    verb first: `add-wallets (Recommended)`) and, for a big task, a narrower or wider first
    slice. A large task is split here, not later: recommend a thin end-to-end slice.
 3. `openspec new change <name> --schema tdd-clean`, then `printf '<name>\n' > .claude/change`,
-   `printf '0\n' > .claude/fix-round`, `printf 'shape\n' > .claude/phase`.
+   `printf '0\n' > .claude/fix-round`, `printf 'shape\n' > .claude/phase`,
+   `python3 -I .claude/gh/scripts/suppressions_diff.py snapshot --change <name>` (the base
+   the G2 and G4 cards list new suppressions against).
 4. **The change's branch** — one branch per change, from start to PR, named the team's way:
    `<branch>` = `python3 -I .claude/gh/scripts/gh_quality.py branch <name>` (`project.branch`,
    `feature/<name>` by default). On the base branch (`project.base`, else `main`): `git switch -c

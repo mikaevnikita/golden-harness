@@ -19,7 +19,9 @@ The gates named here are described in [gates.md](gates.md).
   state files are never edited by tools. The guard also reads what is written: it refuses
   skip markers in tests, lint, type, coverage, mutation and security-scanner suppressions
   (`noqa`, `biome-ignore`, `pragma: no cover`, `nosemgrep`, `gitleaks:allow`,
-  `Stryker disable`, `pragma: no mutate`, …; unless listed in `.claude/gh/suppressions.txt`), linter and CI config outside the init and skeleton steps, more than one new test
+  `Stryker disable`, `pragma: no mutate`, …; unless listed in `.claude/gh/suppressions.txt`; each line cites an ADR, and the lines a change
+  adds are listed on its G2 and G4 cards by `suppressions_diff.py`, against a copy taken when
+  the change starts), linter and CI config outside the init and skeleton steps, more than one new test
   per write with `tdd_cycle = test`, and shell commands that bypass git hooks
   (`--no-verify`). In build files (Makefile, `*.mk`, `package.json`, `pyproject.toml`, CI
   files, …) it refuses an ignored failure (`|| true`, `exit 0`, `continue-on-error`,

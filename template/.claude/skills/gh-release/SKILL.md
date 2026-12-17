@@ -132,7 +132,9 @@ outcome … rejected|wontfix`), the rulings of the change (`notes/rulings.md`, o
 each; `plan-checker` with the brief `rulings` runs before the card and each `ask` line is a
 decision on it), the guard's unlocks during the change (`python3 -I
 .claude/gh/scripts/gh_guard.py status --short` for an open one, and the `unlock` lines of
-`.claude/guard-log` since the change began: paths, the owner's words, when), risks, what was left out, and the capabilities whose living specs the
+`.claude/guard-log` since the change began: paths, the owner's words, when), the exceptions
+the change added (`suppressions_diff.py added --change <name>`: one line each with its ADR,
+or "no new exceptions"; a line without an ADR is a defect to fix before the card), risks, what was left out, and the capabilities whose living specs the
 archive will update after approval (`openspec/specs/<capability>/`; none in lane S). Open the
 code review of `<base>...HEAD` and `pr.md` per `.claude/gh/owner-gate.md`.
 
