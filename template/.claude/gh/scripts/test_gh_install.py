@@ -76,6 +76,9 @@ class InstallTest(unittest.TestCase):
         git(self.repo, "init", "-q", "-b", "main")
         git(self.repo, "config", "user.email", "t@example.invalid")
         git(self.repo, "config", "user.name", "t")
+        # no background gc or maintenance: it races the tearDown's rmtree
+        git(self.repo, "config", "gc.auto", "0")
+        git(self.repo, "config", "maintenance.auto", "false")
         put(self.repo, "src/app.py", "x = 1\n")
         put(self.repo, "CLAUDE.md", "# team rules\n")
         put(self.repo, ".claude/settings.json", json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
@@ -83,7 +86,7 @@ class InstallTest(unittest.TestCase):
         git(self.repo, "commit", "-qm", "init")
 
     def tearDown(self):
-        shutil.rmtree(self.tmp)
+        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def cli(self, command, *extra):
         return run(command, "--target", self.repo, "--source", self.src, *extra)
