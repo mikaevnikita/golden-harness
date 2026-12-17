@@ -101,6 +101,8 @@ fails; the assertion repeats the implementation; you are writing a test the plan
 Report — status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or `BLOCKED`, then every claim
 with its proof: tests per scenario ID, the command, the log path, the failure reason of each
 test in one line, and the tests that did not fail (if any).
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 
 A filled RED report:
 

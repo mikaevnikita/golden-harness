@@ -25,7 +25,8 @@ gets one line per gate.
 
 **Trust files, not reports.** Every subagent ends with a status: `DONE`; `DONE_WITH_CONCERNS`
 (read the concerns before going on); `NEEDS_CONTEXT` (answer from the documents and resume it
-with SendMessage, or ask the owner); `BLOCKED` (stop, tell the owner). "Done" is a claim, and
+with SendMessage, or ask the owner); `BLOCKED` (stop, tell the owner). A reply with no status
+that leaves work undone counts as `BLOCKED`, not done. "Done" is a claim, and
 its proof is one `gate-task` run of your own (step 4, *Gate*): green → mark the task `[x]`;
 red → back to the agent with the failing lines. Do not re-read the diff yourself and do not
 start another agent to check it: the gate holds the tests, the tamper check and the

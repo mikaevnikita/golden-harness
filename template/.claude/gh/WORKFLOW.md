@@ -377,7 +377,8 @@ If a lane S bug reveals a gap in the specs, the change moves to lane M (T15).
    that needs one runs alone in its wave. Integration tests on one database get a schema per
    agent or run one by one in the wave's gate-task (`.claude/gh/skeleton.md`). TDD cycle `test` (G2): inside a task, RED → GREEN
    one test-plan row at a time, the same two agents continued. Every subagent ends with a
-   status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`); the orchestrator proves a
+   status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`; a reply that stops with
+   work left undone is `BLOCKED` or `NEEDS_CONTEXT`, never `DONE`); the orchestrator proves a
    `DONE` with one gate-task run of its own before marking the task (no re-read of the diff,
    no extra checking agent). After two red gate-task runs in a
    row on one task by the implementer's fault, it reruns `implementer` once on the stronger

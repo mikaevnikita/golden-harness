@@ -62,6 +62,8 @@ Run `make -f .claude/gh/gh.mk gate-plan > docs/build/<change>/gate-plan.log 2>&1
 lines only). Then run `python3 -I .claude/gh/scripts/gh_quality.py stubs --verify --change
 <change>` for the targets the approved stages still need.
 
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
 `BLOCKED`; the gate-plan line with its log path; tasks count and the rough total; the build
 mode and, for waves, the waves in one line; tests per

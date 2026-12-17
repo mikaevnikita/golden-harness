@@ -42,5 +42,7 @@ warm-up, ports, readiness, contention) and fix it; never retry until green. Name
 the report.
 Report: scenarios per scenario ID, the commands, the log path.
 
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
 `docs/build/<change>/`, named by path.

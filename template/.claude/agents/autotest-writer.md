@@ -58,5 +58,7 @@ Keep `autotests/README.md` (how to run, environment variables, `EVIDENCE_DIR` fo
 `docs/build/<change>/autotests-smoke.log`. Report: tests per scenario ID, the command, the log
 path.
 
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
 `docs/build/<change>/`, named by path.

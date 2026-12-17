@@ -44,6 +44,8 @@ Write the full report to `docs/build/skeleton/report.md`: what you built (layout
 `paths.ini` groups, the `commands.mk` targets filled and the ones still stubs, CI, the canaries per gate), every check
 with its log path and result, the rulings, the open questions.
 
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines: status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
 `BLOCKED`; one line "skeleton: green" (or what is red) with the log folder; one line "gate canaries:
 N of N caught" (or the gates that do not); what CI runs; the

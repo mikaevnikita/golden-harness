@@ -75,6 +75,8 @@ still green; `make -f .claude/gh/gh.mk gate-task` passes. Save the gate output t
 Report — status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or `BLOCKED`, then every claim
 with its proof (claim → command → result → log path): files changed, the gate line, findings
 fixed and findings refused with the reason, anything you stopped on.
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 
 Hand back at most about 15 lines (status, counts, file paths); logs and long lists go to files in
 `docs/build/<change>/`, named by path.

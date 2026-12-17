@@ -33,5 +33,7 @@ the tasks need, so no task of a parallel wave has to change them; evidence that 
 compiles or imports and `make -f .claude/gh/gh.mk test-fast` runs (command and last lines, full log path if you saved one to
 `docs/build/<change>/`).
 
+A reply that stops with work left undone is not `DONE`: its status is `BLOCKED` (something
+stops you) or `NEEDS_CONTEXT` (you need an answer), and it names what is missing.
 Hand back at most about 15 lines; longer output (build logs, file lists) goes to a file in
 `docs/build/<change>/` and you name the path.
