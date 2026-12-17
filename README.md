@@ -272,6 +272,35 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
+## What's new in 3.2
+
+**Gates proven to bite, a project tour, deeper backend rules.**
+- **Gate canaries**: the skeleton (or the adoption baseline) gets one known violation per
+  configured gate in `.claude/gh/canaries/`; `make -f .claude/gh/gh.mk gate-canary` applies
+  each in a temporary worktree and expects its gate to fail, and the clean tree to pass. A
+  gate that stays green on its canary is a broken gate, found before it is trusted.
+- **`/gh-tour [topic]`**: a guided tour of the repository in dependency order, from the domain
+  outward: the layer map, business flows traced through the code, a level per reader. Notes
+  go to `docs/explain/tour-<slug>/` and refresh only what changed. `/gh-explain [question]`
+  stays the short answer to one question. Adoption offers the tour at G2.
+- New `backend/schema-migrations` pack (default for backend): backward-compatible
+  migrations, expand then contract, batched resumable backfills, online indexes, a tested
+  rollback.
+- Idempotency keys in `backend/http-api` (from the operation, body hash, in-flight
+  duplicates, retention), caches and connection pools in `backend/db-concurrency`.
+- Performance work in `/gh-fix` and `check-perf`: at least 3 runs, a gain only beyond the
+  noise, dropped attempts listed.
+- `security-baseline` rules 9–12: deletes inside an allowed root, trust by author, rotate a
+  leaked secret first, a scanner that exits 0 on findings fails the gate. The reviewer checks
+  that code sits in the right place (should).
+
+### Upgrading to 3.2
+
+Run `golden-harness update`. A project with a skeleton gets canaries the next time it passes
+`design:skeleton`; to add them now, ask for `skeleton-builder` to write them and run
+`make -f .claude/gh/gh.mk gate-canary`. The new required tests of the backend packs can be
+marked `n/a` with a reason where they do not apply.
+
 ## What's new in 3.1
 
 **Sharper interviews, a guard that fails closed, fewer ways to cheat a gate.**
