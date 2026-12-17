@@ -276,35 +276,29 @@ golden-harness builds on these projects and does not replace them. OpenSpec is t
 format. Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits, and several techniques come from superpowers (see [Credits](#credits)).
 
-## What's new in 3.3.1
+## What's new in 3.3.2
 
-The borrowed methods now run as the workflow says they do. An audit of the Trail of Bits,
-OWASP, Matt Pocock, OpenSpec, Karpathy and addyosmani parts found seven places where a step was
-written down but not wired in. Each is fixed and tested.
-- `gate-security` checks the report's coverage: one line `- <id> — Ran: <result>` or
-  `— Skipped: <reason>` for insecure-defaults, semgrep or codeql, sharp-edges, the baseline
-  and every enabled kit. Every candidate names its `Source:`, and every proven blocking
-  finding of `security-auditor` must appear as a candidate.
-- `/insecure-defaults:audit` takes one path, so it runs once per changed code root, with one
-  coverage line each (`- insecure-defaults — Ran: src: findings`).
-- `gate-plan` requires a passing full `gate-canary` run against the current `commands.mk`.
-  Coverage, mutate and arch canaries name the tool's message in `expect: <regex>`, so a canary
-  that breaks the build for another reason no longer counts as caught.
-- `gate-review` refuses a `## Pre-existing` item whose line the change itself added.
-- `test-writer` preloads the `tdd` skill and maps the glossary and ADRs to `openspec/`.
-  `harness_lint` checks that every skill an agent preloads exists.
-- `gate-release` skips `openspec validate --all --strict` when there are no specs and no
-  changes, as in a project before its first archive.
-- The skills `openspec init` writes to `.agents/skills/` and links from `.claude/skills/` stay
-  out of git and out of the PR.
+- Contract first now covers every contract, not only OpenAPI. Any file under `api/` (an
+  AsyncAPI file, a JSON Schema of a message, a `.proto`, an ABI) makes `gate-contract` run your
+  `contract` target, and `gate-canary` checks that the target catches a broken contract. The
+  `backend/queues-workers` pack adds a required test: every message a component publishes or
+  consumes validates against its schema.
+- An adopted repository with no architecture tool can pass `gate-plan`. A target that an ADR
+  declares unused (`echo "arch: not used, ADR-0003"`) is skipped by `gate-canary` with the ADR
+  named. Before, it demanded a canary that could never fail.
+- The rules say what DRY and SOLID mean here. DRY is about knowledge: one business rule in two
+  places is a review finding, similar-looking lines are not. Dependency inversion, low coupling
+  and protected variations are the layers and ports that `arch` checks. Single responsibility is
+  the reviewer's structure check, and open/closed applies only where design names the point
+  that varies.
 
-### Upgrading to 3.3.1
+### Upgrading to 3.3.2
 
-Run `golden-harness update`, then:
-- Security reports written before 3.3.1 fail `gate-security` until they have the coverage
-  lines and a `Source:` per candidate.
-- Add `expect: <regex>` to the coverage, mutate and arch canaries and run a full
-  `make -f .claude/gh/gh.mk gate-canary` once, or `gate-plan` fails.
+Run `golden-harness update`. If `api/` holds any file other than a README, make `contract` a
+real target in `.claude/gh/commands.mk`, add its canary and run a full
+`make -f .claude/gh/gh.mk gate-canary`. With the `backend/queues-workers` pack on, map
+`RT:backend/queues-workers/message-schema` in the next test plan or mark it `n/a`. Coming from
+3.3.0, also follow the [3.3.1 upgrade steps](https://github.com/mikaevnikita/golden-harness/releases/tag/v3.3.1).
 
 Earlier versions: [release notes](https://github.com/mikaevnikita/golden-harness/releases).
 
