@@ -162,6 +162,6 @@ project defaults; the stage becomes `build:scaffold`.
 | S | `/gh-fix` writes a short `design.md` and a `test-plan.md` (perf: a guard test; defaults with autotests and load off; iteratively) and `tasks.md` with `FIX-n`. Gate is **G2s**, `Status` in `test-plan.md` (`guide/stages/fix.md`) |
 | Q | starts with mutation 0, security, autotests and load off; build mode at-once; no builder check of the plan |
 | M | full; build mode iteratively; UI E2E on for a UI component |
-| L | full; build mode waves (every task names its `Files:`); security, autotests and load proposed yes |
+| L | full; build mode waves (every task names its `Files:`, the common work in a foundation task first; the G2 card shows the waves and their overlaps); security, autotests and load proposed yes |
 
 A fintech or crypto pack keeps security on in every lane (`WORKFLOW.md` §4, *Lanes*).

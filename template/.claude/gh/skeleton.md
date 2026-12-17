@@ -74,6 +74,17 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    *Autotests* and *Load tests* (how the service starts in Docker from a clean state;
    topology) and *Release exclusions* (project-specific paths, the file size limit). A tool
    for a stage nobody has turned on yet (mutation, load) may wait until a G2 turns it on.
+
+   **Merge configuration** (build mode `waves`: a wave's task branches are merged by git before
+   any agent sees them). Look at the files several tasks are likely to touch (the profile's
+   *Waves* hints are examples) and say how each merges, in local files only, never committed:
+   `.git/info/attributes` with `merge=union` for line lists whose order does not matter, a
+   custom driver registered in `.git/config` (`git config merge.<name>.driver …`) where the
+   stack has one, `-merge` for files that must never be text-merged, and
+   `gh-regen=<target>` for generated files (lock files, generated clients), with that
+   `<target>` in `commands.mk` regenerating the file from its sources. An optional
+   `wave-setup` target installs what a new worktree needs beyond the linked `node_modules`,
+   `.venv` and `venv`. A repository that will not run waves needs none of it.
 4. **CI** — copy `.claude/gh/ci/ci.yml` to `.github/workflows/ci.yml` and complete it (project
    checks; it stays in PRs). Nothing of the workflow is committed, so it gets no CI of its
    own: `ci.yml` runs the product's own commands only. If the repository already has CI, extend it instead of adding a
@@ -113,6 +124,10 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    (wrong folder, threshold not passed, empty layer contract) and run it again; when it cannot
    be fixed with the approved tools, it is a question for the owner. Ignored folders the
    commands need beyond `node_modules`, `.venv` and `venv`: `CANARY_LINKS="<dir> …"`.
+   With a merge configuration (step 3), add a merge canary `merge-<what>.patch`: two diffs of
+   the same file, separated by a line `=== second change ===`, that git alone would leave in
+   conflict (two entries added at one place of a union list, two changes to a dependency
+   manifest whose lock file is regenerated). It must report `merges`.
 7. **The design's names against the linter** — so a rule clash surfaces now, not in build.
    Write a throwaway stub from `design.md`: every exception or error type, class, function
    and method it names, with the signatures as designed and empty bodies, plus one line per
