@@ -31,7 +31,12 @@ item each (`` - `src/app/old.py:12` — <what is wrong>; <the follow-up in one l
 never block, enter no ledger and become no `R-n` task; the count is printed and named on the
 summary line, so the owner can open a follow-up. A finding block (`## F-<k>`) under
 `## Pre-existing` fails the gate: it is either this change's finding (above the heading) or a
-list item.
+list item. So does an item that lies in the change: its `path:line` (or any line of a
+`path:a-b` range) is an added or changed line of `git diff <base>` (new line numbers; a line
+only removed is not one), or it names a bare `path` (no line) of a file the diff adds. Such a
+defect is the change's own and must be a finding. An item with no line on a file that was
+already there, or with a screen name instead of a path, cannot be placed on a line and is not
+checked; with no base (no git) no item is checked.
 
 A finding is **proven** when its Quote (whitespace collapsed, at least 8 characters) is on the
 lines Location +-3 of the current file, or on a line of `git diff <base>` of that file within
@@ -87,6 +92,7 @@ HEADING = re.compile(r"^## +(?:\*\*)?([A-Z])-(\d+)\b.*$", re.M)
 FIELD = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?([A-Za-z]+)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$")
 LOCATION = re.compile(r"^`?(.+?):(\d+)(?:[-–]\d+)?`?$")
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+PRE_PLACE = re.compile(r"^\s*[-*]\s+(?:\*\*)?`([^`\s]+?)(?::(\d+)(?:[-–](\d+))?)?`")
 
 
 def norm(text):
@@ -134,22 +140,32 @@ class Git:
     def __init__(self, root, base):
         self.root, self.base, self.cache = root, base, {}
 
-    def lines(self, path):
+    def diff(self, path):
         if not self.base:
-            return []
+            return ""
         if path not in self.cache:
             try:
                 res = subprocess.run(["git", "diff", "--no-color", "--no-ext-diff", self.base,
                                       "--", path], cwd=self.root, capture_output=True, text=True)
-                out = res.stdout if res.returncode == 0 else ""
+                self.cache[path] = res.stdout if res.returncode == 0 else ""
             except OSError:
-                out = ""
-            self.cache[path] = diff_lines(out)
+                self.cache[path] = ""
         return self.cache[path]
 
+    def lines(self, path):
+        return diff_lines(self.diff(path))
 
-def diff_lines(diff):
-    """(line number, text) of the lines of a diff: new numbers for + and context, old for -."""
+    def added(self, path):
+        """New line numbers of the lines the change added or changed in path."""
+        return {n for n, _ in diff_lines(self.diff(path), sign="+")}
+
+    def new_file(self, path):
+        return "\n--- /dev/null\n" in "\n" + self.diff(path)
+
+
+def diff_lines(diff, sign=None):
+    """(line number, text) of the lines of a diff: new numbers for + and context, old for -.
+    With sign ("+", "-" or " ") only the lines of that kind."""
     out, old, new = [], 0, 0
     for line in diff.splitlines():
         m = HUNK.match(line)
@@ -158,15 +174,12 @@ def diff_lines(diff):
             continue
         if not old and not new or line.startswith(("+++", "---", "\\")):
             continue
-        if line.startswith("+"):
-            out.append((new, line[1:]))
-            new += 1
-        elif line.startswith("-"):
-            out.append((old, line[1:]))
+        kind = line[:1]
+        if kind in ("+", "-", " ") and sign in (None, kind):
+            out.append((old if kind == "-" else new, line[1:]))
+        if kind in ("-", " "):
             old += 1
-        elif line.startswith(" "):
-            out.append((new, line[1:]))
-            old += 1
+        if kind in ("+", " "):
             new += 1
     return out
 
@@ -230,6 +243,22 @@ def split_pre_existing(text):
     return (text[:m.start()], text[m.end():]) if m else (text, "")
 
 
+def pre_existing_in_change(pre, git):
+    """(path:line, ...) of the Pre-existing items that lie in the change's diff."""
+    out = []
+    for item in re.sub(r"<!--.*?-->", "", pre, flags=re.S).splitlines():
+        m = PRE_PLACE.match(item)
+        if not m:
+            continue
+        path, first, last = m.group(1), m.group(2), m.group(3) or m.group(2)
+        if first is None:
+            if git.new_file(path):
+                out.append(path)
+        elif git.added(path) & set(range(int(first), int(last) + 1)):
+            out.append(f"{path}:{first}" + (f"-{last}" if last != first else ""))
+    return out
+
+
 def pre_existing_count(text):
     """Number of list items under `## Pre-existing` (comments left out)."""
     return len(PRE_ITEM.findall(re.sub(r"<!--.*?-->", "", split_pre_existing(text)[1], flags=re.S)))
@@ -245,6 +274,10 @@ def check_report(root, path, source, prefix, severities, blocking, required, git
         errors += [f"{rel}: {prefix}-{m.group(2)} is under `## Pre-existing`: a defect of the "
                    "base is a list item there, a finding of this change goes above the heading"
                    for m in HEADING.finditer(pre) if m.group(1) == prefix]
+        errors += [f"{rel}: Pre-existing item `{place}` is in this change (an added or changed "
+                   f"line of `git diff {git.base}`): a defect the change introduced is not "
+                   "pre-existing, it must be a finding above the heading"
+                   for place in pre_existing_in_change(pre, git)]
     for fid, f in blocks(text, prefix):
         if fid in seen:
             errors.append(f"{rel}: {fid} appears twice")
