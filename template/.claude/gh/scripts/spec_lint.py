@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Advisory lint of a change's delta specs, before the G1 card. Warns, never fails.
+"""Advisory lint of a change's delta specs, before the plan review. Warns, never fails.
 
     spec_lint.py --change C [--root DIR] [--log PATH]
 

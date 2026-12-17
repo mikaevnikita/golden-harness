@@ -45,7 +45,7 @@ finding is also proven by a Screenshot file that exists. A must-fix finding (eve
 candidate) that is not proven is **unproven**: it is listed with the reason and does not
 block, so it becomes no `R-n` task and no security candidate. An auditor candidate with
 `Severity: low` and `Confidence: low` (a case the auditor's *Does not block* list names) does
-not block either: it stays in the ledger for the G4 card and goes to no fp-check. The gate
+not block either: it stays in the ledger for the acceptance card and goes to no fp-check. The gate
 fails only when a report cannot be read: no report at all, a bad verdict line, a verdict count
 that differs from the must-fix blocks, a finding without a valid Severity, a Confidence other
 than high, medium or low, or the same ID twice in one report.
@@ -59,7 +59,7 @@ Commands (paths relative to --root, default the current directory):
 
   report  --change NAME [--base REF]        check every report, update the ledger
   outcome --change NAME ID fixed|rejected|wontfix|open [--report FILE] [--note TEXT]
-  summary --change NAME                     one line for the G4 card
+  summary --change NAME                     one line for the acceptance card
 
 Standard library only.
 """

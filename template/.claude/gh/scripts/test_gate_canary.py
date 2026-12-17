@@ -214,7 +214,7 @@ class GateCanaryTest(unittest.TestCase):
         configured = gc.configured_targets(self.repo)
         self.assertIsNone(gc.skip_reason(self.repo, c, values, None, configured))
         self.assertEqual(gc.skip_reason(self.repo, c, values, "ch", configured),
-                         "the owner accepted no test report at G2 (the engine writes no report)")
+                         "the owner accepted no test report at the plan review (the engine writes no report)")
         self.assertNotIn("junit", gc.missing(self.repo, [], values, "ch", configured))
 
     def test_any_contract_under_api_needs_the_contract_canary(self):

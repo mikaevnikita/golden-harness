@@ -68,7 +68,7 @@ gh-log-%:
 gh-mutate-incr = $(if $(filter-out 0,$(GH_MUTATION)),mutate-incr)
 gh-mutate      = $(if $(filter-out 0,$(GH_MUTATION)),mutate)
 
-.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-securitytests gate-traces gate-living gate-red gate-tamper gate-canary gh-change gh-selftest
+.PHONY: gate-contract gate-fast gate-task gate-plan gate-trace gate-verify gate-verify-fast gate-guard gate-release gate-quality gate-security gate-review gate-autotests gate-loadtests gate-securitytests gate-traces gate-living gate-red gate-tamper gate-canary gh-change gh-selftest
 
 gh-change:
 	@test -n "$(CHANGE)" || { echo "gh: no active change (.claude/change is empty)"; exit 1; }
@@ -91,6 +91,16 @@ gate-red: gh-change
 	  $(PYTHON) .claude/gh/scripts/tamper_check.py red --change $(CHANGE) --task $(TASK) \
 	    --exit $$code --log $$log
 
+## gate-guard: the start of a refactor (/gh-fix, kind refactor; no RED): runs RED_TARGET with the
+## guard tests the plan names (GH_FILES) into docs/build/<change>/guard.log; passes only when they
+## are green before the change (tamper_check.py guard), then seals the tests, so gate-tamper
+## fails on any later change to them
+gate-guard: gh-change
+	@mkdir -p docs/build/$(CHANGE); log=docs/build/$(CHANGE)/guard.log; \
+	  $(SUB) $(RED_TARGET) $(if $(GH_FILES),GH_FILES="$(GH_FILES)") > $$log 2>&1; code=$$?; \
+	  $(PYTHON) .claude/gh/scripts/tamper_check.py guard --change $(CHANGE) \
+	    --exit $$code --log $$log
+
 ## gate-tamper: the change's diff against its base (recorded when build starts) hides no failure:
 ## no skipped or deleted test, no removed or weakened assertion, no `|| true` / `exit 0` /
 ## `continue-on-error` in build or CI files, no lowered threshold, no new lint or type ignore,
@@ -101,8 +111,8 @@ gate-tamper: gh-change
 
 ## gate-quality: the defaults and the change's Quality decisions are valid; the lanes (lanes.ini
 ## and the team's own in defaults.ini) keep the irremovable minimum and the change names a known
-## lane; values looser than the project default are printed as notes (the G2 card names them,
-## with the lane that starts there); the agents' models match [models] of defaults.ini
+## lane; values looser than the project default are printed as notes (the plan review names
+## them, with the lane that starts there); the agents' models match [models] of defaults.ini
 gate-quality:
 	$(PYTHON) .claude/gh/scripts/gh_quality.py check $(if $(CHANGE),--change $(CHANGE))
 	$(PYTHON) .claude/gh/scripts/gh_models.py check
@@ -130,7 +140,9 @@ gate-task: gh-change gate-quality gate-contract gate-tamper
 ## every required test (RT:) of the enabled rule packs names its test in the plan or is marked
 ## n/a with a reason, the tasks form waves (no dependency cycle or unknown blocker; with build
 ## mode waves every task names its `Files:`), the contract lints, the last full gate-canary run
-## passed against the current commands.mk (gate_canary.py --check; checked before G2)
+## passed against the current commands.mk (gate_canary.py --check), and review.md, once
+## assembled, has its sections in order and is not older than its sources (checked before the
+## plan review and again after the owner's comments are applied)
 gate-plan: gh-change gate-contract
 	$(PYTHON) .claude/gh/scripts/trace_check.py criteria --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py checks --change $(CHANGE)
@@ -138,6 +150,7 @@ gate-plan: gh-change gate-contract
 	$(PYTHON) .claude/gh/scripts/trace_check.py required --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py waves --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/gate_canary.py --check --change $(CHANGE)
+	$(PYTHON) .claude/gh/scripts/trace_check.py review --change $(CHANGE)
 
 ## gate-trace: every scenario has a test carrying its ID, no test carries an unknown ID or a
 ## required test ID (RT:), and every test the plan names for a required test exists
@@ -178,7 +191,7 @@ gate-living:
 ## domain mutation in place of the incremental one (it covers the changed files) + every task
 ## closed; lint, types, arch, test and mutate run at the same time, except those in GH_SERIAL;
 ## then every planned test of the `tests` group ran and passed in the JUnit reports of that run
-## (trace_check.py results; NOT CHECKED when the owner accepted no report at G2).
+## (trace_check.py results; NOT CHECKED when the owner accepted no report at the plan review).
 ## Trace, autotests, security tests and load are run by the check-* agents in parallel.
 gate-verify: gh-change gate-quality gate-contract gate-tamper
 	$(PYTHON) .claude/gh/scripts/gh_quality.py stubs --verify --change $(CHANGE)
@@ -187,6 +200,17 @@ gate-verify: gh-change gate-quality gate-contract gate-tamper
 	$(call gh-checks,lint types arch test $(gh-mutate))
 	$(PYTHON) .claude/gh/scripts/trace_check.py results --change $(CHANGE) --group tests --junit "$(GH_JUNIT_DIR)"
 	$(OPENSPEC) validate $(CHANGE) --strict
+
+## gate-verify-fast: the fast verify of a lane with `verify = trace` (small): every task closed,
+## no tampering, every scenario has a test carrying its ID, and the planned tests of the `tests`
+## group ran and passed in the JUnit reports of a fresh test run (trace_check.py results), so a
+## small change cannot pass without proof that its tests ran
+gate-verify-fast: gh-change gate-quality gate-tamper
+	$(PYTHON) .claude/gh/scripts/trace_check.py done --change $(CHANGE)
+	$(PYTHON) .claude/gh/scripts/trace_check.py tests --change $(CHANGE)
+	$(gh-junit-clear) "$(GH_JUNIT_DIR)"
+	$(call gh-checks,test)
+	$(PYTHON) .claude/gh/scripts/trace_check.py results --change $(CHANGE) --group tests --junit "$(GH_JUNIT_DIR)"
 
 ## gate-security: the latest security report (build:review) has every part of the fp-check method for
 ## every candidate (standard, or deep while a fintech or crypto pack is enabled)

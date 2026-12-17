@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The suppressions a change added, for the G2 and G4 cards.
+"""The suppressions a change added, for the plan review and the acceptance card.
 
     suppressions_diff.py snapshot --change C [--root DIR]
         Copy .claude/gh/suppressions.txt as it is now to the change's

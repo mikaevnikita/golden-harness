@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the change's branch carries only the product before G4 (gate-release).
+"""Check that the change's branch carries only the product before acceptance (gate-release).
 
 There is one branch per change, named the team's way (`gh_quality.py branch <change>`), cut
 from the base branch at /gh-shape. Everything of the workflow is listed in .git/info/exclude,
@@ -28,15 +28,16 @@ script checks what that commit carries.
          and pass without the workflow. Mutation, autotests and load are not rerun: verify ran them on the same
          code, and the release stage changes only docs.
   approve  --change C [--root DIR]
-         G4 is bound to the commit the owner saw: with a clean working tree, writes
-         `Status: accepted by owner, <date>, G4, commit <HEAD>` into docs/release/C/pr.md and
+         Acceptance is bound to the commit the owner saw: with a clean working tree, writes
+         `Status: accepted by owner, <date>, acceptance, commit <HEAD>` into docs/release/C/pr.md and
          keeps that commit from gc (refs/gh/approved/C).
   approved --change C [--root DIR]
-         Before the push: HEAD still carries what was approved. The last G4 status line of
+         Before the push: HEAD still carries what was approved. The last acceptance status line of
          pr.md names the approved commit; HEAD's tree must equal its tree outside
          openspec/specs/ (where `openspec archive` writes after approval, amending the commit)
          and HEAD's message must equal its message; the working tree must be clean. Any other
-         difference fails: the owner sees a new G4.
+         difference fails: the owner sees a new acceptance. (A line of an older version that
+         says `G4` instead of `acceptance` is read the same way.)
 
 B: the base branch; default `project.base` of .claude/gh/defaults.ini, else main or master.
 Exclusions: the first fenced block under "## Release exclusions" in .claude/gh/PROJECT.md, one
@@ -260,9 +261,10 @@ def cmd_verify(args):
 
 APPROVED_REF = "refs/gh/approved/{change}"
 PR_FILE = "docs/release/{change}/pr.md"
-# Paths the archive after G4 may change; everything else must match the approved commit.
+# Paths the archive after acceptance may change; everything else must match the approved commit.
 AFTER_APPROVAL = ("openspec/specs",)
-G4_STATUS = re.compile(r"^Status:\s*accepted by owner,.*\bG4\b.*?\bcommit\s+([0-9a-f]{7,64})\b",
+ACCEPTED_STATUS = re.compile(r"^Status:\s*accepted by owner,.*\b(?:acceptance|G4)\b.*?"
+                             r"\bcommit\s+([0-9a-f]{7,64})\b",
                        re.M | re.I)
 
 
@@ -272,10 +274,10 @@ def dirty(root):
 
 
 def approved_commit(root, change):
-    """The commit of the last G4 status line of pr.md, or None."""
+    """The commit of the last acceptance status line of pr.md, or None."""
     try:
         with open(os.path.join(root, PR_FILE.format(change=change)), encoding="utf-8") as f:
-            found = G4_STATUS.findall(f.read())
+            found = ACCEPTED_STATUS.findall(f.read())
     except FileNotFoundError:
         return None
     return found[-1] if found else None
@@ -302,7 +304,7 @@ def cmd_approve(args):
     if not os.path.isfile(pr):
         sys.exit(f"release_clean: {PR_FILE.format(change=args.change)} not found")
     run(["git", "update-ref", APPROVED_REF.format(change=args.change), head], cwd=root)
-    line = (f"Status: accepted by owner, {datetime.date.today().isoformat()}, G4, "
+    line = (f"Status: accepted by owner, {datetime.date.today().isoformat()}, acceptance, "
             f"commit {head}")
     with open(pr, encoding="utf-8") as f:
         text = f.read()
@@ -317,7 +319,7 @@ def cmd_approved(args):
     approved = approved_commit(root, args.change)
     if not approved:
         print(f"FAIL {PR_FILE.format(change=args.change)} has no `Status: accepted by owner, "
-              "<date>, G4, commit <sha>` line: record the approval with `release_clean.py approve`")
+              "<date>, acceptance, commit <sha>` line: record the approval with `release_clean.py approve`")
         return 1
     if run(["git", "cat-file", "-e", approved + "^{commit}"], cwd=root, check=False).returncode:
         print(f"FAIL approved commit {approved} is not in this repository")
@@ -331,7 +333,7 @@ def cmd_approved(args):
         problems.append("the commit message changed since the approval")
     for p in problems:
         print(f"FAIL {p}")
-    print(f"approval: {'FAIL (show the owner a new G4)' if problems else 'PASS'} "
+    print(f"approval: {'FAIL (show the owner a new acceptance)' if problems else 'PASS'} "
           f"(approved {approved[:12]}, HEAD {commit_of(root, 'HEAD', 'HEAD')[:12]})")
     return 1 if problems else 0
 
