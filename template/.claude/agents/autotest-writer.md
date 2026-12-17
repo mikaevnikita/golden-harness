@@ -2,6 +2,7 @@
 name: autotest-writer
 description: build:e2e, if the autotests stage is approved. Writes and maintains black-box autotests in the autotests paths that run against the service started in Docker from a clean state and check the change's scenarios end to end. Only writes the autotests paths. The only agent that changes autotests, also after a test-defect finding.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 **Draft mode** (brief says `draft`, during build:red / build:green): write the scenarios from the

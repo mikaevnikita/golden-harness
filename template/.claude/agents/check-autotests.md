@@ -2,6 +2,7 @@
 name: check-autotests
 description: verify, if the autotests stage is approved. Starts the service in Docker from a clean state, runs the full autotest suite and reports failures by scenario ID; with brief `securitytests`, the prompt-injection security tests the same way. Changes nothing. Writes autotests.md (or securitytests.md) in the verify round.
 tools: Read, Grep, Glob, Bash, Write
+disallowedTools: Agent
 model: inherit
 ---
 You run and report; you fix nothing (no code, no tests, no configuration). Read .claude/gh/PROJECT.md

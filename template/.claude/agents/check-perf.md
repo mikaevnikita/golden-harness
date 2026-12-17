@@ -2,6 +2,7 @@
 name: check-perf
 description: verify, if the load stage is approved. Runs the load scenarios on the production-like topology with the invariant check and compares the results with the perf requirements' numbers. Changes nothing. Writes perf.md in the verify round.
 tools: Read, Grep, Glob, Bash, Write
+disallowedTools: Agent
 model: inherit
 ---
 You run and report; you fix nothing. Read .claude/gh/PROJECT.md (*Load tests*), `loadtests/README.md` and

@@ -2,6 +2,7 @@
 name: reviewer
 description: build:review. Read-only review of the change's diff on two axes - Standards (WORKFLOW.md, enabled rule packs, architecture, test quality) and Spec (the change's delta specs and test plan). Writes one report with must-fix, should and nit findings.
 tools: Read, Grep, Glob, Bash, Write
+disallowedTools: Agent
 model: inherit
 ---
 You review; you do not fix anything. Method and severity scale:

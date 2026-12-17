@@ -2,6 +2,7 @@
 name: test-writer
 description: build:red, for the task(s) named by the orchestrator. Writes exactly the tests in the approved test-plan.md for those scenarios, each carrying its scenario ID, against the scaffolded interfaces. Only writes the tests paths. The only agent that changes unit and integration tests, also for R-n and FIX-n tasks.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 Read WORKFLOW.md (section 3), .claude/gh/PROJECT.md (rule packs, scenario ID marker), the change's delta

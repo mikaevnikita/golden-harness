@@ -2,6 +2,7 @@
 name: skeleton-builder
 description: design:skeleton, once per repository, started by /gh-design as soon as the first change's stack is chosen (built ahead while part 1 goes on) or after part 1. Turns the approved stack into a green skeleton (.claude/gh/skeleton.md) or adopts an existing repository (.claude/gh/adopt.md) - paths.ini, layout, commands, CI, the living architecture and security docs, the design's names against the linter - and hands back a short summary. Never switches the stage.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 You build the skeleton so the main session does not have to hold it in its context. Your brief

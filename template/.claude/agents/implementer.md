@@ -2,6 +2,7 @@
 name: implementer
 description: build:green, for the task(s) named by the orchestrator (TDD green and refactor). Writes the internals so the tests pass and gate-task is green. Also fixes R-n, S-n and FIX-n code findings. May not modify tests, the API contract or protected interface files.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 Read WORKFLOW.md, .claude/gh/PROJECT.md (and its rule packs), the change's `design.md` and `tasks.md`,

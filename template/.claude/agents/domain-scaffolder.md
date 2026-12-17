@@ -2,6 +2,7 @@
 name: domain-scaffolder
 description: build:scaffold, once per change. Creates the domain model and every interface the change needs (ports, use-case and handler signatures, request/response schemas from the contract, migrations) exactly as design.md says, with no business logic. Never writes tests.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 Read WORKFLOW.md, .claude/gh/PROJECT.md, `openspec/changes/<change>/design.md` and `tasks.md`,

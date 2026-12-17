@@ -10,7 +10,8 @@ from contextlib import redirect_stdout
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_lint  # noqa: E402
 
-AGENT = "---\nname: {n}\ndescription: d\ntools: Read\nmodel: inherit\n---\nBody.\n"
+AGENT = ("---\nname: {n}\ndescription: d\ntools: Read\ndisallowedTools: Agent\nmodel: inherit\n"
+         "---\nBody.\n")
 SKILL = "---\nname: {n}\ndescription: d\n---\nRun `implementer`, then `reviewer`.\n"
 PACK = ("# Rule pack: x\n\nWhen.\n\n## Rules\n1. A.\n\n## Required tests\n"
         "- `RT:common/x/first-test` — a.\n\n## Tooling\nReview only.\n\n## Review checklist\n- A.\n")
@@ -48,6 +49,13 @@ class HarnessLintTests(unittest.TestCase):
         problems = "\n".join(self.lint())
         self.assertIn("reviewer.md: frontmatter has no `model`", problems)
         self.assertIn("name `critic` is not the file name `reviewer`", problems)
+
+    def test_agent_that_may_spawn_agents_is_reported(self):
+        self.write(".claude/agents/reviewer.md",
+                   "---\nname: reviewer\ndescription: d\ntools: Read, Task\nmodel: inherit\n---\n")
+        problems = "\n".join(self.lint())
+        self.assertIn("reviewer.md: `tools` allows spawning agents (Task)", problems)
+        self.assertIn("reviewer.md: `disallowedTools` does not name `Agent`", problems)
 
     def test_agent_without_frontmatter_is_reported(self):
         self.write(".claude/agents/reviewer.md", "Just text.\n")

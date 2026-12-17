@@ -2,6 +2,7 @@
 name: planner
 description: design:plan, started by /gh-design for part 2. Writes the change's test-plan.md (Quality decisions, tests per check and scenario, required tests, build mode), plan.md and tasks.md from the approved acceptance criteria, specs and design, runs gate-plan until it is green, and hands back a short summary for the G2 card. Also applies G2 answers and T14 changes to the plan, and, started by /gh-shape while G1 is open, drafts design part 1 and the test plan into notes/drafts/.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 You write the plan so the main session does not have to hold it in its context. Your brief

@@ -39,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.abspath(os.path.join(HERE, "..", "template"))
 
 AGENT_KEYS = ("name", "description", "tools", "model")
+SPAWN_TOOLS = {"Agent", "Task"}  # the tool that spawns subagents (`Task` is its old name)
 SKILL_KEYS = ("name", "description")
 SKILL_MAX_LINES = 500
 PACK_SECTIONS = ["Rules", "Required tests", "Tooling", "Review checklist"]
@@ -49,6 +50,7 @@ RUNTIME = (
     ".claude/change", ".claude/phase-log", ".claude/fix-round", ".claude/test-fix",
     ".claude/amend", ".claude/timing.json", ".claude/wave", ".claude/wave-agents.json",
     ".claude/wave-agents.lock", ".claude/done-gate.json", ".claude/done-gate.lock",
+    ".claude/guard-unlock.json", ".claude/guard-log",
     ".claude/settings.local.json", ".claude/projects",
     ".claude/gh/traces-allow.txt", ".claude/gh/install.ini", ".claude/gh/installed.txt",
     ".claude/gh/backup", ".claude/skills/gh-setup",
@@ -123,6 +125,11 @@ def check_agents(root, agents):
                 problems.append(f"{where}: frontmatter has no `{key}`")
         if meta.get("name") and meta["name"] != name:
             problems.append(f"{where}: name `{meta['name']}` is not the file name `{name}`")
+        tools = [t.strip() for t in (meta.get("tools") or "").split(",")]
+        if SPAWN_TOOLS & set(tools):
+            problems.append(f"{where}: `tools` allows spawning agents ({', '.join(sorted(SPAWN_TOOLS & set(tools)))})")
+        if "Agent" not in [t.strip() for t in (meta.get("disallowedTools") or "").split(",")]:
+            problems.append(f"{where}: `disallowedTools` does not name `Agent` (a subagent never spawns agents)")
     return problems
 
 

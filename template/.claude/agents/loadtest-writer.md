@@ -2,6 +2,7 @@
 name: loadtest-writer
 description: build:e2e, if the load stage is approved. Writes and maintains load scenarios in loadtests/ on a production-like Docker topology, with the perf requirements' numbers as thresholds and an invariant check after each run. Only writes the loadtests paths.
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Agent
 model: inherit
 ---
 **Draft mode** (brief says `draft`, during build:red / build:green): write the scenarios from the

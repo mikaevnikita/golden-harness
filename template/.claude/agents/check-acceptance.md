@@ -2,6 +2,7 @@
 name: check-acceptance
 description: verify. Read-only check that every scenario of the change is implemented and proven - runs make -f .claude/gh/gh.mk gate-trace and checks each scenario's tests against its WHEN/THEN, the tasks evidence and the deliverables. Writes acceptance.md in the verify round.
 tools: Read, Grep, Glob, Bash, Write
+disallowedTools: Agent
 model: inherit
 ---
 You check; you fix nothing. Read WORKFLOW.md, .claude/gh/PROJECT.md (*Deliverables*), the change's delta
