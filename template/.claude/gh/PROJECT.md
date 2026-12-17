@@ -145,8 +145,9 @@ defaults; the installer's work files are always added), a likely secret, a file 
 limit or a workflow word in a changed file. The PR carries code, tests, the living specs
 (`openspec/specs/`, merged by `openspec archive` in place after G4), ADRs,
 `openspec/architecture.md`, `openspec/security-model.md` and the glossary. The change's working
-documents (`openspec/changes/`, archived under `openspec/changes/archive/`), our schema and
-OpenSpec's config stay on this computer (`.git/info/exclude`); a path the team already had
+documents (`openspec/changes/`, archived under `openspec/changes/archive/`), our schema,
+OpenSpec's config and the skills `openspec init` writes (`.agents/skills/openspec*`, linked from
+`.claude/skills/`) stay on this computer (`.git/info/exclude`); a path the team already had
 unchanged is allowed (the check compares with the base).
 
 ```
@@ -154,6 +155,8 @@ unchanged is allowed (the check compares with the base).
 openspec/changes/
 openspec/schemas/
 openspec/config.yaml
+.agents/skills/openspec*
+.agents/skills/.openspec-target
 .github/workflows/gh.yml
 docs/build/
 docs/verify/

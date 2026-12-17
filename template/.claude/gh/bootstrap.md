@@ -112,7 +112,8 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
      needs Node >= 22.20 — check `node --version`), globally or as a project dev dependency, as
      the owner chooses. This is the only install question of this step. After "yes": install,
      run `openspec init --scope project --tools claude`, and list the OpenSpec skills it
-     installed; remove the ones the owner does not want. OpenSpec and Node get their row in
+     installed: one copy in `.agents/skills/openspec*/`, linked from `.claude/skills/`; remove
+     the ones the owner does not want from both folders. OpenSpec and Node get their row in
      *Approved stack* when the stack is approved (design of the first change).
    - Our commands never clash with OpenSpec's: ours are `/gh-*`, theirs `/openspec-*`.
    - OpenSpec sends anonymous usage stats by default. Ask whether to turn them off
@@ -121,8 +122,9 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    `openspec schema validate tdd-clean`. Our rules live inside the schema's instructions, so
    `openspec/config.yaml` is never changed: OpenSpec applies its `rules` to every schema, and
    colleagues who use OpenSpec their own way must not get ours. Our changes pick the schema
-   with `--schema tdd-clean`. The schema, `openspec/changes/` and a `config.yaml` that
-   `openspec init` created are workflow files: listed in `.git/info/exclude`, never committed.
+   with `--schema tdd-clean`. The schema, `openspec/changes/`, and a `config.yaml` and skills
+   (`.agents/skills/openspec*`, `.claude/skills/openspec*`) that `openspec init` created are
+   workflow files: listed in `.git/info/exclude`, never committed.
 5. **Components and profiles** — fill `.claude/gh/PROJECT.md` → *Components* (name, path, profile, rule
    packs; one row per deployable or buildable part). Adopted: also prefill *Approved stack* with
    what the repository already uses (one row per slice found, `as found, <date>`; the first design shows

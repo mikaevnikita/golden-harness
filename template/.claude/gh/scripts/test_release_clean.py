@@ -209,6 +209,11 @@ class CheckTests(unittest.TestCase):
         patterns, _ = rc.load_policy(self.repo)
         self.assertTrue(rc.excluded(".claude/settings.local.json", patterns))
         self.assertTrue(rc.excluded(".claude/change", patterns))
+        for path in (".agents/skills/openspec-propose/SKILL.md", ".agents/skills/.openspec-target",
+                     ".agents/skills/openspec/references/answers.md",
+                     ".claude/skills/openspec-explore"):  # what `openspec init` 2.3 writes
+            self.assertTrue(rc.excluded(path, patterns), path)
+        self.assertFalse(rc.excluded(".agents/skills/team-skill/SKILL.md", patterns))
 
     def verify_with_fake_openspec(self):
         """verify with no-op make targets and an openspec that, like the real CLI, fails

@@ -151,6 +151,34 @@ class InstallTest(unittest.TestCase):
         self.assertIn("/.claude/", read(self.repo, ".git/info/exclude").splitlines())
         self.assertFalse(os.path.exists(os.path.join(self.repo, ".gitignore")))
 
+    def touch_openspec_init(self):
+        """What `openspec init --scope project --tools claude` 2.3 writes besides openspec/."""
+        put(self.repo, ".agents/skills/.openspec-target", "claude own-files\n")
+        for name in ("openspec", "openspec-propose"):
+            put(self.repo, f".agents/skills/{name}/SKILL.md", "x\n")
+            os.makedirs(os.path.join(self.repo, ".claude/skills"), exist_ok=True)
+            os.symlink(f"../../.agents/skills/{name}",
+                       os.path.join(self.repo, ".claude/skills", name))
+
+    def test_openspec_init_skills_are_ignored(self):
+        self.assertEqual(self.cli("apply")[0], 0)  # the team has its own .claude/ files
+        self.touch_openspec_init()
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        put(self.repo, ".agents/skills/team/SKILL.md", "ours\n")  # the team's own skill shows
+        self.assertIn(".agents/", git(self.repo, "status", "--porcelain"))
+
+    def test_openspec_init_skills_the_team_tracks_are_left_alone(self):
+        self.touch_openspec_init()
+        put(self.repo, "openspec/config.yaml", "schema: spec-driven\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "the team runs OpenSpec")
+        self.assertEqual(self.cli("apply")[0], 0)
+        code, out = self.cli("plan", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["tracked_workflow_files"], [])
+        self.assertNotIn("/.agents/skills/openspec*",
+                         read(self.repo, ".git/info/exclude").splitlines())
+
     def test_every_work_file_is_in_the_default_release_exclusions(self):
         text = read(gh_install.TEMPLATE, ".claude/gh/PROJECT.md")
         block = text.split("## Release exclusions", 1)[1].split("```")[1]
