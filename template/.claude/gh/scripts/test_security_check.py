@@ -1,5 +1,6 @@
 """Tests for security_check.py."""
 import io
+import json
 import os
 import sys
 import tempfile
@@ -14,22 +15,27 @@ GATES_FAIL5 = GATES_PASS.replace("| 5. Gate | PASS", "| 5. Gate | FAIL")
 
 
 def candidate(k, route="standard", verdict="FALSE POSITIVE — validated at api.py:10",
-              gates=GATES_FAIL5, questions=None, extra=""):
+              gates=GATES_FAIL5, questions=None, extra="", source="sharp-edges"):
     questions = questions or (7 if route == "standard" else 13)
     da = "".join(f"{q}. answer\n" for q in range(1, questions + 1))
     fp = "1. a\n1a. b\n" + "".join(f"{i}. item\n" for i in range(2, 14))
     neg = "### Negative PoC\nnormal input never reaches it\n\n" if route == "deep" else ""
-    return (f"## C-{k}: title\nRoute: {route}\nVerdict: {verdict}\n{extra}\n"
+    return (f"## C-{k}: title\nSource: {source}\nRoute: {route}\nVerdict: {verdict}\n{extra}\n"
             "### Claim\nclaim\n\n### Data flow\nflow\n\n### Exploitability\nx\n\n"
             "### Impact\ni\n\n### PoC\np\n\n" + neg +
             f"### Devil's advocate\n{da}\n### Gates\n| Gate | Result | Evidence |\n|---|---|---|\n"
             f"{gates}\n### False-positive checklist\n{fp}\n")
 
 
-def report(cands, depth="standard", counts=None):
+COVERAGE = ("src/\n- insecure-defaults — Ran: 0 findings\n"
+            "- `semgrep` — Skipped: not installed (coverage gap)\n"
+            "- sharp-edges: Ran: 1 finding (C-1)\n- baseline — Ran: kit-baseline-1.md, C-2\n")
+
+
+def report(cands, depth="standard", counts=None, coverage=COVERAGE):
     tp = sum("Verdict: TRUE" in c for c in cands)
     counts = counts or (tp, len(cands) - tp)
-    return (f"# Security report\n\nDepth: {depth}\n\n## Scope and coverage\nsrc/\n\n"
+    return (f"# Security report\n\nDepth: {depth}\n\n## Scope and coverage\n{coverage}\n"
             + "".join(cands) + "## Exploit chains\nnone\n\n## Verdict\n"
             f"Counts: {counts[0]} TRUE POSITIVE, {counts[1]} FALSE POSITIVE\n")
 
@@ -148,12 +154,80 @@ class SecurityCheckTests(unittest.TestCase):
         code, out = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("kit `nope` (.claude/gh/PROJECT.md -> Security kits) is not in", out)
-        self.assertIn("does not name the enabled kit `web-api`", out)
+        self.assertIn("no line `- web-api — Ran: <result>`", out)
         self.packs("## Security kits\n\n- `web-api` — owner\n")
-        self.write(1, report([candidate(1), candidate(2, **TP)]).replace(
-            "## Scope and coverage\nsrc/", "## Scope and coverage\nsrc/, kits: baseline, web-api"))
+        self.write(1, report([candidate(1), candidate(2, **TP)],
+                             coverage=COVERAGE + "- web-api — Skipped: no HTTP code changed\n"))
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
+
+    def test_empty_report_fails(self):
+        self.write(1, report([], coverage="nothing in scope; no kit ran\n"), ids=())
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        for name in ("insecure-defaults", "semgrep", "sharp-edges", "baseline"):
+            self.assertIn(f"no line `- {name} — Ran: <result>`", out)
+
+    def test_negated_mention_does_not_cover(self):
+        os.makedirs(os.path.join(self.root, ".claude", "gh"), exist_ok=True)
+        with open(os.path.join(self.root, ".claude", "gh", "security-kits.md"), "w") as f:
+            f.write("# Kits\n\n## `baseline`\ntext\n\n## `web-api`\ntext\n")
+        self.packs("## Security kits\n\n- `web-api` — owner\n")
+        self.write(1, report([candidate(1), candidate(2, **TP)],
+                             coverage=COVERAGE + "No web-api kit run; no llm kit run either.\n"))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("no line `- web-api — Ran: <result>`", out)
+
+    def test_coverage_line_needs_a_result(self):
+        self.write(1, report([candidate(1), candidate(2, **TP)],
+                             coverage=COVERAGE.replace("Ran: 0 findings", "Ran:")))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("`insecure-defaults` is marked Ran with no result", out)
+
+    def test_codeql_replaces_semgrep(self):
+        self.write(1, report([candidate(1), candidate(2, **TP)],
+                             coverage=COVERAGE.replace("`semgrep`", "codeql")))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_candidate_needs_source(self):
+        self.write(1, report([candidate(1, source=""), candidate(2, **TP)]))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("C-1: `Source:` is missing", out)
+
+    def ledger(self, *rows):
+        with open(os.path.join(self.folder, "review-ledger.jsonl"), "w") as f:
+            for aid, blocking, proven, rnd in rows:
+                f.write(json.dumps({"source": "security-auditor", "id": aid,
+                                    "report": f"docs/build/ch/security-auditor-{rnd}.md",
+                                    "blocking": blocking, "proven": proven}) + "\n")
+
+    def test_dropped_auditor_finding_fails(self):
+        # A-1 carried over; A-2 proven and blocking but dropped; A-3 unproven, A-4 low/low,
+        # A-5 of another round: none of those three is required.
+        self.ledger(("A-1", True, True, 1), ("A-2", True, True, 1), ("A-3", True, False, 1),
+                    ("A-4", False, True, 1), ("A-5", True, True, 2))
+        self.write(1, report([candidate(1, source="security-auditor A-1"), candidate(2, **TP)]))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("A-2: a proven, blocking security-auditor finding", out)
+        for aid in ("A-1", "A-3", "A-4", "A-5"):
+            self.assertNotIn(f"{aid}: a proven", out)
+        self.write(1, report([candidate(1, source="security-auditor A-1"),
+                              candidate(2, source="security-auditor A-2", **TP)]))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_auditor_report_without_ledger_fails(self):
+        with open(os.path.join(self.folder, "security-auditor-1.md"), "w") as f:
+            f.write("## A-1: x\n")
+        self.write(1, report([candidate(1), candidate(2, **TP)]))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("run `make -f .claude/gh/gh.mk gate-review` first", out)
 
     def test_no_report_fails(self):
         code, out = self.run_check()

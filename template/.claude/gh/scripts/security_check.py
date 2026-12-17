@@ -12,9 +12,20 @@ under them is in the documents language.
 
     Depth: standard | deep          deep is required while a domain/fintech or domain/crypto
                                     pack is enabled (.claude/gh/PROJECT.md -> Rule packs)
-    ## Scope and coverage           names every enabled security kit (.claude/gh/PROJECT.md ->
-                                    Security kits, catalogue .claude/gh/security-kits.md)
+    ## Scope and coverage           the scope, then one line per source that must run:
+    - insecure-defaults — Ran: <result>       or   — Skipped: <reason>
+    - semgrep — Ran: <result>                 (or `codeql` when it replaces Semgrep)
+    - sharp-edges — Ran: <result>
+    - baseline — Ran: <result>                the always-on kit
+    - <kit> — Ran: <result>                   every kit in .claude/gh/PROJECT.md -> Security
+                                    kits (catalogue .claude/gh/security-kits.md). The id may
+                                    be in backticks; `—`, `-` or `:` may follow it. A source
+                                    without its line, or with no result or reason, fails.
     ## C-<k>: <title>               one per candidate
+    Source: <where it came from>    insecure-defaults | semgrep | codeql | sharp-edges |
+                                    security-auditor A-<j> | kit:<id>/<skill>; every proven,
+                                    blocking security-auditor finding of this round in
+                                    review-ledger.jsonl must be the Source of some C-<k>
     Route: standard | deep          deep when Depth is deep; a standard one may escalate
     Verdict: TRUE POSITIVE — <one line>   or   FALSE POSITIVE — <one line>
     Severity: critical | high | medium | low     (TRUE POSITIVE only)
@@ -38,6 +49,7 @@ Standard library only.
 """
 import argparse
 import glob
+import json
 import os
 import re
 import sys
@@ -59,6 +71,11 @@ H3 = re.compile(r"^### +(.+?)\s*$", re.M)
 KITS_FILE = os.path.join(".claude", "gh", "security-kits.md")
 KIT_LINE = re.compile(r"^\s*-\s+`([a-z0-9][a-z0-9-]*)`", re.M)
 KIT_HEADING = re.compile(r"^## +`([a-z0-9][a-z0-9-]*)`", re.M)
+# Sources every report covers: a tuple is "one of these"; the enabled kits are added to them.
+BASELINE_SOURCES = ["insecure-defaults", ("semgrep", "codeql"), "sharp-edges", "baseline"]
+COVERAGE_LINE = re.compile(r"^\s*[-*]\s+`?([a-z0-9][a-z0-9-]*)`?\s*(?:—|–|-|:)\s*"
+                           r"(Ran|Skipped):[ \t]*(.*?)\s*$", re.M)
+LEDGER = "review-ledger.jsonl"
 
 
 def enabled_kits(root):
@@ -93,9 +110,57 @@ def numbered(body):
     return {int(n) for n in re.findall(r"^\s*(\d+)[a-z]?[.)]\s+\S", body, re.M)}
 
 
+def coverage(text):
+    """{source id: (Ran|Skipped, result or reason)} from the `- <id> — Ran: ...` lines."""
+    found = {}
+    for m in COVERAGE_LINE.finditer(text):
+        found.setdefault(m.group(1), (m.group(2), m.group(3)))
+    return found
+
+
+def check_coverage(text, kits):
+    problems, lines = [], coverage(text)
+    for source in BASELINE_SOURCES + [k for k in kits if k != "baseline"]:
+        ids = source if isinstance(source, tuple) else (source,)
+        hit = next((i for i in ids if i in lines), None)
+        name = " or ".join(f"`{i}`" for i in ids)
+        if hit is None:
+            problems.append(f"`## Scope and coverage` has no line `- {ids[0]} — Ran: <result>` "
+                            f"or `— Skipped: <reason>` for {name}")
+        elif not lines[hit][1]:
+            problems.append(f"`## Scope and coverage`: `{hit}` is marked {lines[hit][0]} "
+                            "with no result or reason")
+    return problems
+
+
+def auditor_findings(folder, n):
+    """IDs of the proven, blocking security-auditor findings of round n (from the ledger),
+    or None when the auditor's report exists but the ledger does not."""
+    report = f"security-auditor-{n}.md"
+    ledger = os.path.join(folder, LEDGER)
+    if not os.path.exists(ledger):
+        return None if os.path.exists(os.path.join(folder, report)) else []
+    ids = []
+    with open(ledger, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if (row.get("source") == "security-auditor" and row.get("blocking")
+                    and row.get("proven") and os.path.basename(row.get("report", "")) == report):
+                ids.append(row["id"])
+    return ids
+
+
 def check_candidate(cid, body, depth):
     where, problems = f"{cid}", []
     head = body.split("\n### ", 1)[0]
+    if not field(head, "Source"):
+        problems.append(f"{where}: `Source:` is missing (insecure-defaults, semgrep, sharp-edges, "
+                        "security-auditor A-<j>, kit:<id>/<skill>, ...)")
     route = (field(head, "Route") or "").split(" ")[0].lower()
     if route not in QUESTIONS:
         problems.append(f"{where}: `Route:` must be standard or deep")
@@ -140,7 +205,7 @@ def check_candidate(cid, body, depth):
     return problems, tp
 
 
-def check_report(root, path, candidates_path):
+def check_report(root, path, candidates_path, round_n=None):
     text = read(path)
     problems = []
     required = gh_quality.security_required_by(root)
@@ -153,12 +218,11 @@ def check_report(root, path, candidates_path):
     for name in TOP:
         if not (tops.get(name) or "").strip():
             problems.append(f"section `## {name}` is missing or empty")
-    known = known_kits(root)
-    for kit in enabled_kits(root):
+    known, kits = known_kits(root), enabled_kits(root)
+    for kit in kits:
         if kit not in known:
             problems.append(f"kit `{kit}` (.claude/gh/PROJECT.md -> Security kits) is not in {KITS_FILE}")
-        elif not re.search(rf"\b{re.escape(kit)}\b", tops.get("Scope and coverage", "")):
-            problems.append(f"`## Scope and coverage` does not name the enabled kit `{kit}`")
+    problems += check_coverage(tops.get("Scope and coverage", ""), kits)
     if not os.path.exists(candidates_path):
         problems.append(f"candidates file {candidates_path} not found")
         expected = set()
@@ -173,6 +237,18 @@ def check_report(root, path, candidates_path):
         problems.append(f"C-{k}: in the candidates file but not in the report")
     for k in sorted(set(reported) - expected, key=int):
         problems.append(f"C-{k}: in the report but not in the candidates file")
+    if round_n is not None:
+        folder = os.path.dirname(path)
+        proven = auditor_findings(folder, round_n)
+        if proven is None:
+            problems.append(f"security-auditor-{round_n}.md exists but {LEDGER} does not: "
+                            "run `make -f .claude/gh/gh.mk gate-review` first")
+        sources = " ".join(field(b.split("\n### ", 1)[0], "Source") or ""
+                           for b in reported.values())
+        for aid in proven or []:
+            if not re.search(rf"\b{re.escape(aid)}\b", sources):
+                problems.append(f"{aid}: a proven, blocking security-auditor finding "
+                                f"({LEDGER}) is the `Source:` of no C-<k>")
     counts = [0, 0]
     for k in sorted(reported, key=int):
         found, tp = check_candidate(f"C-{k}", reported[k], depth)
@@ -210,7 +286,7 @@ def main(argv=None):
         print(f"security-check: {report} not found")
         return 1
     problems, counts = check_report(a.root, report,
-                                    os.path.join(folder, f"security-candidates-{n}.md"))
+                                    os.path.join(folder, f"security-candidates-{n}.md"), n)
     for p in problems:
         print(f"security-check: {os.path.basename(report)}: {p}")
     if not problems:
