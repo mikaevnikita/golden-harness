@@ -241,6 +241,28 @@ order and the main flows with `file:line`. Update and removal take one command e
 
 ## How it compares
 
+golden-harness does not compete with the projects below. It takes the parts that work from
+each of them, puts them in one workflow, and adds the hooks and gates that check them in code.
+
+### What one install gives you
+
+| From | What golden-harness takes | How |
+|---|---|---|
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | the spec format and CLI: delta specs, strict validation, specs that stay current after each change | required tool, pinned version |
+| [Matt Pocock's skills](https://github.com/mattpocock/skills) | the interview that continues until every question is answered, TDD at agreed seams, glossary and ADRs, vertical task slices, plain explanations | vendored at a pinned commit |
+| [Karpathy guidelines](https://github.com/forrestchang/andrej-karpathy-skills) | think before coding, simplicity first, surgical changes, goal-driven work: rules 1–4 that every agent reads | vendored at a pinned commit |
+| TDD | test first as a gate: a separate agent writes the tests, the tests are sealed after RED, the code agent cannot edit them, and the gate checks that every planned test ran | built in |
+| [Trail of Bits](https://github.com/trailofbits/skills) | security audit (insecure defaults, sharp edges, static analysis), the fp-check method that re-checks each finding, the smart-contract kit | vendored at pinned commits |
+| [OWASP Secure Agent Playbook](https://github.com/OWASP/secure-agent-playbook) | security kits for the OWASP Top 10 for web and APIs, the LLM Top 10, ASVS, MASVS and AISVS | vendored at a pinned commit |
+| [superpowers](https://github.com/obra/superpowers) | TDD red flags, evidence before "done", handling review feedback, the rulings journal | adapted, with attribution |
+| [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) | gate canaries, a required out-of-scope list, dependency upgrade checks, idempotency and migration rules | ideas, in our own words |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | a lint for vague words and contradictory scenarios before you approve the specs; existing code read before the agent knows the goal | ideas, our own code |
+
+Every vendored file is pinned and hashed; [What we borrowed](guide/borrowed.md) lists each one,
+where it is used and its licence.
+
+### Side by side
+
 |  | golden-harness | Spec Kit | OpenSpec | BMAD Method | Kiro | superpowers | gstack | Claude Code Harness | Compound Engineering | agent-skills |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Stage order enforced by hooks and gates, not prompts | ✅ | ◐ | ◐ | — | ◐ | — | ◐ | ◐ | — | — |
@@ -272,9 +294,6 @@ repository and docs:
 [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin),
 [agent-skills](https://github.com/addyosmani/agent-skills). Corrections are welcome.
 
-golden-harness builds on these projects and does not replace them. OpenSpec is the document
-format. Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
-pinned commits, and several techniques come from superpowers (see [Credits](#credits)).
 
 ## What's new in 3.3.2
 
@@ -405,6 +424,7 @@ golden-harness is built on the work of others, each kept under its own licence:
 - [Trail of Bits skills](https://github.com/trailofbits/skills): security audit and the fp-check method (vendored, CC-BY-SA-4.0).
 - [OWASP Secure Agent Playbook](https://github.com/OWASP/secure-agent-playbook): security kits (vendored, CC-BY-4.0, bundled data under its own licences).
 - [obra/superpowers](https://github.com/obra/superpowers) and [Probity](https://github.com/nizos/probity): techniques adapted with attribution ([THIRD_PARTY.md](template/.claude/THIRD_PARTY.md)).
+- [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) and [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD): rule and method ideas, written in our own words and code (MIT).
 - [Understand Anything](https://github.com/KnowifyLab/Understand-Anything): the method of the `/gh-tour` project tour, adapted, not vendored (MIT).
 
 ## License
