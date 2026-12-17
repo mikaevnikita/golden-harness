@@ -342,31 +342,48 @@ repository and docs:
 [agent-skills](https://github.com/addyosmani/agent-skills). Corrections are welcome.
 
 
-## What's new in 3.3.2
+## What's new in 3.4.0
 
-- Contract first now covers every contract, not only OpenAPI. Any file under `api/` (an
-  AsyncAPI file, a JSON Schema of a message, a `.proto`, an ABI) makes `gate-contract` run your
-  `contract` target, and `gate-canary` checks that the target catches a broken contract. The
-  `backend/queues-workers` pack adds a required test: every message a component publishes or
-  consumes validates against its schema.
-- An adopted repository with no architecture tool can pass `gate-plan`. A target that an ADR
-  declares unused (`echo "arch: not used, ADR-0003"`) is skipped by `gate-canary` with the ADR
-  named. Before, it demanded a canary that could never fail.
-- The rules say what DRY and SOLID mean here. DRY is about knowledge: one business rule in two
-  places is a review finding, similar-looking lines are not. Dependency inversion, low coupling
-  and protected variations are the layers and ports that `arch` checks. Single responsibility is
-  the reviewer's structure check, and open/closed applies only where design names the point
-  that varies.
+- At most three stops for you per change: the plan review, an optional contract and domain
+  review, and acceptance. The interview writes the documents as it goes, and design and
+  planning run on their own. You get one plan review document: what and why, acceptance
+  criteria and test scenarios in plain words, stack, architecture diagrams, edge cases and how
+  each is handled, and the tasks with who builds what. Fix rounds after verify run on their
+  own too. You are asked only when a fix would change what you approved.
+- Lanes have names: `chore`, `bug`, `small`, `medium`, `large`. The start screen of
+  `/gh-shape` proposes a lane and the checks (security, UI tests, API tests, load, mutation,
+  parallel build, contract review), each with a recommendation you can switch. Every round of
+  questions has "Enough questions", and nothing caps how many you answer. See
+  [Lanes](#lanes).
+- New `chore` lane for dependency bumps, CI, configs and docs: one or two questions, the
+  existing tests are sealed and must stay green, and acceptance is the only stop. The `bug`
+  lane gains a refactor kind that needs no failing test.
+- Parallel build in `medium` and `large`: each task of a wave works in its own git worktree,
+  and a merger agent resolves conflicts. Work that every task needs goes first as a foundation
+  task.
+- Tests are proven to have run. Every test plan row names its test (`<path>::<test name>`),
+  `gate-trace` checks that the test exists, and verify reads the JUnit reports to check it ran
+  and passed, in every lane.
+- Agents start with about 8k tokens of rules instead of about 26k. The long parts of the
+  workflow, the rule packs, profile sections and security kits are read when needed.
+  Third-party plugins are on only while security checks run.
+- Acceptance is bound to the commit you approved, the cards list new lint suppressions, and
+  `spec_lint` flags vague words in specs before you read them.
 
-### Upgrading to 3.3.2
+### Upgrading to 3.4.0
 
-Run `golden-harness update`. If `api/` holds any file other than a README, make `contract` a
-real target in `.claude/gh/commands.mk`, add its canary and run a full
-`make -f .claude/gh/gh.mk gate-canary`. With the `backend/queues-workers` pack on, map
-`RT:backend/queues-workers/message-schema` in the next test plan or mark it `n/a`. Coming from
-3.3.0, also follow the [3.3.1 upgrade steps](https://github.com/mikaevnikita/golden-harness/releases/tag/v3.3.1).
+Run `golden-harness update`. Then:
+- Add the `Test` column (`<path>::<test name>`) to the test plan of any change in progress.
+  Older plans fail `gate-trace` without it.
+- Run a full `make -f .claude/gh/gh.mk gate-canary`: it now has JUnit and merge canaries.
+- Changes in progress keep working. Old lane letters map to the new names, and the update
+  rewrites the rule pack lines in `PROJECT.md`.
+- When a change turns security on, type `/reload-plugins` when asked, so the security plugins
+  load.
+- Locally edited profiles are saved to a backup. The update card names the new section file
+  for each edit.
 
-Earlier versions: [release notes](https://github.com/mikaevnikita/golden-harness/releases).
+Coming from 3.3.0 or 3.3.1, also follow the [3.3.2 upgrade steps](https://github.com/mikaevnikita/golden-harness/releases/tag/v3.3.2). Earlier versions: [release notes](https://github.com/mikaevnikita/golden-harness/releases).
 
 ## FAQ
 
