@@ -4,8 +4,9 @@ A kit is a vetted third-party security method that the security step applies on 
 baseline. `/gh-shape` proposes kits whose *Propose when* matches the task (one
 `AskUserQuestion`, multi-select); the owner approves each (WORKFLOW.md rule 5) and it is listed in
 `.claude/gh/PROJECT.md` → *Security kits*. The security step runs each listed kit's *Run in the security step*
-steps; `security-auditor` reads its *Auditor reads* files; `make -f .claude/gh/gh.mk gate-security` requires every
-listed kit to be named in the report's scope and coverage.
+steps; `security-auditor` reads its *Auditor reads* files; `make -f .claude/gh/gh.mk gate-security` requires a line
+`- <id> — Ran: <result>` or `- <id> — Skipped: <reason>` in the report's scope and coverage for
+`baseline` and every listed kit.
 
 Paths are relative to `.claude/gh/vendor/`. Every kit is vendored at a pinned commit, read in full before
 it was added (see the `NOTICE.md` of its folder), and **never enabled as a plugin**: the
@@ -30,7 +31,7 @@ auto-trigger descriptions), agents and hooks have no effect.
    yes, written by `securitytest-writer`, run only against the app started locally — never
    improvised in the security step.
 4. **Findings are candidates.** Each kit finding becomes a candidate `C-n` in
-   `security-candidates-<n>.md` with its source (`kit:<id>/<skill>`), verified by the fp-check
+   `security-candidates-<n>.md` with its source (`Source: kit:<id>/<skill>` in the report), verified by the fp-check
    method like every other candidate. A kit's own severity or verdict is not final.
 5. **Vendor stays unchanged.** Known upstream defects are worked around here, not patched.
 

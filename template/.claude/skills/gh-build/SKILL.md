@@ -258,7 +258,6 @@ Runs beside the reviewers (section 2); the stage stays `build:review`. Collect c
 5. every kit in `.claude/gh/PROJECT.md` → *Security kits*: follow its *Run in the security step* steps from
    `.claude/gh/security-kits.md` on the change's scope, reading the vendored skill files as the
    method (never enabling them as plugins); their findings are candidates like any other.
-   Name each kit in the report's scope and coverage.
    The baseline kit (secrets, dependencies, a security code review; CodeQL in place of Semgrep
    when CodeQL is in *Approved stack*) runs every time, also when no kit is listed.
 
@@ -272,9 +271,15 @@ at the method's two checkpoints. On the deep route, phases 1, 2 and 4 may run as
 `general-purpose` agents briefed with `agents/data-flow-analyzer.md`,
 `agents/exploitability-verifier.md` and `agents/poc-builder.md` of the same plugin; impact,
 devil's advocate and the gates stay with you. Write `docs/build/<name>/security-<n>.md` in the
-format at the top of `.claude/gh/scripts/security_check.py` (scope and coverage; per candidate route,
-verdict, the method's sections, 7 or 13 devil's-advocate answers, the six gates, the 13-item
-checklist; severity, location and fix for a true positive; exploit chains; counts), then
+format at the top of `.claude/gh/scripts/security_check.py`: scope and coverage with one line
+per source, `- <id> — Ran: <result>` or `- <id> — Skipped: <reason>`, for `insecure-defaults`,
+`semgrep` (or `codeql`), `sharp-edges`, `baseline` and every listed kit (a source with no line
+fails the gate; prose such as "no web-api kit run" does not count); per candidate its
+`Source:` (`insecure-defaults`, `semgrep`, `sharp-edges`, `security-auditor A-<k>`,
+`kit:<id>/<skill>`; every proven, blocking `A-<k>` in `review-ledger.jsonl` must be the source
+of a `C-n`), route, verdict, the method's sections, 7 or 13 devil's-advocate answers, the six
+gates, the 13-item checklist; severity, location and fix for a true positive; exploit chains;
+counts. Then
 `make -f .claude/gh/gh.mk gate-security > docs/build/<name>/gate-security-<n>.log 2>&1` until it passes —
 it is the only completeness check, no hook asks again. Confirmed findings → tasks `S-n` in the
 fix round of section 2, together with the review's `R-n`.
