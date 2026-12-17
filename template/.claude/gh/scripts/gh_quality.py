@@ -479,11 +479,25 @@ def recipes(text):
     return out
 
 
+ADR_REF = re.compile(r"ADR-\d+|\bADR\b")
+
+
 def is_stub(lines):
     real = [l for l in lines if l and not l.startswith("#")]
     if not real:
         return True
-    return all(STUB_LINE.match(l) and not re.search(r"\bADR\b|ADR-\d", l) for l in real)
+    return all(STUB_LINE.match(l) and not ADR_REF.search(l) for l in real)
+
+
+def declared_unused(lines):
+    """The ADR a target's recipe cites when it only says the target is not used
+    (`echo "arch: not used, ADR-0003"`), else None. Such a target counts as configured
+    for the needed-targets check, but it has nothing to run."""
+    real = [l for l in lines if l and not l.startswith("#")]
+    if not real or not all(STUB_LINE.match(l) for l in real):
+        return None
+    refs = [m.group(0) for m in map(ADR_REF.search, real) if m]
+    return refs[0] if refs else None
 
 
 def needed_targets(root, values, verify=False, change=None):

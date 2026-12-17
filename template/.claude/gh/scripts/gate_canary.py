@@ -53,7 +53,8 @@ matches `expect:` when the canary has one), `does NOT catch` (it passed with the
 (the target fails on the clean tree: nothing can be judged), `broken` (bad header, unknown
 gate, the patch does not apply, a coverage, mutate or arch canary without `expect:`),
 `timed out`, or
-`skipped` with the reason: the target is still a stub in commands.mk, `mutation = 0`
+`skipped` with the reason: the target is still a stub in commands.mk, an ADR declares it
+unused (`echo "arch: not used, ADR-0003"`, the ADR named), `mutation = 0`
 (mutate, mutate-incr), the stage is off (autotests, loadtests, securitytests), no
 `api/openapi.yaml` (contract). A gate that is configured and not skipped but has no canary is
 reported `missing` (REQUIRED: lint, types, arch, test, coverage, mutate, contract with an
@@ -190,13 +191,17 @@ def skip_reason(root, c, values, change, configured):
         return f"no {CONTRACT_FILE}"
     if t not in configured:
         return f"`{t}` is not configured in commands.mk (a stub)"
+    if configured[t]:
+        return f"`{t}` is declared unused ({configured[t]})"
     return None
 
 
 def configured_targets(root):
+    """{target: None, or the ADR that declares it unused} of the non-stub targets."""
     with open(os.path.join(root, COMMANDS), encoding="utf-8") as f:
         have = gh_quality.recipes(f.read())
-    return {t for t, lines in have.items() if not gh_quality.is_stub(lines)}
+    return {t: gh_quality.declared_unused(lines) for t, lines in have.items()
+            if not gh_quality.is_stub(lines)}
 
 
 def missing(root, canaries, values, change, configured):

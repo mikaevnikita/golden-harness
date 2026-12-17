@@ -160,7 +160,7 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   in the working tree. With the canary the gate's target must fail; on the clean tree it must
   pass (`gate_canary.py`). A coverage, mutate or arch canary carries `expect: <regex>`, the
   tool's message for its rule, which must appear in the target's output. Skipped with a note: `mutation = 0`, stages that are off, stub
-  targets. Logs `canary-*.log` in `docs/build/skeleton/` (adoption: `docs/build/adopt/`).
+  targets, targets an ADR declares unused (the note names the ADR). Logs `canary-*.log` in `docs/build/skeleton/` (adoption: `docs/build/adopt/`).
 - **Typical red:** `does NOT catch` (a linter pointed at the wrong folder, a threshold that
   never reaches the tool, an architecture contract with no layers); `missing` (a configured
   gate without a canary); `broken` (the patch no longer applies after the code moved, or a

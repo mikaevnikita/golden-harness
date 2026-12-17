@@ -53,7 +53,8 @@ does the steps itself only when the subagent cannot run.
    `commands.mk` (its header) to the targets that must run alone — a mutation tool that changes
    the source in place, two commands sharing one build folder (two `./gradlew` calls).
    Every new tool is in *Approved stack*. A target with nothing to run says so and passes only
-   through an ADR (`echo "arch: not used, ADR-0003"`), never as a silent `true`.
+   through an ADR (`echo "arch: not used, ADR-0003"`), never as a silent `true`; gate-canary
+   skips such a target with a note naming the ADR, so it needs no canary.
 3. **Baseline** — before any change code, on the untouched tree, run and log to
    `docs/build/adopt/`: `make -f .claude/gh/gh.mk gh-selftest`, `make -f .claude/gh/gh.mk lint
    types arch test`, `make -f .claude/gh/gh.mk gate-quality`, `openspec validate --all --strict`,
