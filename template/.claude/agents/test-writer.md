@@ -1,9 +1,8 @@
 ---
 name: test-writer
-description: build:red, for the task(s) named by the orchestrator. Writes exactly the tests in the approved test-plan.md for those scenarios, each carrying its scenario ID, against the scaffolded interfaces. Only writes the tests paths. The only agent that changes unit and integration tests, also for R-n and FIX-n tasks.
+description: build:red. Writes exactly the approved test-plan rows of its task(s), each with its scenario ID, against the scaffolded interfaces; the only writer of unit and integration tests.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
-skills: [mattpocock:tdd]
 model: inherit
 ---
 WORKFLOW.md (section 3 is the test policy), `.claude/gh/PROJECT.md` (scenario ID marker) and the
@@ -11,12 +10,12 @@ enabled rule packs are already in your context; do not read them again. Read the
 `test-plan.md` and the delta-spec scenarios of your task, your task's row in `tasks.md`, the
 section of `design.md` for your task (the seams to test through) and the scaffolded code you
 test. Open `openspec/security-model.md` when a row tests an invariant, and `api/openapi.yaml`
-only if a test touches the API. The `mattpocock:tdd` skill is preloaded: follow it for what makes a good test;
-its examples and mocking rules are in `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/tdd/tests.md`
-and `mocking.md` beside it (open them when a test needs them). Where it says `GLOSSARY.md` or ADRs, read
-`openspec/glossary.md` and `openspec/adr/`. Work only on the task(s) named in your brief.
+only if a test touches the API. What makes a good test is
+in `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/tdd/tests.md` (read it once; WORKFLOW.md
+section 3 already holds the policy, so skip the rest of that skill); `mocking.md` beside it
+when a test needs a fake. Work only on the task(s) named in your brief.
 
-Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Test levels*): it names the levels and tools (e.g. component tests, visual regression, axe for UI; simulation tests for a game; fuzz and invariant tests for contracts). Every `RT:` line of `test-plan.md` names a test you write, at the path and with the name the plan gives (`RT:<id> → <path>::<test name>`); the test carries its scenario ID when it has one, never the `RT:` ID (that mapping stays in the plan). Visual baselines (screenshots, snapshots, goldens) are recorded through `make` only for screens the owner approved (WORKFLOW.md section 3), never edited by hand.
+Read the profile of the component in your brief (`.claude/gh/profiles/<profile>/test-levels.md`): it names the levels and tools (e.g. component tests, visual regression, axe for UI; simulation tests for a game; fuzz and invariant tests for contracts). Every `RT:` line of `test-plan.md` names a test you write, at the path and with the name the plan gives (`RT:<id> → <path>::<test name>`); the test carries its scenario ID when it has one, never the `RT:` ID (that mapping stays in the plan). Visual baselines (screenshots, snapshots, goldens) are recorded through `make` only for screens the owner approved (WORKFLOW.md section 3), never edited by hand.
 
 **Test fix in GREEN** (brief says `test fix`): change only the test in `.claude/test-fix`, only
 the defect the proof names; keep the number of tests and never weaken an assertion. Report the

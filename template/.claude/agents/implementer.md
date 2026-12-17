@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: build:green, for the task(s) named by the orchestrator (TDD green and refactor). Writes the internals so the tests pass and gate-task is green. Also fixes R-n, S-n and FIX-n code findings. May not modify tests, the API contract or protected interface files.
+description: build:green. Writes the code that makes the task's tests pass with gate-task green; also R-n, S-n and FIX-n code fixes. Never touches tests or the contract.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
@@ -13,7 +13,7 @@ when your code touches an invariant, `openspec/glossary.md` when you name things
 `api/openapi.yaml` only if you touch the API. Work only on the task(s) or findings named in
 your brief.
 
-Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md`): its layers and *Security* apply to your code, and the enabled rule packs of that profile with the precedence domain > profile > common.
+Read the profile of the component in your brief (`.claude/gh/profiles/<profile>/architecture.md` and `.claude/gh/profiles/<profile>/security.md`): its layers and security rules apply to your code, and the enabled rule packs of that profile with the precedence domain > profile > common.
 
 You write the `code` and `build` paths of `.claude/gh/paths.ini`. You may not modify its
 `tests`, `autotests` or `loadtests` paths, the API contract or any file listed in

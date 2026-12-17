@@ -1,6 +1,6 @@
 ---
 name: gh-fix
-description: All fixes. In idle with a bug, a slow query/endpoint or a refactor - a bug lane change (diagnose or measure, the short plan review, a test that fails first or the guard tests of a refactor, fix, review, acceptance; perf fixes show before/after numbers). An investigation only ("why is it slow") stops at the report. In verify with finding IDs - an automatic fix round (triage, FIX-n tasks back through build). At most 2 rounds.
+description: All fixes - a bug, a slow query or endpoint, a refactor (the bug lane - diagnose, short plan review, a failing test first, fix, acceptance), an investigation only, or in verify an automatic fix round for finding IDs.
 argument-hint: "[optional: the bug, the slow thing or the refactor in any words | finding IDs]"
 disable-model-invocation: true
 ---
@@ -28,7 +28,8 @@ The owner stops twice: the short **plan review** and **acceptance**.
    propose) and stop. The owner starts the fix with `/gh-fix` later.
 2. **Diagnose** — nothing in the code changes here. Evidence goes to
    `openspec/changes/<name>/notes/diagnosis.md` (logs and raw output beside it).
-   - `bug`: the `mattpocock:diagnosing-bugs` skill: reproduce, find the root cause.
+   - `bug`: the method in `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/diagnosing-bugs/SKILL.md`
+     (read it; the plugin is off): reproduce, find the root cause.
    - `perf`: **measure first, on realistic data volume** (seed or copy the size the problem
      shows at; say the volume). Database: the exact SQL the code sends (from the ORM's log),
      `EXPLAIN (ANALYZE, BUFFERS)` (or the engine's equivalent) — the plan, row estimates
@@ -72,7 +73,9 @@ The owner stops twice: the short **plan review** and **acceptance**.
    sources and review.md, the chat gets a short "what I changed", and build starts; no second
    approval unless the fix brings something new (a new library, a contract change). A comment
    that widens the scope → the medium lane (T15).
-6. `printf 'build:red\n' > .claude/phase` and continue as `/gh-build`, with these differences:
+6. `printf 'build:red\n' > .claude/phase`, `python3 -I .claude/gh/scripts/gh_quality.py plugins
+   --change <name>` (when it says the settings changed, stop: the owner types `/reload-plugins`,
+   then `/gh-build`), and continue as `/gh-build`, with these differences:
    no scaffold (unless the fix adds an interface); RED is the reproducing test (`gate-red`
    checks it fails and seals it; the guard records the base as the stage enters build).
    **Refactor: no RED.** In `build:red` run
@@ -96,7 +99,7 @@ Findings: the IDs given, or all open ones in the latest `docs/verify/<name>/roun
 If `.claude/fix-round` is already 2, stop: 2 rounds did not fix it, so the owner decides
 (accept, change scope, more rounds).
 
-1. **Triage** each finding with `mattpocock:diagnosing-bugs`: read the failing test, the
+1. **Triage** each finding with the `diagnosing-bugs` method (above): read the failing test, the
    scenario, expected vs actual, the service logs; classify it as
    - **service defect** → task `FIX-n` (reproducing test first);
    - **test defect** (autotest, load scenario or unit test is wrong) → back to its writer;

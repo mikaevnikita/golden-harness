@@ -1,6 +1,6 @@
 ---
 name: gh-remove
-description: Take golden-harness out of this repository - its engine, agents, hooks, rules and the /gh-* skills, its settings and ignore lines - after showing what goes and asking. The team's code, specs in openspec/ and the root CLAUDE.md stay. "/gh-remove --purge" also removes the project files (PROJECT.md, defaults.ini, ...) and the stage.
+description: Take golden-harness out of this repository (engine, agents, hooks, skills, settings, ignore lines) after a card and the owner's yes. Code, openspec/ and the root CLAUDE.md stay; --purge also removes the project files.
 argument-hint: "[--purge]"
 disable-model-invocation: true
 ---

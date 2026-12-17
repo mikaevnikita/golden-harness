@@ -660,12 +660,16 @@ def run_apply(plan):
     with open(os.path.join(target, INSTALL_FILE), "w", encoding="utf-8") as f:
         f.write("# Written by gh_install.py. mode is always local.\n")
         cfg.write(f)
-    models = os.path.join(target, ".claude", "gh", "scripts", "gh_models.py")
-    out = ""
-    if os.path.exists(models):
-        r = subprocess.run([sys.executable, "-I", models, "apply", "--root", target],
-                           capture_output=True, text=True)
-        out = (r.stdout + r.stderr).strip()
+    out = []
+    # gh_models.py writes the agents' models; `gh_quality.py plugins` switches the vendored
+    # plugins (security ones only while a security step can run, the read-by-path ones off).
+    for script, args in (("gh_models.py", ["apply"]), ("gh_quality.py", ["plugins"])):
+        path = os.path.join(target, ".claude", "gh", "scripts", script)
+        if os.path.exists(path):
+            r = subprocess.run([sys.executable, "-I", path, *args, "--root", target],
+                               capture_output=True, text=True)
+            out.append((r.stdout + r.stderr).strip())
+    out = "\n".join(o for o in out if o)
     lines = ["# sha256 of every engine file gh_install.py wrote (agents without model/effort/window)."]
     lines += [f"{file_hash(rel, os.path.join(target, rel))}  {rel}"
               for rel in plan["shipped_engine"] if os.path.exists(os.path.join(target, rel))]

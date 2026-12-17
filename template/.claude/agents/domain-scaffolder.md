@@ -1,6 +1,6 @@
 ---
 name: domain-scaffolder
-description: build:scaffold, once per change. Creates the domain model and every interface the change needs (ports, use-case and handler signatures, request/response schemas from the contract, migrations) exactly as design.md says, with no business logic. Never writes tests.
+description: build:scaffold, once per change. Writes the domain model and every interface design.md names, with stub bodies and no business logic. Never writes tests.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
@@ -13,7 +13,7 @@ when the change has an HTTP contract). Scaffold every interface
 `design.md` names for the change, in one pass. You may write the `code` and `build` paths of
 `.claude/gh/paths.ini`.
 
-The layers and where interfaces live come from the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Architecture*); the contract files are the ones `design.md` names (`api/openapi.yaml` for HTTP, message schemas, an ABI).
+The layers and where interfaces live come from the profile of the component in your brief (`.claude/gh/profiles/<profile>/architecture.md`); the contract files are the ones `design.md` names (`api/openapi.yaml` for HTTP, message schemas, an ABI).
 
 - Domain entities, value objects and errors; application ports, use-case signatures and DTOs;
   handlers and schemas mirroring the contract; schema migrations with the tables and

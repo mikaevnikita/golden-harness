@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: build:review, beside the reviewer, if security is approved. Read-only check of the change against the project's own rules (WORKFLOW.md, enabled rule packs), the invariants in openspec/security-model.md and the design's threat-model delta, plus edge cases and their tests. Writes only its candidate list; the orchestrator verifies.
+description: build:review, if security is approved. Read-only check against the rule packs, security-model invariants and the threat model; writes candidates only.
 tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
@@ -12,7 +12,7 @@ specs (the behaviour), `openspec/security-model.md` (the invariants `INV-n`), th
 tests the change touches (diff base in your brief). Open `openspec/architecture.md` for the trust
 boundaries, and `api/openapi.yaml` only if the change touches the API.
 
-Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` → *Security*) and the enabled domain packs (already in your context): their rules and required tests are part of what you check; a domain pack wins over a profile pack, a profile pack over a common one. For each kit in `.claude/gh/PROJECT.md` → *Security kits*, read its *Auditor reads* files (`.claude/gh/security-kits.md`) and check the change against them too.
+Read the profile of every touched component (`.claude/gh/profiles/<profile>/security.md`) and the enabled domain packs (already in your context): their rules and required tests are part of what you check; a domain pack wins over a profile pack, a profile pack over a common one. For each kit in `.claude/gh/PROJECT.md` → *Security kits*, read its *Auditor reads* files (`.claude/gh/security-kits/auditor.md`, the `baseline` section too) and check the change against them too.
 
 1. Compliance with WORKFLOW.md and every enabled rule pack: each rule followed or broken
    (`file:line`).

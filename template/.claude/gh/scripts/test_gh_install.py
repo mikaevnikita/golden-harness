@@ -324,6 +324,19 @@ class InstallTest(unittest.TestCase):
                 self.assertNotIn("removed the main session's model", out)
                 self.assertIn('"model" / "effortLevel" kept', out)
 
+    def test_apply_switches_the_security_plugins_off_until_security_is_on(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        put(self.src, ".claude/gh/scripts/gh_quality.py", read(here, "gh_quality.py"))
+        put(self.repo, gh_install.SETTINGS_FILE, json.dumps(
+            {"enabledPlugins": {"sharp-edges@trailofbits-vendored": True,
+                                "mattpocock@mattpocock-vendored": True}}))
+        code, out = self.cli("apply", "--allow-dirty")
+        self.assertEqual(code, 0, out)
+        self.assertIn("plugins: security off", out)
+        plugins = json.loads(read(self.repo, gh_install.SETTINGS_FILE))["enabledPlugins"]
+        self.assertFalse(plugins["sharp-edges@trailofbits-vendored"])
+        self.assertFalse(plugins["mattpocock@mattpocock-vendored"])
+
     def test_apply_never_removes_a_model_key(self):
         put(self.repo, gh_install.SETTINGS_FILE,
             json.dumps({"model": "opus", "effortLevel": "high"}))

@@ -1,6 +1,6 @@
 ---
 name: gh-chore
-description: The chore lane, for work no user sees - update a dependency, fix CI, change a linter or its config, move or rename config files, update docs or the README, bump a Docker image. One or two questions at most, no specs, no design and no plan review; the existing tests, lint and build must pass before the change and the tests stay unchanged (gate-guard), small tasks each closed by gate-task, one review pass, then acceptance - the owner's only stop. A change of behaviour stops the chore and moves it to the bug or small lane.
+description: The chore lane for work no user sees - a dependency, CI, a linter or config, docs, a Docker image. No specs or plan review; the existing tests must pass before and stay unchanged (gate-guard); acceptance is the only stop.
 argument-hint: "[what to do, in any words]"
 disable-model-invocation: true
 ---

@@ -1,6 +1,6 @@
 ---
 name: gh-status
-description: One screen - stage, components and profiles, active change, lane, build mode, task progress, latest reports, time per stage and agent, and the next command. "/gh-status cancel" abandons the active change (T17) after the owner confirms.
+description: One screen - stage, components, active change, lane, build mode, task progress, latest reports, time per stage and the next command. "/gh-status cancel" abandons the active change after the owner confirms.
 argument-hint: "[cancel]"
 disable-model-invocation: true
 ---

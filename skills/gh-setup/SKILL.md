@@ -1,6 +1,6 @@
 ---
 name: gh-setup
-description: Install the golden-harness engineering workflow (OpenSpec changes, TDD, machine gates, review, clean PRs) into the current git repository, or update, check or remove it. Works for a new empty repository and for an existing codebase (adopt mode, quality on changed code only). Touches neither the root CLAUDE.md nor the project's build files and CI.
+description: Install the golden-harness workflow (OpenSpec changes, TDD, machine gates, review, clean PRs) into this git repository, new or existing, or update, check or remove it. Leaves the root CLAUDE.md, build files and CI alone.
 argument-hint: "[install (default) | update | doctor | uninstall]"
 disable-model-invocation: true
 ---

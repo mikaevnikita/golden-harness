@@ -1,6 +1,6 @@
 ---
 name: gh-build
-description: Stage build - the orchestrated pipeline TDD code (scaffold once, then RED, GREEN, REFACTOR, gate-task per task) then review (plus ui-reviewer for UI components) and security (if approved) side by side with one fix round for both, and autotests with load tests in parallel (if approved). Machine gates only; the large lane gets one interim demo after the first task or wave; the owner sees the code at acceptance.
+description: Stage build - TDD per task (scaffold, RED, GREEN, REFACTOR, gate-task), then review and security side by side with one fix round, then autotests and load tests if approved. Machine gates only; the owner sees the code at acceptance.
 argument-hint: "[task number]"
 disable-model-invocation: true
 ---
@@ -14,7 +14,7 @@ You are the **orchestrator**: subagents write; you switch stages, check results 
 files, save their reports, keep `tasks.md` current and report to the owner in cards. Give each
 subagent the change name, its task(s) with scenario IDs and test-plan rows, the design
 sections it needs, **the profile of the component it works on**
-(`.claude/gh/profiles/<profile>.md`: layers, test levels, what the quality keys mean), and the
+(`.claude/gh/profiles/<profile>/architecture.md`, `test-levels.md`, `quality-keys.md` beside it), and the
 documents language for its report (`owner.documents`).
 Read the build mode from `test-plan.md`, the stages to run with
 `python3 -I .claude/gh/scripts/trace_check.py stages --change <name>` (the `stages.*` rows of its
@@ -203,7 +203,7 @@ waves after the first wave only).** Stop with a short card:
 what now works end to end, how to try it (one or two commands), what the next tasks add. UI
 components: screenshots of the new screens next to the prototype. **game**: the playtest
 demo — a build the owner plays, with what to try and the open feel questions of
-`notes/gdd.md` (`profiles/game.md`); the answers are rulings or, if they change behaviour,
+`notes/gdd.md` (`.claude/gh/profiles/game/shape-additions.md`); the answers are rulings or, if they change behaviour,
 T15. The
 owner answers "continue", or redirects: a design change is **T14** (`/gh-design`), a spec
 change **T15** (`/gh-shape`). Not an approval: nothing is recorded and no code is reviewed.
@@ -260,7 +260,11 @@ on the change, the gates check the fixes.
 
 ## 3. Security (in build:review, only if approved)
 
-Runs beside the reviewers (section 2); the stage stays `build:review`. Collect candidates
+Runs beside the reviewers (section 2); the stage stays `build:review`. Items 1–3 need the
+Trail of Bits plugins loaded: when `/insecure-defaults:audit` is not among this session's
+commands, run `python3 -I .claude/gh/scripts/gh_quality.py plugins --change <name>` (it turns
+them on) and ask the owner to type `/reload-plugins`; go on with item 4 and the kits
+meanwhile. Collect candidates
 `C-n` in `docs/build/<name>/security-candidates-<n>.md` from:
 1. `/insecure-defaults:audit <path>`: it takes **one** path (file or directory), never a list
    or prose, so run it once per code root of `.claude/gh/paths.ini` (a `code` glob's directory
@@ -278,7 +282,7 @@ Runs beside the reviewers (section 2); the stage stays `build:review`. Collect c
    only its candidates `gate-review` lists as proven; the unproven ones, and those marked
    `Severity: low` with `Confidence: low`, stay in the ledger;
 5. every kit in `.claude/gh/PROJECT.md` → *Security kits*: follow its *Run in the security step* steps from
-   `.claude/gh/security-kits.md` on the change's scope, reading the vendored skill files as the
+   `.claude/gh/security-kits/run.md` (its rules first) on the change's scope, reading the vendored skill files as the
    method (never enabling them as plugins); their findings are candidates like any other.
    The baseline kit (secrets, dependencies, a security code review; CodeQL in place of Semgrep
    when CodeQL is in *Approved stack*) runs every time, also when no kit is listed.

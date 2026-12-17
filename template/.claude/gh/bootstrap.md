@@ -140,7 +140,7 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    options backend, web, mobile, desktop, game, smart-contract, worker (the detected or the
    task's likely kinds marked recommended; the owner types a name or path under Other). Asked as
    what the product is (a website, a phone app, a game), never as a technology.
-   For each component: read its profile (`.claude/gh/profiles/<profile>.md`); write the row
+   For each component: read its profile index (`.claude/gh/profiles/<profile>.md`: *When*, the section files, *Default rule packs*); write the row
    (default paths: `.` for a single component, else `services/<name>/`, `web/`, `mobile/`,
    `desktop/`, `game/`, `contracts/`, `workers/<name>/`); put the profile's *Default rule
    packs* as `@rules/<path>.md` lines in *Rule packs* (once each; keep the common ones). Domain

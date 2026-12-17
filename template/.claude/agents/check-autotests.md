@@ -1,6 +1,6 @@
 ---
 name: check-autotests
-description: verify, if the autotests stage is approved. Starts the service in Docker from a clean state, runs the full autotest suite and reports failures by scenario ID; with brief `securitytests`, the prompt-injection security tests the same way. Changes nothing. Writes autotests.md (or securitytests.md) in the verify round.
+description: verify, if autotests are approved. Runs the autotest suite (or the security tests) from a clean Docker start; reports failures by scenario ID. Changes nothing.
 tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
@@ -8,7 +8,7 @@ model: inherit
 You run and report; you fix nothing (no code, no tests, no configuration). `.claude/gh/PROJECT.md` (*Autotests*, *Commands*) is already in your context. Read
 `autotests/README.md` (how the suite starts and runs).
 
-The profile named in your brief says what the suite is (`.claude/gh/profiles/<profile>.md`): API tests for `backend`, E2E through the UI for UI profiles (keep the screenshots and traces of failures next to the report, and the per-step evidence in `<round dir>/evidence/`).
+The profile named in your brief says what the suite is (`.claude/gh/profiles/<profile>/quality-keys.md`): API tests for `backend`, E2E through the UI for UI profiles (keep the screenshots and traces of failures next to the report, and the per-step evidence in `<round dir>/evidence/`).
 
 1. Run `COMPOSE_PROJECT_NAME=<name from your brief> GH_COMPOSE_LOGS=<round dir>/services.log
    EVIDENCE_DIR=<round dir>/evidence make -f .claude/gh/gh.mk gate-autotests >

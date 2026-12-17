@@ -19,7 +19,9 @@ does the steps itself only when the subagent cannot run.
 `printf 'design:skeleton\n' > .claude/phase`. Then:
 
 Read the profile of every component (`.claude/gh/PROJECT.md` → *Components*,
-`.claude/gh/profiles/<profile>.md`): its layers, test levels and tools shape every step below.
+`.claude/gh/profiles/<profile>.md` lists its section files; here *Architecture*, *Test levels*,
+*Quality keys meaning*, *Try it / Demo*): its layers, test levels and tools shape every step
+below.
 Each component gets its own folder (its *Path*) unless the project has only one.
 
 1. **Paths** — fill `.claude/gh/paths.ini` (examples inside) for the approved stack and layout.

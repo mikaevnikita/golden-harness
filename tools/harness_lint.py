@@ -9,9 +9,9 @@ skill lives in `skills/` of a golden-harness checkout; it is used by default whe
 
 What it checks:
 - every agent in `.claude/agents/` has frontmatter with `name` (the file name), `description`,
-  `tools` and `model`;
+  `tools` and `model`, its description at most 200 characters;
 - every skill has frontmatter with `name` (the folder name) and `description`; a `gh-*`
-  SKILL.md has at most 500 lines;
+  SKILL.md has at most 500 lines and a description of at most 250 characters;
 - every path the agents, skills and workflow documents name under `.claude/`, `openspec/`
   or `vendor/` exists, except placeholders (`<change>`, `*`) and the files the workflow
   writes while it runs (RUNTIME);
@@ -20,7 +20,8 @@ What it checks:
   the path guard has a file, and every agent file is named in WORKFLOW.md or a skill;
 - every rule pack has a title and the sections *Rules*, *Required tests*, *Tooling* and
   *Review checklist* in this order, and its `RT:` IDs start with the pack's own path;
-- every plugin skill an agent names (`<plugin>:<skill>`, for a plugin of `enabledPlugins`) is
+- no agent or skill names a skill (`<plugin>:<skill>`) of a plugin that is off in
+  `enabledPlugins` (read it by path); every plugin skill an agent names is
   preloaded in its `skills:` or reachable through `Skill` in its `tools` (a subagent cannot
   invoke a skill otherwise);
 - every `/gh-*` command the documents name is a skill.
@@ -45,6 +46,9 @@ AGENT_KEYS = ("name", "description", "tools", "model")
 SPAWN_TOOLS = {"Agent", "Task"}  # the tool that spawns subagents (`Task` is its old name)
 SKILL_KEYS = ("name", "description")
 SKILL_MAX_LINES = 500
+# Descriptions sit in the context of every session (skills) or of every agent spawn: keep them short.
+SKILL_MAX_DESCRIPTION = 250
+AGENT_MAX_DESCRIPTION = 200
 PACK_SECTIONS = ["Rules", "Required tests", "Tooling", "Review checklist"]
 
 # Files the workflow writes while it runs, outside the template: named in the documents, never
@@ -130,6 +134,9 @@ def check_agents(root, agents):
                 problems.append(f"{where}: frontmatter has no `{key}`")
         if meta.get("name") and meta["name"] != name:
             problems.append(f"{where}: name `{meta['name']}` is not the file name `{name}`")
+        if len(meta.get("description") or "") > AGENT_MAX_DESCRIPTION:
+            problems.append(f"{where}: description has {len(meta['description'])} characters, "
+                            f"more than {AGENT_MAX_DESCRIPTION}")
         tools = [t.strip() for t in (meta.get("tools") or "").split(",")]
         if SPAWN_TOOLS & set(tools):
             problems.append(f"{where}: `tools` allows spawning agents ({', '.join(sorted(SPAWN_TOOLS & set(tools)))})")
@@ -152,6 +159,9 @@ def check_skills(root, skills):
                     problems.append(f"{where}: frontmatter has no `{key}`")
             if meta.get("name") and meta["name"] != name:
                 problems.append(f"{where}: name `{meta['name']}` is not the folder name `{name}`")
+            if name.startswith("gh-") and len(meta.get("description") or "") > SKILL_MAX_DESCRIPTION:
+                problems.append(f"{where}: description has {len(meta['description'])} characters, "
+                                f"more than {SKILL_MAX_DESCRIPTION}")
         lines = text.count("\n") + (0 if text.endswith("\n") else 1)
         if name.startswith("gh-") and lines > SKILL_MAX_LINES:
             problems.append(f"{where}: {lines} lines, more than {SKILL_MAX_LINES}")
@@ -358,8 +368,9 @@ def listed(value):
     return [v.strip().strip("\"'") for v in (value or "").strip("[]").split(",") if v.strip()]
 
 
-def check_agent_skills(root, agents):
-    """An agent that names a plugin skill (`mattpocock:tdd`) preloads it or has `Skill`."""
+def check_agent_skills(root, agents, skills=None):
+    """An agent that names a plugin skill (`mattpocock:tdd`) preloads it or has `Skill`; no
+    agent or skill names a skill of a plugin that is off (it cannot be invoked: read it by path)."""
     path = os.path.join(root, ".claude/settings.json")
     try:
         enabled = json.loads(read(path)).get("enabledPlugins") or {}
@@ -368,15 +379,21 @@ def check_agent_skills(root, agents):
     plugins = sorted({key.partition("@")[0] for key in enabled})
     if not plugins:
         return []
+    off = {key.partition("@")[0] for key, on in enabled.items() if on is False}
     ref = re.compile(r"`((?:%s):[\w-]+)`" % "|".join(map(re.escape, plugins)))
     problems = []
+    for path in list(agents.values()) + list((skills or {}).values()):
+        for skill in sorted(s for s in set(ref.findall(read(path))) if s.partition(":")[0] in off):
+            problems.append(f"{rel(root, path)}: names skill `{skill}` of a plugin that is off "
+                            f"(read its SKILL.md by path)")
     for name, path in agents.items():
         text = read(path)
         meta = frontmatter(text) or {}
         if "Skill" in listed(meta.get("tools")) and "Skill" not in listed(meta.get("disallowedTools")):
             continue
         preloaded = set(listed(meta.get("skills")))
-        for skill in sorted(set(ref.findall(text)) - preloaded):
+        for skill in sorted(s for s in set(ref.findall(text)) - preloaded
+                            if s.partition(":")[0] not in off):
             problems.append(f"{rel(root, path)}: names skill `{skill}` but neither preloads it "
                             f"(`skills:`) nor has the `Skill` tool")
     return problems
@@ -385,13 +402,20 @@ def check_agent_skills(root, agents):
 def documents(root, agents, skills):
     """The workflow's own documents whose paths are checked (vendored files are not ours)."""
     docs = list(agents.values()) + list(skills.values())
-    for folder in (".claude/gh", ".claude/gh/profiles", ".claude/rules", ".claude/output-styles"):
+    for folder in (".claude/gh", ".claude/gh/profiles", ".claude/gh/security-kits", ".claude/rules",
+                   ".claude/output-styles"):
         full = os.path.join(root, folder)
         if os.path.isdir(full):
             docs += [os.path.join(full, n) for n in sorted(os.listdir(full)) if n.endswith(".md")]
-    rules = os.path.join(root, ".claude/gh/rules")
-    for dirpath, _, names in sorted(os.walk(rules)):
-        docs += [os.path.join(dirpath, n) for n in sorted(names) if n.endswith(".md")]
+    for path in skills.values():  # a skill's reference files, read on demand
+        folder = os.path.dirname(path)
+        docs += [os.path.join(folder, n) for n in sorted(os.listdir(folder))
+                 if n.endswith(".md") and n != "SKILL.md"]
+    for folder in (".claude/gh/rules", ".claude/gh/profiles"):  # a profile's section files
+        for dirpath, _, names in sorted(os.walk(os.path.join(root, folder))):
+            if dirpath == os.path.join(root, ".claude/gh/profiles"):
+                continue  # the profile indexes are listed above
+            docs += [os.path.join(dirpath, n) for n in sorted(names) if n.endswith(".md")]
     return docs
 
 
@@ -403,7 +427,7 @@ def lint(root, extra_skills=None):
             + check_paths(root, docs) + check_commands(root, docs, skills)
             + check_settings(root) + check_makefile(root)
             + check_agent_names(root, agents, skills) + check_rule_packs(root)
-            + check_agent_skills(root, agents))
+            + check_agent_skills(root, agents, skills))
 
 
 def default_extra(root):

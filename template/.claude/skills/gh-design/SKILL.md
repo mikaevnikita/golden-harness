@@ -1,6 +1,6 @@
 ---
 name: gh-design
-description: Stage design - HOW the change is built, HOW it is checked and in what order. Part 1, architecture (the stack per component in the first change, domain model, interfaces with signatures, the topics of each touched component's profile - e.g. database schema, transactions and the OpenAPI contract for backend, design system and a clickable prototype for UI - observability, rollout, threats and ADRs), no gate of its own. Then, once per repository, the green skeleton. Part 2, the plan (the quality decisions - required tests, thresholds, mutation, security / autotests / load stages, TDD cycle - the test plan built from the approved checks, plan.md with order and parallel work, tasks derived from it, build mode). No stop on the way: one owner stop at the end, the plan review over one document, review.md; then, when chosen at the start, the contract and domain review. The first change's decisions become the project defaults.
+description: Stage design - HOW the change is built and checked - the stack, domain model, interfaces, the profile's topics, ADRs, the green skeleton once, then the test plan, plan and tasks. One owner stop - the plan review over review.md.
 disable-model-invocation: true
 ---
 
@@ -35,11 +35,12 @@ the plan review.
 `python3 -I .claude/gh/scripts/gh_models.py apply`.
 
 Read `WORKFLOW.md`, `.claude/gh/PROJECT.md`, **the profile of every component the change touches**
-(`.claude/gh/profiles/<profile>.md`), the enabled rule packs, the accepted proposal and delta
+(the section files `.claude/gh/profiles/<profile>/*.md` its index lists: *Architecture*,
+*Stack slices* while the stack is chosen, *Design topics*, *Observability*, *Security*), the enabled rule packs, the accepted proposal and delta
 specs and `acceptance.md` (the criteria and the owner's mandatory checks), `notes/wireframes/` and `notes/gdd.md` when shape wrote them, `openspec/glossary.md`,
 `notes/adr-drafts.md`, `notes/for-design.md` (technical points parked in shape — settle each one here), `openspec/architecture.md`, `openspec/security-model.md`,
 `openspec/adr/`, `api/openapi.yaml`, the code the change touches, and the settings printed at
-session start (owner, project defaults, skeleton). Use `mattpocock:codebase-design` as the
+session start (owner, project defaults, skeleton). Read `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/codebase-design/SKILL.md` as the
 vocabulary for modules, interfaces, depth and seams (a reference, not a session). Write in the
 documents language; code names, the contract and scenario IDs stay English. Get each
 artifact's instructions with `openspec instructions <artifact> --change <name> --json`.
@@ -53,39 +54,10 @@ during the other topics only when a choice blocks the rest and you have no confi
 recommendation (a new technology always counts). Everything else goes to the plan review.
 
 1. **Stack** — only while the skeleton is not built (the first change, `Skeleton: not built
-   yet` or `not adopted yet` at session start), or when the change needs a new technology. Write the options to
-   `openspec/changes/<name>/notes/stack-options.md` as you go: for each slice a table (option,
-   pros, cons, fit for this task — the NFRs, the domain, the existing code; maintenance —
-   releases, licence, how common) and your recommendation with why. Show its path before the
-   first question.
-   - **Existing code:** find what is there (manifests, lock files, configs, CI) and show one
-     table "slice → what is used → where seen". Ask only about the slices that are missing (no
-     migrations tool, no metrics) or that break a rule, the same way as below. Keep what works:
-     replacing a tool in an existing project is a change of its own.
-   - **Round 1 — language and runtime.** One `AskUserQuestion` question; before it, two or
-     three lines on what in the requirements drives the choice (load, money, team, the
-     existing code). 2–4 languages, the pinned version in the label, each description the main
-     plus and the main minus **for this task**; your recommendation first.
-   - **Then one question per slice, up to 4 per call**, options only from the chosen
-     language's ecosystem, 2–4 real alternatives each, description "+ … / − …" in one line,
-     your recommendation first. The slices, in this order (skip what the service does not
-     need and say why; a slice the framework already settles is shown, not asked): **the
-     slices of the component's profile** (`.claude/gh/profiles/<profile>.md` → *Stack
-     slices*; `backend`: HTTP framework, concurrency, database, data access, migrations, …,
-     feature flags; `web`: framework, rendering, state, styling, component library, …). A
-     change with several components runs language and slices per component; a shared
-     contract tool is asked once.
-   - Each answer is the owner's "yes" for that technology (WORKFLOW.md rule 5). After the last
-     round: ADR `openspec/adr/0001-stack.md` (per slice: the choice, the alternatives
-     considered, why; link `notes/stack-options.md`); the rows of *Approved stack* in
-     `.claude/gh/PROJECT.md` (owner, date) are written right after the last answer: the answers
-     are the owner's approval, and the skeleton is built from them before the plan review. Tools only some
-     stages need (mutation, autotests, load) are proposed in part 2, when the stages are
-     decided.
-   - **Then start the skeleton at once, in the background** (only while it is not built): the
-     `skeleton-builder` subagent with `run_in_background`, brief `ahead` (*Skeleton* below);
-     the stage stays `design`, and the guard lets only that subagent write the skeleton's
-     paths meanwhile. Go on with topics 2–7 while it builds; do not read its logs.
+   yet` or `not adopted yet` at session start), or when the change needs a new technology:
+   read `.claude/skills/gh-design/stack.md` and follow it (the options file, the rounds of
+   questions, ADR `0001-stack.md`, the *Approved stack* rows, then the skeleton started at once
+   in the background). Otherwise skip this topic.
 2. **Domain model** — entities, value objects, invariants (they become `INV-n` in
    `openspec/security-model.md` where they guard money, access or data).
 3. **Domain interfaces** — ports and use cases with their **signatures** (names, parameter
@@ -93,7 +65,7 @@ recommendation (a new technology always counts). Everything else goes to the pla
 4. **Profile topics** — for each touched component, the topics of its profile
    (*Design topics*): `backend` — the database schema (ER + DDL) **with its rationale**: why this shape,
    the alternatives of each real choice with pros and cons, what would change the choice
-   (`profiles/backend.md` → *Why this schema*), transactions and
+   (`.claude/gh/profiles/backend/design-topics.md` → *Why this schema*), transactions and
    concurrency (`## Concurrency`: lock order with the implicit FK and unique-index locks, every
    pair of operations checked for deadlock — *Transactions and concurrency* in the profile), the contract `api/openapi.yaml` (API first, linted by
    `make -f .claude/gh/gh.mk gate-contract`); `web` / `mobile` / `desktop` — the design system and
@@ -137,7 +109,7 @@ recommendation (a new technology always counts). Everything else goes to the pla
    `## Rollout and feature flags`.
 7. **Threats and decisions** — the threat-model delta (trust boundaries, what an attacker can
    send; the profile's *Security*; when security is likely on, the design-time checklists of
-   `.claude/gh/security-kits.md` → *At design time*: FIASSE/ASVS securability requirements, and
+   `.claude/gh/security-kits/threats.md`: FIASSE/ASVS securability requirements, and
    with an LLM feature of two or more agents the MAESTRO threat model) and an ADR `openspec/adr/NNNN-title.md` for every
    significant decision (format:
    `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/domain-modeling/ADR-FORMAT.md` with
@@ -247,8 +219,7 @@ Recommendations that follow from the enabled packs:
   No stage is forced;
 - the `llm` kit or an `llm-app/` pack is on (and the lane has a design step) → ask the owner **separately**
   whether this change gets **security tests** (prompt-injection regression tests against the
-  app started locally, `securitytest-writer`, `.claude/gh/security-kits.md` → *Security
-  tests*). Off by default and never a lane's or the project's value: recommend yes only for a
+  app started locally, `securitytest-writer`, `.claude/gh/security-kits/tests.md`). Off by default and never a lane's or the project's value: recommend yes only for a
   reason the change gives (a new input surface that reaches the model, a tool the model can
   call). Until the plan review the plan says `Decision: no — off by default, asked at the plan review`; the answer goes to `test-plan.md` → `## Security tests` as `Decision: yes — <the
   owner's words>` or `Decision: no — <the owner's words>`; `gate-plan` fails while it is
@@ -444,17 +415,10 @@ the project default.
 ### Contract and domain review (only when chosen at the start)
 
 When `python3 -I .claude/gh/scripts/gh_quality.py get review.contract --change <name>` prints
-`yes` (the start screen's choice; recommended when the change adds or changes a public API, or
-business rules with money or access), run `python3 -I .claude/gh/scripts/gh_phase.py set
-design --reason "contract and domain review"`. One agent finishes only the contract files in
-`api/` (they pass `gate-contract`) and the domain model in `design.md`, and puts both in plain
-words, with the files linked, into `openspec/changes/<name>/contract-review.md`. The owner
-approves it or comments; comments are applied once, the same way. On approval,
-`printf 'design:plan\n' > .claude/phase` and add `Status: accepted by owner, <date>, contract
-review` to `## Status` of `plan.md`. Its edits left review.md older than `design.md` and
-`plan.md`: assemble review.md again from the sources (it still holds no contract or domain
-model section) and rerun gate-plan. The contract is written before any code on either side
-(rule 7).
+`yes`, read `.claude/skills/gh-design/contract-review.md` and do it before build.
 
 Then `printf 'build:scaffold\n' > .claude/phase` (refused while the contract review is on and
-`contract-review.md` or its `Status` line is missing); the next command is `/gh-build`.
+`contract-review.md` or its `Status` line is missing) and `python3 -I
+.claude/gh/scripts/gh_quality.py plugins --change <name>` (the Trail of Bits plugins on only
+when security runs); the next command is `/gh-build`, after `/reload-plugins` when it says the
+settings changed (say so on the card).

@@ -1,6 +1,6 @@
 ---
 name: gh-explain
-description: Explain to the owner, in plain words (a little context first, then Simplified Technical English in the glossary's words), how something in this repository works - a feature, a request's path, a decision, a module, the whole system, or what the current change does. Researches the code, the specs, the ADRs and the design first; every claim points to a file. Read-only, any stage. Re-pitches when an explanation did not land. Takes the question as free text; for an overview of the project or a component use /gh-tour.
+description: Explain in plain words how something in this repository works - a feature, a request's path, a decision, a module, the current change. Every claim points to a file. Read-only, any stage; for an overview use /gh-tour.
 argument-hint: "[the question: what you want to understand, in any words]"
 disable-model-invocation: true
 ---

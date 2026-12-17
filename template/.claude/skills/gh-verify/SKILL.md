@@ -1,6 +1,6 @@
 ---
 name: gh-verify
-description: Stage verify - three checkers in parallel (check-acceptance, check-autotests, check-perf; only the approved ones; check-autotests once more for security tests when the owner turned them on), ui-reviewer on the E2E evidence when a UI component changed, plus the full quality gate, report in docs/verify/<change>/round-N/; meanwhile a subagent drafts the release texts in docs/release/<change>/drafts/. PASS goes to release; findings go to an automatic fix round (/gh-fix B, at most 2).
+description: Stage verify - check-acceptance, check-autotests and check-perf in parallel (the approved ones) plus the full quality gate, report in docs/verify/; release drafts meanwhile. PASS goes to release, findings to an automatic fix round.
 disable-model-invocation: true
 ---
 
@@ -13,8 +13,8 @@ owner whether to commit before verifying: release squashes the change's branch i
 1. N = the next free `docs/verify/<name>/round-N/`. Record the commit
    (`git rev-parse --short HEAD`, plus "dirty" if the tree has changes).
 2. Approved stages: `python3 -I .claude/gh/scripts/trace_check.py stages --change <name>`. Read the
-   profile of every component the change touches (`.claude/gh/profiles/<profile>.md` → *Test
-   levels*, *Quality keys meaning*) and pass its name to each checker: for UI components
+   profile of every component the change touches (`.claude/gh/profiles/<profile>/test-levels.md`,
+   `quality-keys.md`) and pass its name to each checker: for UI components
    `check-autotests` runs the E2E suite through the UI (with the visual-regression and axe
    checks of the plan) and `check-perf` measures the performance budgets (bundle size, Web
    Vitals, startup, frame time, gas) instead of load on several instances.
