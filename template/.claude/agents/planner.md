@@ -37,6 +37,9 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   and copy its waves into plan.md's "In parallel with" column. Tasks of one wave share no
   file: split a shared file (router, dependency wiring) into the scaffold, or let the task that
   needs it run alone in its wave.
+  **One dependency upgrade per task**: a task that moves a dependency to another version moves
+  only that one (and what must move with it, named in the task), so a breaking change has one
+  suspect and `reviewer` reads one changelog and one lock-file diff.
 
 **Brief `drafts`** (started by `/gh-shape` right after the G1 card, stage `shape`): write only
 `openspec/changes/<change>/notes/drafts/design.md` and `notes/drafts/test-plan.md` as the brief

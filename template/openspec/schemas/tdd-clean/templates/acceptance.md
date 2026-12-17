@@ -13,5 +13,12 @@ proposes the marks; the owner changes them at G1. Each spec scenario names its c
   - [ ] AC-1.3 <error: what the user sees, what stays unchanged>
   - <N> more technical checks for coverage, no decision needed.
 
+## Out of scope
+<!-- What this change deliberately does not do, one line each, so the owner sees the edge of
+the change at G1 (e.g. "- Paying in a second currency: a later change"). Write `- none` when
+nothing near the change is left out. Required (trace_check.py criteria). -->
+
+- <what is left out>: <why, or where it goes>
+
 ## Status
 <!-- accepted by owner, <date>, G1 -->

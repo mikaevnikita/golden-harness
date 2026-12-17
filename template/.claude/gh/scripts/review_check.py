@@ -24,6 +24,14 @@ language:
     Fix: <the fix in one line>
     Owner: implementer | test-writer       (reviewer, ui-reviewer)
 
+Defects that were already in the base (not introduced by the change) are never findings: a
+reviewer or ui-reviewer report lists them, last, under one heading `## Pre-existing`, one list
+item each (`` - `src/app/old.py:12` — <what is wrong>; <the follow-up in one line> ``). They
+never block, enter no ledger and become no `R-n` task; the count is printed and named on the
+summary line, so the owner can open a follow-up. A finding block (`## F-<k>`) under
+`## Pre-existing` fails the gate: it is either this change's finding (above the heading) or a
+list item.
+
 A finding is **proven** when its Quote (whitespace collapsed, at least 8 characters) is on the
 lines Location +-3 of the current file, or on a line of `git diff <base>` of that file within
 +-3 of Location (old line numbers for removed lines), and it has Why and Fix. A ui-reviewer
@@ -67,6 +75,8 @@ SET_OUTCOMES = ("fixed", "rejected", "wontfix", "open")
 LEDGER = "review-ledger.jsonl"
 WINDOW = 3
 MIN_QUOTE = 8
+PRE_EXISTING = re.compile(r"^##\s+(?:\*\*)?Pre-existing\b.*$", re.M | re.I)
+PRE_ITEM = re.compile(r"^\s*[-*]\s+\S", re.M)
 VERDICT = re.compile(r"^\s*(clean|(\d+)\s+must-fix)\b", re.I)
 HEADING = re.compile(r"^## +(?:\*\*)?([A-Z])-(\d+)\b.*$", re.M)
 FIELD = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?([A-Za-z]+)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$")
@@ -209,11 +219,27 @@ def evidence(root, source, f, git):
     return f"Quote not at {path}:{line} (+-{WINDOW}) nor in the diff"
 
 
+def split_pre_existing(text):
+    """(the report above `## Pre-existing`, the section below it or "")."""
+    m = PRE_EXISTING.search(text)
+    return (text[:m.start()], text[m.end():]) if m else (text, "")
+
+
+def pre_existing_count(text):
+    """Number of list items under `## Pre-existing` (comments left out)."""
+    return len(PRE_ITEM.findall(re.sub(r"<!--.*?-->", "", split_pre_existing(text)[1], flags=re.S)))
+
+
 def check_report(root, path, source, prefix, severities, blocking, required, git):
     """(findings, errors) of one report."""
     text = read(path)
     rel = os.path.relpath(path, root)
     errors, findings, seen = [], [], set()
+    if source != "security-auditor":
+        text, pre = split_pre_existing(text)
+        errors += [f"{rel}: {prefix}-{m.group(2)} is under `## Pre-existing`: a defect of the "
+                   "base is a list item there, a finding of this change goes above the heading"
+                   for m in HEADING.finditer(pre) if m.group(1) == prefix]
     for fid, f in blocks(text, prefix):
         if fid in seen:
             errors.append(f"{rel}: {fid} appears twice")
@@ -301,12 +327,14 @@ def cmd_report(root, change, base):
         f, e = check_report(root, *args, git)
         findings += f
         errors += e
-    for path, *_ in found:
+    for path, source, *_ in found:
         mine = [f for f in findings if f["report"] == os.path.relpath(path, root)]
         block = [f for f in mine if f["blocking"]]
+        pre = pre_existing_count(read(path)) if source != "security-auditor" else 0
         print(f"review_check: {os.path.relpath(path, root)}: {len(mine)} finding(s), "
               f"{len(block)} blocking: {sum(f['proven'] for f in block)} proven, "
-              f"{sum(not f['proven'] for f in block)} unproven")
+              f"{sum(not f['proven'] for f in block)} unproven"
+              + (f"; {pre} pre-existing in the base (not blocking)" if pre else ""))
         for f in block:
             if f["proven"]:
                 print(f"  must-fix  {f['id']}  {f['location']}")
@@ -341,16 +369,22 @@ def cmd_outcome(root, change, fid, outcome, report, note):
     return 0
 
 
-def summary_line(rows):
+def pre_existing_total(folder):
+    return sum(pre_existing_count(read(path)) for path, source, *_ in reports(folder)
+               if source != "security-auditor")
+
+
+def summary_line(rows, pre=0):
+    tail = f"; {pre} pre-existing defect(s) in the base, not this change's" if pre else ""
     if not rows:
-        return "review: no findings recorded"
+        return "review: no findings recorded" + tail
     count = {o: sum(r.get("outcome") == o for r in rows) for o in OUTCOMES}
     line = (f"review: {len(rows)} findings, {count['fixed']} fixed, {count['rejected']} rejected, "
             f"{count['unproven']} unproven, {count['wontfix']} wontfix, {count['open']} open")
     veto = sum(r.get("outcome") == "open" and r.get("blocking") and r.get("proven") for r in rows)
     if veto:
         line += f"; {veto} proven must-fix still open (veto)"
-    return line
+    return line + tail
 
 
 def main(argv=None):
@@ -374,7 +408,8 @@ def main(argv=None):
         return cmd_report(root, args.change, args.base)
     if args.cmd == "outcome":
         return cmd_outcome(root, args.change, args.id, args.outcome, args.report, args.note)
-    print(summary_line(load_ledger(os.path.join(folder_of(root, args.change), LEDGER))))
+    folder = folder_of(root, args.change)
+    print(summary_line(load_ledger(os.path.join(folder, LEDGER)), pre_existing_total(folder)))
     return 0
 
 

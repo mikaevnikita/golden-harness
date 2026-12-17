@@ -128,6 +128,26 @@ class ReviewCheckTests(unittest.TestCase):
         self.assertIn("F-1 has no Severity", out)
         self.assertIn("F-2 appears twice", out)
 
+    def test_pre_existing_section_never_blocks_and_is_counted(self):
+        pre = ("\n## Pre-existing\n\n<!-- - `x.py:1` a comment is not an item -->\n"
+               "- `src/pay.py:4` — `return False` hides a failed charge; follow-up: log it\n"
+               "- `src/old.py:9` — the date is parsed in local time; follow-up: parse as UTC\n")
+        self.review("1 must-fix", finding("F-1"), pre)
+        code, out = self.report()
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 finding(s), 1 blocking", out)
+        self.assertIn("2 pre-existing in the base (not blocking)", out)
+        self.assertEqual(set(self.ledger()), {"F-1"})
+        _, out = self.run_cmd("summary", "--change", "ch")
+        self.assertIn("; 2 pre-existing defect(s) in the base, not this change's", out)
+
+    def test_a_finding_block_under_pre_existing_fails(self):
+        self.review("1 must-fix", "## Pre-existing\n\n", finding("F-1"))
+        code, out = self.report()
+        self.assertEqual(code, 1)
+        self.assertIn("F-1 is under `## Pre-existing`", out)
+        self.assertIn("line 1 says 1 must-fix, the report has 0", out)
+
     def test_no_review_report_fails(self):
         code, out = self.report()
         self.assertEqual(code, 1)

@@ -39,7 +39,8 @@ wave, so you report the gate-fast line instead.
 parameters, options or error cases that no failing test and no line of `design.md` requires
 are over-implementation: do not write them, even when "it will be needed later" — the later
 task brings its own test. Scaffolding the design names for a later task of this change is
-fine. Never a lint or type suppression (`noqa`, `type: ignore`, `ts-ignore`, `nolint`, ...),
+fine. Never a lint, type, coverage, mutation or security-scanner suppression (`noqa`,
+`type: ignore`, `ts-ignore`, `nolint`, `no cover`, `nosemgrep`, `Stryker disable`, ...),
 never a skipped hook: the guard refuses them; fix the code.
 
 **REFACTOR** only under green: improve names and structure without changing behaviour, run

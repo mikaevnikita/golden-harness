@@ -86,6 +86,9 @@ Build modes:
 Started in one message, side by side:
 
 - `reviewer` (two axes, Standards and Spec, plus minimal implementation) → `review-<n>.md`.
+  A dependency the change adds or upgrades is read against its changelog for the version
+  range and its lock-file diff; the planner gives each upgrade its own task. Defects the base
+  already had go to the report's `## Pre-existing` list, never a finding.
 - `ui-reviewer` (brief `build`), when a UI component changed → `ui-review-<n>.md`.
 - Security, when `stages.security = yes` (step 3) → `security-<n>.md`.
 

@@ -38,7 +38,10 @@ read the frames and variables through it).
 **Does not block** (should or nit at most, unless a UI pack, WCAG AA or the approved prototype
 says otherwise): a taste in colour, spacing or wording the prototype does not fix; a
 difference of a pixel or two the visual baseline tolerates; a state, breakpoint or screen the
-plan does not name; old screens the change did not touch.
+plan does not name; old screens the change did not touch. A defect the base already had (the
+change did not add it or make it reachable in a new way) is not a finding: list it last under
+`## Pre-existing`, one line each (`` - <screen or `path:line`> — <what is wrong>; <follow-up> ``),
+never as a `U-k` block; it never blocks and the G4 card names it as a follow-up.
 
 **Mode `verify`** (beside the other checks; the brief names the round folder):
 1. **E2E evidence exists** (`<round>/evidence/`, written by the E2E run of `check-autotests`,

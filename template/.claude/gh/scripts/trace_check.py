@@ -9,7 +9,8 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
 
   criteria --change C every scenario of the change's delta specs names its acceptance
                       criteria (`Criterion: AC-n`) and every criterion of acceptance.md has a
-                      scenario; no unknown, duplicate or check-less criterion; no more
+                      scenario; no unknown, duplicate or check-less criterion; a filled
+                      `## Out of scope` (one line each, or `- none`); no more
                       scenarios than the lane's `scenario_budget` (lanes.ini; Q: 8) (T3,
                       before G1; gate-plan)
   checks --change C   every mandatory check of acceptance.md (`- [x] AC-n.k`) has a row in
@@ -326,6 +327,7 @@ def cmd_criteria(root, change):
     criteria, _, errors = parse_acceptance(text)
     if not criteria:
         errors.append("acceptance.md has no criteria (`- **AC-1** ...`)")
+    errors += out_of_scope_errors(text)
     refs = scenario_criteria(root, change)
     for i, acs in refs.items():
         if not acs:
@@ -336,6 +338,20 @@ def cmd_criteria(root, change):
                for c in criteria if c not in named]
     errors += budget_errors(root, change, len(refs))
     return errors, f"{len(criteria)} criteria, {len(refs)} scenarios"
+
+
+def out_of_scope_errors(text):
+    """acceptance.md must say what the change leaves out: list items under `## Out of scope`
+    (`- none` when nothing is), none of them the template's `<...>` placeholder."""
+    if not re.search(r"^##\s+Out of scope\s*$", text, re.M | re.I):
+        return ["acceptance.md has no `## Out of scope` (what the change does not do, one line "
+                "each, or `- none`)"]
+    items = re.findall(r"^\s*[-*]\s+(.+)$", section(text, "Out of scope"), re.M)
+    if not items:
+        return ["acceptance.md `## Out of scope` is empty: one line per thing left out, or "
+                "`- none`"]
+    return ["acceptance.md `## Out of scope` still has the template's placeholder"
+            for i in items if i.strip().startswith("<")][:1]
 
 
 def budget_errors(root, change, count):

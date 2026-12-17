@@ -91,7 +91,8 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   red runs by the implementer's fault, one rerun on the escalation model.
 
 ### gate-plan
-- **Checks:** scenarios and criteria match both ways and fit the lane's `scenario_budget`
+- **Checks:** scenarios and criteria match both ways, `acceptance.md` has a filled
+  `## Out of scope`, and the scenarios fit the lane's `scenario_budget`
   (`trace_check.py criteria`); every mandatory check has a `test-plan.md` row with its
   scenario (`trace_check.py checks`); every scenario has a row and a task; no unknown
   scenario or check is cited; `plan.md` and `tasks.md` list the same tasks; every task has a
@@ -138,7 +139,10 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   `security-auditor-<n>.md` has a severity, `file:line`, a verbatim quote, why and the fix
   (`review_check.py`). A must-fix whose quote is not at its line (±3) or in the diff, or a UI
   finding without its screenshot, is listed as **unproven** and does not block. Every finding
-  goes to `review-ledger.jsonl` with its outcome. Fails only on a report it cannot read.
+  goes to `review-ledger.jsonl` with its outcome. Defects the base already had are list items
+  under the report's `## Pre-existing`: counted, shown on the G4 card as follow-ups, never
+  blocking and never in the ledger. Fails only on a report it cannot read (a finding block
+  under `## Pre-existing` included).
 - **Typical red:** a malformed report.
 - **What to do:** rerun the reviewer for that report. Record outcomes with
   `review_check.py outcome … fixed|rejected|wontfix`.

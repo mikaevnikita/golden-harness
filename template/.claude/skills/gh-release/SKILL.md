@@ -113,7 +113,9 @@ when security ran, the tests (count, all passing); a check that did not run or c
 checked is named as "not checked", never as clean. The review can only **veto**: the card says
 "ready" only when every fact is green and no proven must-fix is open; an unproven finding, a
 should or a nit never blocks. One line from `python3 -I .claude/gh/scripts/review_check.py
-summary --change <name>` (`review: N findings, M fixed, K rejected, …`). Then the diff stat
+summary --change <name>` (`review: N findings, M fixed, K rejected, …`; defects the reviewers
+listed under `## Pre-existing` are counted there as the base's, not this change's: name them as
+follow-ups, never as blockers). Then the diff stat
 of the PR (`git diff --stat <base>...HEAD`), 3–7 "look here" points with `file:line`, "Try it" (for UI
 components the link to the evidence `index.md` and at most 3 key screenshots inline, or the
 screenshots or video of `media/` when there is no E2E evidence; shown inline in `plannotator`), the

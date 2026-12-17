@@ -56,7 +56,8 @@ All steps are done by the main session, except where an agent is named.
    - `proposal.md` with `## Ticket`, `## Lane`, `## Components`, `## Not needed`.
    - `acceptance.md`: 10–20 criteria `AC-n` grouped by what the user does, one line and an
      example each. Under each, its checks `AC-n.k`. `[x]` marks the mandatory ones. One line
-     says how many technical checks the builder adds.
+     says how many technical checks the builder adds. `## Out of scope` lists what the change
+     deliberately does not do, one line each, or `- none`.
    - Delta specs. Each scenario names its criterion (`Criterion: AC-n`). Each Purpose is at
      least 50 characters.
    - `openspec/glossary.md`, only when the domain has terms that needed settling.
@@ -77,7 +78,8 @@ All steps are done by the main session, except where an agent is named.
 
 - `openspec validate <change> --strict`.
 - `trace_check.py ids` and `trace_check.py criteria`: no scenario without a criterion, no
-  criterion without a scenario, no more scenarios than the lane's `scenario_budget`.
+  criterion without a scenario, a filled `## Out of scope`, no more scenarios than the lane's
+  `scenario_budget`.
 - No technology in specs.
 - Every second-pass item is in the specs or in `## Not needed`.
 - Every requirement has a scenario. No open questions.
@@ -124,6 +126,7 @@ An example card (illustrative, in the shape `owner-gate.md` §1 asks for):
 Acceptance for add-refunds is ready for G1: approve or annotate.
 - Lane M: full cycle, half a day to a day
 - 12 criteria, 31 checks (18 mandatory): refund 5, history 4, limits 3
+- Out of scope: refunds in a second currency (a later change)
 - NFRs: refund visible within 2 s; amounts in minor units
 - Rulings: 2 (notes/rulings.md)
 - UI E2E tests: off (no UI component)

@@ -275,6 +275,12 @@ are constraints, not text to copy). In the documents language:
     - [ ] AC-3.3 a refund of 0 is refused as invalid
     - 4 more technical checks for coverage, no decision needed.
   ```
+
+  Then **`## Out of scope`, always**: what this change deliberately does not do, one line
+  each with why or where it goes ("- Refunds in a second currency: a later change"), from the
+  interview's "not now" answers and the obvious neighbours of the change the owner might
+  assume are in; `- none` when nothing near it is left out. The owner sees the edge of the
+  change at G1, and a later "but I thought it also…" has a line to point at.
 - `specs/<capability>/spec.md` — a new capability starts with `## Purpose`; then delta
   sections; every requirement SHALL/MUST with its scenarios WHEN/THEN. **The scenarios make
   the criteria exact**: the normal case, every accepted business edge case, every
@@ -294,8 +300,9 @@ are constraints, not text to copy). In the documents language:
   <name>` lists the scenario IDs (each requirement has one or more) and reports no name
   without an ID.
 - `python3 -I .claude/gh/scripts/trace_check.py criteria --change <name>` passes: every
-  scenario names a criterion, every criterion has a scenario and at least one check, and
-  the scenarios fit the lane's `scenario_budget`.
+  scenario names a criterion, every criterion has a scenario and at least one check,
+  `## Out of scope` is filled (lines, or `- none`), and the scenarios fit the lane's
+  `scenario_budget`.
 - Every new capability has a `## Purpose` of at least 50 characters (strict validation of
   the living spec rejects a missing or shorter one after archive).
 - No open questions remain; no technology names in the specs.
@@ -307,8 +314,8 @@ are constraints, not text to copy). In the documents language:
 `acceptance.md`; `proposal.md`, the delta specs, `openspec/glossary.md` and, for UI
 components, the wireframes (`notes/wireframes/*.html`; in `terminal` the card lists them with
 `open <path>`) are behind it. Card: lane, the number of criteria and of mandatory checks per
-user action, the non-functional requirements with their numbers and the ones marked not
-needed, open risks, the rulings made so far; for a change touching a UI component one line
+user action, what is out of scope (the lines of `## Out of scope`, or "nothing left out"), the
+non-functional requirements with their numbers and the ones marked not needed, open risks, the rulings made so far; for a change touching a UI component one line
 "UI E2E tests: on" (or "off: lane S / Q" or "off: turned off for the project"; settled at G2);
 the decision "the mandatory checks as marked / change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
 **before** the builder check, so the owner reads while it runs.

@@ -39,6 +39,22 @@ flags` exists with its name and default, is read through the one flag interface
 (`.claude/gh/rules/common/feature-flags.md`), guards exactly the scenarios named, and the off path does what the
 design says; no flag in the code that the design does not name. Missing → must-fix.
 
+**Dependencies** (part of Standards). For every dependency the diff adds or moves to another
+version (a manifest line such as `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, and
+its lock file):
+- it is in `.claude/gh/PROJECT.md` → *Approved stack* or the change's design (a new one
+  outside both is must-fix, `.claude/gh/rules/common/security-baseline.md` rule 6);
+- read its changelog or release notes for the whole range, old to new (the copy in the
+  installed package, or the package manager's info command): each breaking change, removal or
+  deprecation the change's code still uses is must-fix for `implementer`; no changelog you
+  can read is a should, located at the manifest line;
+- read the lock-file diff: what else moved with it (transitive packages, a new major version,
+  a changed source or checksum). Changes the upgraded dependency does not explain are a
+  should, located at the lock-file line;
+- one dependency upgraded per task (the planner's rule, `.claude/agents/planner.md`): more than
+  one in one task is a should, unless the task names them together (one moves only with the
+  other).
+
 **Axis 2 — Spec.** Every scenario of the delta specs is implemented as written (WHEN/THEN), with
 the tests the plan names; nothing beyond the specs was built; the contract matches
 `api/openapi.yaml`.
@@ -61,6 +77,7 @@ unless an enabled rule pack or a design line says otherwise — then quote that 
 | A limit, check or feature no spec, plan row or design line asks for | invented requirement |
 | The same cause at several places | one finding, the other places as extra locations |
 | Old code the change did not touch | outside the change |
+| A defect that was already in the base, not introduced by the change | goes to `## Pre-existing` (below), never a finding |
 | A different design you would prefer, when the approved one works | the owner approved it at G2 |
 
 Write the file named in your brief (`docs/build/<change>/review-<n>.md`). Line 1 is the verdict:
@@ -77,6 +94,14 @@ Why: <why it is wrong: the rule, scenario or test-plan row it breaks>
 Fix: <the fix in one line>
 Owner: implementer | test-writer
 ```
+
+**Pre-existing defects.** A real defect you see that the base already had (the diff did not
+add or change the lines, and the change does not make it reachable in a new way) is not this
+change's finding. List it, last in the report, under one heading `## Pre-existing`, one line
+each: `` - `src/app/old.py:12` — <what is wrong>; <the follow-up in one line> ``. They never
+block, never become a fix task and are not counted in line 1; the G4 card names their count so
+the owner can open a follow-up. No `## F-<k>` block goes under that heading. Leave the section
+out when there is nothing to list.
 
 **must-fix**: breaks a rule, a spec or a test-plan row; **should**: real but not blocking;
 **nit**. The Quote is copied verbatim from one line at Location (a part of the line is fine, at

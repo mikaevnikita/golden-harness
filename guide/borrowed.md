@@ -236,6 +236,7 @@ them. A source comment is at the end of `agents/test-writer.md`, `agents/impleme
 | Probity (TDD Guard) | "Green: minimum to pass" | `agents/implementer.md`, `agents/reviewer.md` | MIT |
 | fakegreen | rule ideas only, no text or code: `assertion-weakened`, `test-env-special-case`, `error-swallowed`, `typecheck-weakened`, `ci-failure-ignored`, the high/low severity split | `gh/scripts/tamper_check.py` | MIT |
 | red-green-mode | rule ideas only: compare assertion strength, seal tests at the end of RED, read failing test ids from the RED log | `gh/scripts/tamper_check.py` | MIT |
+| addyosmani/agent-skills | rule ideas only, own words: a dependency upgrade read against its changelog and lock-file diff, one upgrade per task, defects of the base listed apart from the change's findings (`code-review-and-quality`); a required out-of-scope list at G1 (`interview-me`) | `agents/reviewer.md`, `agents/ui-reviewer.md`, `agents/planner.md`, `gh/scripts/review_check.py`, `gh/scripts/trace_check.py`, `skills/gh-shape`, the `acceptance.md` template | MIT |
 
 ## Left out and why
 

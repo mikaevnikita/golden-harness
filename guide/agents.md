@@ -47,7 +47,7 @@ code in build.
 - **Reads:** `acceptance.md`, specs, `design.md`, the enabled rule packs, the project defaults,
   the `to-tickets` reference.
 - **Writes:** `test-plan.md`, `plan.md`, `tasks.md` of the change; drafts only in
-  `notes/drafts/{design,test-plan}.md`. Runs `gate-plan`.
+  `notes/drafts/{design,test-plan}.md`. Runs `gate-plan`. One dependency upgrade per task.
 - **Never:** writes state files; sets a value looser than the default on its own (it proposes
   it as a G2 decision).
 
@@ -97,16 +97,19 @@ code in build.
 - **Reads:** the failing tests, `design.md`, the task.
 - **Writes:** `code` and `build`.
 - **Never:** modifies tests, the contract or files in `.claude/protected-interfaces.txt`;
-  adds `|| true`, `exit 0` or `continue-on-error`; adds a lint or type suppression or skips a
-  hook; writes code no test asks for (over-implementation).
+  adds `|| true`, `exit 0` or `continue-on-error`; adds a lint, type, coverage, mutation or
+  scanner suppression or skips a hook; writes code no test asks for (over-implementation).
 
 ### reviewer
 - **When:** `build:review`, once per change (waves: in the background on finished waves).
 - **Reads:** the diff, `WORKFLOW.md`, the enabled rule packs, the delta specs, the test plan,
   the `code-review` reference.
-- **Writes:** its report only (`docs/build/<change>/review-<n>.md`).
+- **Writes:** its report only (`docs/build/<change>/review-<n>.md`); a dependency added or
+  upgraded is checked against its changelog and the lock-file diff; defects the base already
+  had go to `## Pre-existing` at the end, never as findings.
 - **Never:** fixes anything; blocks on what its *Does not block* list names (style,
-  speculative performance, "what if" with no trigger, invented requirements).
+  speculative performance, "what if" with no trigger, invented requirements), or on a
+  pre-existing defect.
 
 ### ui-reviewer
 - **When:** a UI component changed. Brief `build` in `build:review` (screenshots of every

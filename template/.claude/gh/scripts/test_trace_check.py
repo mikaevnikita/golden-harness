@@ -66,6 +66,11 @@ ACCEPTANCE = """<!-- [x] AC-9.9 in a comment is not a check -->
 
 - **AC-2** Money moves at once or not at all. Example: 50 from A to B → A -50, B +50.
   - [x] AC-2.1 a valid transfer moves the money
+
+## Out of scope
+<!-- - <what is left out> -->
+
+- Refunds in a second currency: a later change
 """
 
 WORK_PLAN = """## Tasks
@@ -263,6 +268,22 @@ class TraceCheckTests(unittest.TestCase):
         code, out = self.run_cmd("criteria")
         self.assertEqual(code, 1)
         self.assertIn("acceptance.md is missing", out)
+
+    def test_criteria_need_a_filled_out_of_scope_section(self):
+        path = "openspec/changes/ch/acceptance.md"
+        self.write(path, ACCEPTANCE.replace("- Refunds in a second currency: a later change",
+                                            "- none"))
+        self.assertEqual(self.run_cmd("criteria")[0], 0)
+        for text, says in (
+                (ACCEPTANCE.split("## Out of scope")[0], "has no `## Out of scope`"),
+                (ACCEPTANCE.replace("- Refunds in a second currency: a later change", ""),
+                 "`## Out of scope` is empty"),
+                (ACCEPTANCE.replace("- Refunds in a second currency: a later change",
+                                    "- <what is left out>: <why>"), "template's placeholder")):
+            self.write(path, text)
+            code, out = self.run_cmd("criteria")
+            self.assertEqual(code, 1, out)
+            self.assertIn(says, out)
 
     def test_criteria_fail_when_scenarios_exceed_the_lane_budget(self):
         self.write("openspec/changes/ch/proposal.md", "## Why\nx\n\n## Lane\n\nQ — small\n")
