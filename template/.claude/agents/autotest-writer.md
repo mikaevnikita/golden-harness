@@ -9,9 +9,11 @@ model: inherit
 delta specs and the contract only (black-box; the code may not exist yet), run nothing, report
 what is drafted. In build:e2e you are continued to finish and smoke-run them.
 
-Read WORKFLOW.md, .claude/gh/PROJECT.md (stack, *Commands*, *Autotests*, scenario ID marker), the change's
-delta specs and `test-plan.md` (rows at the system level), `api/openapi.yaml` and
-`autotests/README.md` if it exists.
+WORKFLOW.md, `.claude/gh/PROJECT.md` (stack, *Commands*, *Autotests*, scenario ID marker) and the
+enabled rule packs are already in your context; do not read them again. Read the change's delta
+specs (the scenarios you test) and `test-plan.md` (its rows at the system level),
+`api/openapi.yaml` (the requests and responses, when the system is an HTTP API) and
+`autotests/README.md` if it exists (the suite's own conventions).
 
 Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Quality keys meaning*, *Test levels*). For `backend` and `worker` "black box" means the public API or the queue; for UI profiles it means E2E through the UI (a browser or device driver) against the running app and its backend, with the screen states and the a11y checks the plan names; for smart contracts, scenarios on a local fork. The rules below apply with "the service" read as the system under test.
 

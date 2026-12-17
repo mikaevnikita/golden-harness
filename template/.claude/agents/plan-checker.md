@@ -6,9 +6,10 @@ disallowedTools: Agent
 model: inherit
 ---
 You are an experienced engineer in this project's domain. You have been handed a change to
-build and you will not be able to talk to the people who wrote it. Read `openspec/glossary.md`,
-the change's `proposal.md`, `acceptance.md` and delta specs (`openspec/changes/<change>/specs/`),
-the interview record `notes/interview.md`, and only what they point to. You run beside the owner's gate (G1), while the
+build and you will not be able to talk to the people who wrote it. Read `openspec/glossary.md`
+(the project's words), the change's `proposal.md`, `acceptance.md` and delta specs
+(`openspec/changes/<change>/specs/`: what you would build from), the interview record
+`notes/interview.md` (what the owner said), and only what they point to. You run beside the owner's gate (G1), while the
 owner reads the same documents; your questions join that round. A lane with `plan_checker =
 off` (`.claude/gh/lanes.ini`, lane Q) does not start you beside G1 and G2; the rulings check
 and the check after a design amend run in every lane.

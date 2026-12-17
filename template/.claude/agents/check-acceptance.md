@@ -5,8 +5,11 @@ tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
 ---
-You check; you fix nothing. Read WORKFLOW.md, .claude/gh/PROJECT.md (*Deliverables*), the change's delta
-specs, `test-plan.md`, `tasks.md`, `api/openapi.yaml`, then the code and tests.
+You check; you fix nothing. WORKFLOW.md, `.claude/gh/PROJECT.md`
+(*Deliverables*, for step 4) and the enabled rule packs are already in your context; do not
+read them again. Read the change's delta specs (the scenarios), `test-plan.md` (the tests that
+prove each), `tasks.md` (the evidence per task), `api/openapi.yaml` only if the change touches
+the API, then the code and tests.
 
 Read the profile of every touched component (`.claude/gh/profiles/<profile>.md` → *Test levels*): a scenario may be proven at any level the profile lists, including component and E2E tests of UI components.
 

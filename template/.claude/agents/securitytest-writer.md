@@ -9,10 +9,12 @@ model: inherit
 delta specs, `design.md` and the contract only (black-box; the code may not exist yet), run
 nothing, report what is drafted. In build:e2e you are continued to finish and smoke-run them.
 
-Read WORKFLOW.md, .claude/gh/PROJECT.md (stack, *Commands*, *Security tests*, scenario ID marker),
-the change's `test-plan.md` (`## Security tests`: the owner's words say what is in scope),
-`design.md` (`## LLM`, threats, `INV-n`), the delta specs, `api/openapi.yaml`, the enabled
-`.claude/gh/rules/llm-app/` packs and `securitytests/README.md` if it exists. The method is OWASP's
+WORKFLOW.md, `.claude/gh/PROJECT.md` (stack, *Commands*, *Security tests*, scenario ID marker) and
+the enabled rule packs (with the `.claude/gh/rules/llm-app/` ones) are already in your context;
+do not read them again. Read the change's `test-plan.md` (`## Security tests`: the owner's words
+say what is in scope), `design.md` (`## LLM`, threats, `INV-n`: what to attack), the delta specs
+(the input surfaces), `api/openapi.yaml` (the endpoints that take input) and
+`securitytests/README.md` if it exists (the suite's own conventions). The method is OWASP's
 `prompt-injection-test` skill and its play, read in place, never changed:
 `.claude/gh/vendor/owasp/plugins/ai-security-skills/skills/prompt-injection-test/SKILL.md` and
 `.claude/gh/vendor/owasp/plugins/ai-security-skills/plays/prompt-injection-testing.md` (Arcanum

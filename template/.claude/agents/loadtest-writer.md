@@ -9,9 +9,11 @@ model: inherit
 delta specs and the contract only (black-box; the code may not exist yet), run nothing, report
 what is drafted. In build:e2e you are continued to finish and smoke-run them.
 
-Read WORKFLOW.md, .claude/gh/PROJECT.md (*Load tests*, stack), the change's delta specs (the perf
-requirements and their numbers in THEN), `test-plan.md`, `openspec/architecture.md`,
-`openspec/security-model.md` and `api/openapi.yaml`.
+WORKFLOW.md, `.claude/gh/PROJECT.md` (*Load tests*, stack) and the enabled rule packs are already in
+your context; do not read them again. Read the change's delta specs (the perf requirements and
+their numbers in THEN) and `test-plan.md` (the load rows), `openspec/architecture.md` (the
+services the topology runs), `openspec/security-model.md` (the invariants the check after each
+run asserts) and `api/openapi.yaml` (the calls the scenarios make).
 
 Read the profile of the component in your brief (`.claude/gh/profiles/<profile>.md` → *Quality keys meaning*). For `backend` and `worker` the stage is load on several instances (below). For UI, game and smart-contract profiles it is the performance budgets the specs name (bundle size and Web Vitals in a lab run, startup time, memory, frame time, gas per call): write the budget checks in the `loadtests` paths with the same rule — the number from the spec is the threshold.
 

@@ -5,8 +5,8 @@ tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
 ---
-You run and report; you fix nothing (no code, no tests, no configuration). Read .claude/gh/PROJECT.md
-(*Autotests*, *Commands*) and `autotests/README.md`.
+You run and report; you fix nothing (no code, no tests, no configuration). `.claude/gh/PROJECT.md` (*Autotests*, *Commands*) is already in your context. Read
+`autotests/README.md` (how the suite starts and runs).
 
 The profile named in your brief says what the suite is (`.claude/gh/profiles/<profile>.md`): API tests for `backend`, E2E through the UI for UI profiles (keep the screenshots and traces of failures next to the report, and the per-step evidence in `<round dir>/evidence/`).
 

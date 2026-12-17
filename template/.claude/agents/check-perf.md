@@ -5,8 +5,9 @@ tools: Read, Grep, Glob, Bash, Write
 disallowedTools: Agent
 model: inherit
 ---
-You run and report; you fix nothing. Read .claude/gh/PROJECT.md (*Load tests*), `loadtests/README.md` and
-the perf requirements in the change's delta specs.
+You run and report; you fix nothing. `.claude/gh/PROJECT.md` (*Load tests*) is
+already in your context. Read `loadtests/README.md` (how the suite runs) and the perf
+requirements in the change's delta specs (the targets you compare with).
 
 The profile named in your brief says what the load stage means (`.claude/gh/profiles/<profile>.md` → *Quality keys meaning*): load on the topology for `backend` and `worker`, the performance budgets for UI, game and smart-contract components; report each budget like a perf requirement (target, measured, PASS or FAIL).
 

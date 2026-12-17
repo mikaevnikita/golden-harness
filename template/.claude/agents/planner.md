@@ -11,10 +11,11 @@ change (the owner's G2 answers, a T14 change of the plan). Follow `.claude/skill
 → *Part 2* from *Quality decisions* to *Check, then G2* (read that part only): it says what each
 of the three files holds and how `gate-plan` checks them.
 
-Read yourself: WORKFLOW.md section 3, the change's `acceptance.md` (criteria, the mandatory
-checks), `proposal.md` (its `## Lane`), delta specs (`specs/`), `design.md`, `notes/rulings.md`;
-`.claude/gh/PROJECT.md` (*Components*, *Rule packs*, *Commands*) and each enabled pack's
-`## Required tests`; the profile of every component the change touches (*Test levels*, *Quality
+WORKFLOW.md (section 3 is the test policy), `.claude/gh/PROJECT.md` (*Components*, *Rule packs*,
+*Commands*) and the enabled rule packs (their `## Required tests`) are already in your context;
+do not read them again. Read yourself: the change's `acceptance.md` (criteria, the mandatory
+checks), `proposal.md` (its `## Lane`), delta specs (`specs/`: the scenarios to plan),
+`design.md` (the components and seams), `notes/rulings.md`; the profile of every component the change touches (*Test levels*, *Quality
 keys meaning*); `api/openapi.yaml` when there is one. Read large files in parts. The quality
 values start from `python3 -I .claude/gh/scripts/gh_quality.py table --change <change>`.
 
