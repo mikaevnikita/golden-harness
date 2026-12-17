@@ -272,6 +272,33 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
+## What's new in 3.3
+
+**Leaner prompts that say why.**
+- Agents no longer re-read WORKFLOW.md, PROJECT.md and the enabled rule packs, which are
+  already in their context; each reading list says what each file is read for.
+- Reviewers and `security-auditor` report every finding with `Confidence: high | medium |
+  low` and read the callers and guards before calling it must-fix; `gate-review` and
+  fp-check do the filtering, and only a proven must-fix blocks. An auditor candidate with low
+  severity and low confidence stays in the ledger without blocking.
+- Rule 1 asks the owner only when the possible readings would build something different or
+  touch the contract, plan, a threshold or the stack; a smaller ambiguity becomes a recorded
+  ruling.
+- Each ban a hook enforces is stated once per file, with its reason; "never" lines name their
+  scope (a log over about 50 lines is read by its tail, not every log).
+- A task is proven done by one `gate-task` run of the orchestrator: no re-reading of the diff,
+  no extra checking agent.
+- The reviewer, `security-auditor` and `test-writer` prompts carry one filled example of
+  their report, checked by their gate's parser in `gh-selftest`.
+- A reply that stops with work left undone is `BLOCKED` or `NEEDS_CONTEXT`, never `DONE`.
+- The `owner-brief` style allows one sentence before long tool work; word caps apply to cards
+  only, reports read as prose.
+
+### Upgrading to 3.3
+
+Run `golden-harness update`. The `Confidence` field is optional, so review reports written
+before 3.3 still pass `gate-review`.
+
 ## What's new in 3.2
 
 **Gates proven to bite, a project tour, deeper backend rules.**
