@@ -69,6 +69,8 @@ Built once, while there is none (`gh/skeleton.md`). An existing repository is ad
 (`gh/adopt.md`). The main session waits for the background builder, applies
 `notes/skeleton-renames.md`, sets `design:skeleton` and sends "check" with `SendMessage`. The
 builder hands back about 15 lines; its report goes to `docs/build/skeleton/report.md`.
+The test targets write a JUnit XML report into the folder gh.mk passes as `GH_JUNIT_DIR`;
+the `junit` canary proves it. A runner that cannot write one is a G2 question.
 After an adoption the G2 card offers `/gh-tour`, a guided tour of the adopted codebase
 (`stages/other-commands.md`).
 
@@ -86,7 +88,10 @@ decisions.
   - `## Security tests`: a separate question, only with the `llm` kit or an `llm-app/` pack:
     `Decision: yes|no — <owner's words>`.
   - One row per test, from `acceptance.md`: the check (`AC-n.k` or `tech`), the scenario, the
-    level. `RT:` required tests of the enabled packs, each naming its test. The build mode.
+    test (`<path>::<test name>`), the level. `RT:` required tests of the enabled packs, each
+    naming its test. The build mode.
+  - `## Test results`: empty, unless the stack's runner cannot write a JUnit report. Then the
+    owner accepts that at G2 with `- none: <reason>`, and the test runs are "not checked".
 - `plan.md`, written first: what works after each task, the order, what runs in parallel, a
   rough time.
 - `tasks.md`, from `plan.md`, by the `to-tickets` rules: tracer-bullet vertical slices, a

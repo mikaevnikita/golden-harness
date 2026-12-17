@@ -32,7 +32,18 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
   tests  --change C   every delta scenario has at least one test carrying its ID; no test
                       carries an unknown or removed ID of a known capability, or a required
                       test ID (`RT:` belongs in the plan, never in test code); every test the
-                      plan names for a required test (`<path>::<test name>`) exists (G-trace)
+                      plan names for a required test (`<path>::<test name>`) exists; every
+                      row of test-plan.md -> ## Tests (a check `AC-n.k` or `tech`) names its
+                      test (`<path>::<test name>`) and that test exists (G-trace)
+  results --change C --junit DIR [--group G]
+                      every test the plan names (the rows of ## Tests and the RT: lines; with
+                      --group only those whose path is in that paths.ini group, a path in no
+                      group counting as `tests`) ran and passed in the JUnit XML reports under
+                      DIR: not absent, skipped, failed or errored (junit_report.py has the
+                      matching rule). No report at all fails, unless test-plan.md ->
+                      ## Test results holds the owner's `- none: <reason>` (G2): then it
+                      prints NOT CHECKED and exits 0 (gate-verify, gate-autotests,
+                      gate-loadtests, gate-securitytests)
   stages --change C   prints the verification stages to run (security, autotests, load),
                       space-separated, from the plan's Quality decisions table, plus
                       securitytests when its `## Security tests` says yes
@@ -81,6 +92,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh_quality  # noqa: E402  (stdlib-only sibling module)
 import gh_wave  # noqa: E402
+import junit_report  # noqa: E402
 
 ID_RE = re.compile(r"\b([a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*)\b")
 TEST_GROUPS = ("tests", "autotests", "loadtests", "securitytests")
@@ -608,6 +620,108 @@ def missing_required_tests(root, change):
     return errors
 
 
+def plan_rows(test_plan):
+    """[(label, line)] of the test rows of test-plan.md -> ## Tests: table rows citing a check
+    (`AC-n.k`) or marked `tech`; label = the checks and scenario IDs of the row."""
+    out = []
+    for line in section(test_plan, "Tests").splitlines():
+        if not line.lstrip().startswith("|") or re.match(r"^\s*\|[\s|:-]*$", line):
+            continue
+        cells = [c.strip().strip("`*").lower() for c in line.strip().strip("|").split("|")]
+        checks = [f"AC-{a}.{b}" for a, b in CHECK_ID.findall(line)]
+        if not checks and "tech" not in cells:
+            continue
+        ids = ID_RE.findall(RT_TOKEN.sub(" ", TEST_REF.sub(" ", line)))
+        out.append((", ".join(checks or ["tech"]) + (f" ({ids[0]})" if ids else ""), line))
+    return out
+
+
+def planned_tests(root, change):
+    """[(label, path, test name)] of every test the change's test plan names: the rows of
+    ## Tests and the required-test (`RT:`) lines."""
+    test_plan = read(os.path.join(change_dir(root, change), "test-plan.md")) or ""
+    out = [(label, path, name) for label, line in plan_rows(test_plan)
+           for path, name in test_refs(line)]
+    rows, _, _ = required_rows(root, change)
+    out += [(f"RT:{i}", path, name) for i, lines in sorted((rows or {}).items())
+            for path, name in sorted({r for line in lines for r in test_refs(line)})]
+    return out
+
+
+def missing_planned_tests(root, change):
+    """Rows of ## Tests that name no test, or a test that does not exist in the code."""
+    test_plan = read(os.path.join(change_dir(root, change), "test-plan.md"))
+    errors = []
+    for label, line in plan_rows(test_plan):
+        refs = test_refs(line)
+        if not refs:
+            errors.append(f"test-plan.md row {label} names no test (`<path>::<test name>` "
+                          f"in its Test column)")
+        for path, name in refs:
+            text = read(os.path.join(root, path))
+            if text is None:
+                errors.append(f"test-plan.md row {label}: test file {path} does not exist "
+                              f"(expected {path}::{name})")
+            elif name not in text:
+                errors.append(f"test-plan.md row {label}: {path} has no test {name}")
+    return errors
+
+
+def test_groups(root):
+    """{group: globs} of the test groups in .claude/gh/paths.ini (defaults when unset)."""
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        with open(os.path.join(root, ".claude", "gh", "paths.ini"), encoding="utf-8") as f:
+            parser.read_file(f)
+    except FileNotFoundError:
+        pass
+    section = parser["paths"] if parser.has_section("paths") else {}
+    return {g: (section.get(g) or "").split() or [f"{g}/*"] for g in TEST_GROUPS}
+
+
+def group_of(groups, path):
+    """The test group whose globs match `path`; `tests` when none does."""
+    for g in TEST_GROUPS:
+        if any(fnmatch.fnmatch(path, glob) for glob in groups[g]):
+            return g
+    return "tests"
+
+
+def cmd_results(root, change, junit, group=None):
+    """Every test the plan names (in `group`, when given) ran and passed in the JUnit XML
+    reports under `junit` (junit_report.py has the matching rule)."""
+    test_plan = read(os.path.join(change_dir(root, change), "test-plan.md"))
+    if test_plan is None:
+        return ["test-plan.md is missing"], "no test plan", False
+    groups = test_groups(root)
+    planned = [t for t in planned_tests(root, change)
+               if group is None or group_of(groups, t[1]) == group]
+    where = f" of group {group}" if group else ""
+    if not planned:
+        return [], f"no planned test{where}", False
+    accepted, reason = junit_report.accepted_none(test_plan)
+    if accepted:
+        if not reason:
+            return ["test-plan.md -> ## Test results says `none` without a reason"], "", False
+        return [], (f"{len(planned)} planned tests{where} not checked: the owner accepted at "
+                    f"G2 that the stack writes no test report ({reason})"), True
+    cases, files, errors = junit_report.load(junit) if os.path.isdir(junit) else ([], [], [])
+    if not files:
+        return [f"no JUnit XML report in {junit}: the test target of .claude/gh/commands.mk "
+                f"must write one into $(GH_JUNIT_DIR) (.claude/gh/skeleton.md step 3); a stack "
+                f"that cannot is the owner's call at G2 (test-plan.md -> ## Test results: "
+                f"`- none: <reason>`)"], "no report", False
+    said = {"absent": "is not in the test report (not collected, deselected, filtered out "
+                      "or not run)",
+            "skipped": "was skipped", "failed": "failed"}
+    for label, path, name in planned:
+        state = junit_report.outcome(cases, path, name)
+        if state != "passed":
+            errors.append(f"{label}: planned test {path}::{name} {said[state]}")
+    return errors, (f"{len(planned)} planned tests{where} against {len(cases)} test cases in "
+                    f"{len(files)} reports"), False
+
+
 def test_globs(root):
     """Test globs from .claude/gh/paths.ini, or the default directories."""
     parser = configparser.ConfigParser(interpolation=None)
@@ -651,6 +765,7 @@ def cmd_tests(root, change):
         elif i not in known:
             errors.append(f"{paths[0]} carries unknown scenario ID {i}")
     errors += missing_required_tests(root, change)
+    errors += missing_planned_tests(root, change)
     return errors, f"{len(delta)} scenarios, {len(found)} IDs found in tests"
 
 
@@ -762,12 +877,15 @@ def cmd_waves(root, change):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["criteria", "interview", "checks", "plan", "tests", "required",
-                                            "stages", "ids", "done", "waves", "living"])
+                                            "stages", "ids", "done", "waves", "living", "results"])
     parser.add_argument("--write", type=int, metavar="N")
     parser.add_argument("--clear", action="store_true")
     parser.add_argument("--strict", action="store_true", help="living: fail on any finding")
     parser.add_argument("--change")
     parser.add_argument("--root", default=".")
+    parser.add_argument("--junit", help="results: the folder of the JUnit XML reports")
+    parser.add_argument("--group", choices=TEST_GROUPS,
+                        help="results: only the planned tests of this paths.ini group")
     args = parser.parse_args(argv)
     if args.change is None and args.command != "living":
         parser.error("--change is required")
@@ -822,6 +940,18 @@ def main(argv=None):
                 print(f"wrote wave {args.write} of {len(waves)} to {gh_wave.WAVE_FILE}: "
                       f"{', '.join(wave)}")
         print(f"trace waves: {'FAIL' if errors else 'PASS'} ({summary})")
+        return 1 if errors else 0
+    if args.command == "results":
+        if not args.junit:
+            parser.error("results needs --junit <folder>")
+        errors, summary, unchecked = cmd_results(args.root, args.change,
+                                                 os.path.join(args.root, args.junit),
+                                                 args.group)
+        errors = bad_names(args.root, args.change) + errors
+        for e in errors:
+            print(f"FAIL {e}")
+        word = "FAIL" if errors else ("NOT CHECKED" if unchecked else "PASS")
+        print(f"trace results: {word} ({summary})")
         return 1 if errors else 0
     if args.command == "ids":
         bad = bad_names(args.root, args.change)

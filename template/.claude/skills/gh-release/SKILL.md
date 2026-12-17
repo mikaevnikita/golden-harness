@@ -110,7 +110,8 @@ written in (`.claude/gh/defaults.ini`).
 
 **G4** — card, opening with the **facts** that decide: gate-release, the verify round
 (`docs/verify/<name>/round-N/summary.md`: each check PASS, or skipped by whom), gate-security
-when security ran, the tests (count, all passing); a check that did not run or could not be
+when security ran, the tests (count, all passing; the `trace results` line of `quality.log`:
+every planned test ran and passed, or "not checked" when the owner accepted no report); a check that did not run or could not be
 checked is named as "not checked", never as clean. The review can only **veto**: the card says
 "ready" only when every fact is green and no proven must-fix is open; an unproven finding, a
 should or a nit never blocks. One line from `python3 -I .claude/gh/scripts/review_check.py

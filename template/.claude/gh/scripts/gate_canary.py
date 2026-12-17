@@ -21,9 +21,18 @@ blank line:
     why: an uncovered branch in the domain must fail the coverage threshold
     expect: Required test coverage of \\d+% not reached     (coverage, mutate, arch: required)
     path: src/app/domain/canary.py     (.file only: where the content goes)
+    planned: tests/test_limit.py::test_rejects_over_the_limit     (junit only: required)
 
 then the body: for `.patch` a unified diff (`git diff` output) applied with `git apply`; for
 `.file` the text written to `path` (a new file or one replacing it).
+
+A `junit` canary proves that a test the plan names and the run leaves out makes the gate
+fail (`trace_check.py results`). `planned:` names a test that passes on the clean tree; the
+canary keeps it out of the run (a skip marker, a deselecting option, the test renamed or
+deleted). Each run of the target gets its own GH_JUNIT_DIR; the clean run's JUnit report must
+show the planned test passed (else `clean fails`: the target writes no report, or the report
+does not tie the test to its file), the run with the canary in must not. Its exit code does
+not count, since a skipped test leaves the run green.
 
 `expect:` is a Python regular expression searched (multi-line) in the target's output with the
 canary in. A coverage, mutate or arch canary must have one (EXPECT_REQUIRED): their target is
@@ -58,7 +67,8 @@ unused (`echo "arch: not used, ADR-0003"`, the ADR named), `mutation = 0`
 (mutate, mutate-incr), the stage is off (autotests, loadtests, securitytests), no contract
 file in `api/` (contract). A gate that is configured and not skipped but has no canary is
 reported `missing` (REQUIRED: lint, types, arch, test, coverage, mutate, contract when `api/`
-holds a contract file, autotests and securitytests when on). Exit 0 only when every canary that
+holds a contract file, autotests and securitytests when on, junit unless the change's
+test-plan.md records the owner's `- none: <reason>` under `## Test results`). Exit 0 only when every canary that
 ran catches and none is missing, broken or clean-failing.
 
 Logs (--logs, default docs/build/skeleton, docs/build/adopt for an adopted project):
@@ -84,6 +94,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh_quality  # noqa: E402  (stdlib-only sibling modules)
+import junit_report  # noqa: E402
 import tamper_check  # noqa: E402
 
 CANARY_DIR = ".claude/gh/canaries"
@@ -91,11 +102,11 @@ COMMANDS = ".claude/gh/commands.mk"
 # The gate a canary's name starts with, and the commands.mk target it must break.
 GATES = {"lint": "lint", "types": "types", "arch": "arch", "test": "test", "coverage": "test",
          "mutate": "mutate", "contract": "contract", "autotests": "autotests",
-         "loadtests": "loadtests", "securitytests": "securitytests"}
+         "loadtests": "loadtests", "securitytests": "securitytests", "junit": "test"}
 REQUIRED = ("lint", "types", "arch", "test", "coverage", "mutate", "contract", "autotests",
-            "securitytests")
+            "securitytests", "junit")
 LINKS = ("node_modules", ".venv", "venv")
-HEADER = re.compile(r"^(target|why|path|expect)\s*:\s*(.*?)\s*$")
+HEADER = re.compile(r"^(target|why|path|expect|planned)\s*:\s*(.*?)\s*$")
 # Gates whose target also fails for reasons other than the rule the canary breaks.
 EXPECT_REQUIRED = ("coverage", "mutate", "arch")
 SUMMARY = "canary-summary.log"
@@ -145,6 +156,7 @@ def parse(path):
     c["target"] = head.get("target") or GATES.get(c["gate"], "")
     c["why"], c["path"] = head.get("why", ""), head.get("path", "")
     c["expect"] = head.get("expect", "")
+    c["planned"] = head.get("planned", "").strip("`")
     expect_problem = None
     if c["expect"]:
         try:
@@ -164,6 +176,9 @@ def parse(path):
         c["problem"] = f"path {c['path']!r} must stay inside the repository"
     elif expect_problem:
         c["problem"] = expect_problem
+    elif c["gate"] == "junit" and "::" not in c["planned"]:
+        c["problem"] = ("a junit canary needs a `planned: <path>::<test name>` line: a test "
+                        "that passes clean and that the canary keeps out of the run")
     elif not c["body"].strip():
         c["problem"] = "empty body"
     return c
@@ -188,6 +203,15 @@ def skip_reason(root, c, values, change, configured):
         return "security tests are not turned on"
     if t == "contract" and not gh_quality.contract_files(root):
         return f"no contract file in {gh_quality.CONTRACT_DIR}/"
+    if c.get("gate") == "junit" and change:
+        test_plan = os.path.join(root, "openspec", "changes", change, "test-plan.md")
+        try:
+            with open(test_plan, encoding="utf-8") as f:
+                accepted, reason = junit_report.accepted_none(f.read())
+        except OSError:
+            accepted = False
+        if accepted:
+            return f"the owner accepted no test report at G2 ({reason or 'no reason'})"
     if t not in configured:
         return f"`{t}` is not configured in commands.mk (a stub)"
     if configured[t]:
@@ -208,7 +232,7 @@ def missing(root, canaries, values, change, configured):
     have = {c["gate"] for c in canaries}
     out = []
     for gate in REQUIRED:
-        probe = {"target": GATES[gate]}
+        probe = {"target": GATES[gate], "gate": gate}
         if gate not in have and not skip_reason(root, probe, values, change, configured):
             out.append(gate)
     return out
@@ -316,6 +340,15 @@ def tool_output(log):
     return "\n".join(lines)
 
 
+def planned_outcome(c, folder):
+    """`passed`, `failed`, `skipped` or `absent` of a junit canary's planned test in the
+    JUnit reports a run wrote into `folder`."""
+    path, name = c["planned"].split("::", 1)
+    name = re.sub(r"\[.*\]$", "", name.split("::")[-1]).strip()
+    cases = junit_report.load(folder)[0] if os.path.isdir(folder) else []
+    return junit_report.outcome(cases, path, name)
+
+
 def commands_hash(root):
     with open(os.path.join(root, COMMANDS), "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
@@ -379,20 +412,32 @@ def run(root, change, logs, only, links, timeout, say=print):
     if todo:
         commit = snapshot(root)
         clean = {}
+        junits = [c for c, _ in todo if c["gate"] == "junit"]
         with Worktree(root, commit, links) as wt:
             wt.link()
             for t in sorted({c["target"] for c, _ in todo}):
                 log = os.path.join(logs, f"canary-clean-{t}.log")
-                clean[t] = (run_target(root, wt.path, t, env, log, timeout), log)
+                junit = os.path.join(wt.parent, f"junit-{t}")
+                code = run_target(root, wt.path, t, dict(env, GH_JUNIT_DIR=junit), log, timeout)
+                clean[t] = (code, log, {c["name"]: planned_outcome(c, junit)
+                                        for c in junits if c["target"] == t})
         for c, label in todo:
-            code, clean_log = clean[c["target"]]
+            code, clean_log, planned = clean[c["target"]]
             if code != 0:
                 why = "timed out" if code is None else f"exit {code}"
                 out(f"{label}: clean fails: `make {c['target']}` fails on the clean tree "
                     f"({why}; log {rel(clean_log)})")
                 bad += 1
                 continue
+            if c["gate"] == "junit" and planned[c["name"]] != "passed":
+                out(f"{label}: clean fails: the planned test {c['planned']} is "
+                    f"{planned[c['name']]} in the clean run's JUnit report: `make "
+                    f"{c['target']}` must write one into $GH_JUNIT_DIR, tying each test to "
+                    f"its file (log {rel(clean_log)})")
+                bad += 1
+                continue
             log = os.path.join(logs, f"canary-{c['name']}.log")
+            state = None
             with Worktree(root, commit, links) as wt:
                 problem = apply(c, wt.path)
                 if problem:
@@ -400,8 +445,20 @@ def run(root, change, logs, only, links, timeout, say=print):
                     bad += 1
                     continue
                 wt.link()
-                code = run_target(root, wt.path, c["target"], env, log, timeout)
-            if code is None:
+                junit = os.path.join(wt.parent, "junit")
+                code = run_target(root, wt.path, c["target"], dict(env, GH_JUNIT_DIR=junit),
+                                  log, timeout)
+                if c["gate"] == "junit":
+                    state = planned_outcome(c, junit)
+            if c["gate"] == "junit" and code is not None:
+                if state == "passed":
+                    out(f"{label}: does NOT catch: the planned test {c['planned']} still "
+                        f"passed in the report with the canary in (log {rel(log)})")
+                    bad += 1
+                else:
+                    out(f"{label}: catches (the planned test is {state} in the report; "
+                        f"log {rel(log)})")
+            elif code is None:
                 out(f"{label}: timed out after {timeout} s (log {rel(log)})")
                 bad += 1
             elif code == 0:

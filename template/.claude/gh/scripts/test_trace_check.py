@@ -85,10 +85,10 @@ WORK_PLAN = """## Tasks
 
 PLAN = """## Tests
 
-| Check | Scenario ID | Level | What | Why |
-|---|---|---|---|---|
-| AC-1.1 | `pay/refund-a-payment/full-refund` | domain | | |
-| AC-2.1 | `pay/transfer-money/valid-transfer` | integration | | |
+| Check | Scenario ID | Test | Level | What | Why |
+|---|---|---|---|---|---|
+| AC-1.1 | `pay/refund-a-payment/full-refund` | `tests/test_refund.py::test_refunds_everything` | domain | | |
+| AC-2.1 | `pay/transfer-money/valid-transfer` | `autotests/transfer.spec.ts::moves the money at once` | e2e | | |
 
 ## Quality decisions
 
@@ -122,6 +122,8 @@ class TraceCheckTests(unittest.TestCase):
         self.write("openspec/changes/ch/tasks.md", TASKS)
         self.write("openspec/changes/ch/plan.md", WORK_PLAN)
         self.write("openspec/changes/ch/acceptance.md", ACCEPTANCE)
+        self.write("tests/test_refund.py", "def test_refunds_everything(): ...\n")
+        self.write("autotests/transfer.spec.ts", "test('moves the money at once', () => {})\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -559,6 +561,98 @@ RT:domain/fintech/payments/second — n/a: this change sends no webhooks
         self.write("tests/test_gone.py", 'def test_rejects_bad_json(): ...\n')
         code, out = self.run_cmd("tests")
         self.assertEqual(code, 0, out)
+
+    def ids_in_tests(self):
+        self.write("tests/test_pay.py", '@scenario("pay/refund-a-payment/full-refund")\n')
+        self.write("autotests/test_api.py", 'ID = "pay/transfer-money/valid-transfer"\n')
+
+    def test_tests_fail_on_a_plan_row_whose_test_is_missing_or_unnamed(self):
+        self.ids_in_tests()
+        self.write("openspec/changes/ch/test-plan.md", PLAN.replace(
+            "`tests/test_refund.py::test_refunds_everything`",
+            "`tests/test_refund.py::test_refunds_nothing`").replace(
+            "`autotests/transfer.spec.ts::moves the money at once`", "").replace(
+            "\n\n## Quality decisions", "\n| tech | `pay/refund-a-payment/full-refund` | "
+            "`tests/test_gone.py::test_x` | domain | | |\n\n## Quality decisions"))
+        code, out = self.run_cmd("tests")
+        self.assertEqual(code, 1)
+        self.assertIn("test-plan.md row AC-1.1 (pay/refund-a-payment/full-refund): "
+                      "tests/test_refund.py has no test test_refunds_nothing", out)
+        self.assertIn("test-plan.md row AC-2.1 (pay/transfer-money/valid-transfer) names no "
+                      "test", out)
+        self.assertIn("test-plan.md row tech (pay/refund-a-payment/full-refund): test file "
+                      "tests/test_gone.py does not exist (expected tests/test_gone.py::test_x)",
+                      out)
+
+    def junit(self, name, xml):
+        self.write(f"docs/build/ch/junit/test/{name}", xml)
+
+    def results(self, *extra):
+        return self.run_cmd("results", "--junit", "docs/build/ch/junit/test", *extra)
+
+    def test_results_pass_when_every_planned_test_ran_and_passed(self):
+        self.junit("unit.xml", '<testsuites><testsuite name="pytest">'
+                   '<testcase classname="tests.test_refund" name="test_refunds_everything"/>'
+                   '</testsuite></testsuites>')
+        self.junit("e2e/results.xml", '<testsuites><testsuite name="transfer.spec.ts">'
+                   '<testcase classname="transfer.spec.ts" '
+                   'name="transfer › moves the money at once"/></testsuite></testsuites>')
+        code, out = self.results()
+        self.assertEqual(code, 0, out)
+        self.assertIn("trace results: PASS (2 planned tests against 2 test cases in 2 reports)",
+                      out)
+
+    def test_results_fail_on_an_absent_skipped_or_failed_planned_test(self):
+        self.packs("backend/http-api")
+        self.write("openspec/changes/ch/test-plan.md", PLAN + """
+- `RT:backend/http-api/first` → `tests/test_api.py::test_rejects_bad_json`
+- `RT:backend/http-api/second` — n/a: no endpoint
+""")
+        self.junit("unit.xml", '<testsuite name="pytest">'
+                   '<testcase classname="tests.test_refund" name="test_refunds_everything">'
+                   '<skipped message="later"/></testcase>'
+                   '<testcase classname="tests.test_api" name="test_rejects_bad_json">'
+                   '<failure message="boom"/></testcase></testsuite>')
+        code, out = self.results()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL AC-1.1 (pay/refund-a-payment/full-refund): planned test "
+                      "tests/test_refund.py::test_refunds_everything was skipped", out)
+        self.assertIn("FAIL AC-2.1 (pay/transfer-money/valid-transfer): planned test "
+                      "autotests/transfer.spec.ts::moves the money at once is not in the test "
+                      "report", out)
+        self.assertIn("FAIL RT:backend/http-api/first: planned test "
+                      "tests/test_api.py::test_rejects_bad_json failed", out)
+
+    def test_results_check_only_the_group_asked(self):
+        self.junit("unit.xml", '<testsuite><testcase classname="tests.test_refund" '
+                   'name="test_refunds_everything"/></testsuite>')
+        code, out = self.results("--group", "tests")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 planned tests of group tests", out)
+        code, out = self.run_cmd("results", "--junit", "docs/build/ch/junit/x",
+                                 "--group", "loadtests")
+        self.assertEqual(code, 0, out)
+        self.assertIn("no planned test of group loadtests", out)
+
+    def test_results_fail_without_a_report_unless_the_owner_accepted_none(self):
+        code, out = self.results()
+        self.assertEqual(code, 1)
+        self.assertIn("no JUnit XML report in", out)
+        self.write("openspec/changes/ch/test-plan.md",
+                   PLAN + "\n## Test results\n\n- none: the engine's runner writes no report\n")
+        code, out = self.results()
+        self.assertEqual(code, 0, out)
+        self.assertIn("trace results: NOT CHECKED (2 planned tests not checked", out)
+        self.write("openspec/changes/ch/test-plan.md", PLAN + "\n## Test results\n\n- none\n")
+        code, out = self.results()
+        self.assertEqual(code, 1)
+        self.assertIn("says `none` without a reason", out)
+
+    def test_results_fail_on_an_unreadable_report(self):
+        self.junit("unit.xml", "<testsuite><testcase")
+        code, out = self.results()
+        self.assertEqual(code, 1)
+        self.assertIn("not a readable JUnit XML report", out)
 
     def test_required_reads_code_span_imports_and_fails_on_a_missing_pack(self):
         self.packs("game/saves", extra="`@rules/game/missing.md` (path-scoped)\n")

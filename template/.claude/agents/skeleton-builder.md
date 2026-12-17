@@ -40,7 +40,10 @@ loosening the check. "Green" means you ran it and saw it pass. The gate canaries
 step) are yours too: write one per configured target in `.claude/gh/canaries/`, run
 `make -f .claude/gh/gh.mk gate-canary`, and fix every command that does not catch its canary.
 A `coverage`, `mutate` or `arch` canary carries `expect: <regex>` (the tool's message for that
-rule); one that "broke for another reason" is fixed until the rule itself fails.
+rule); one that "broke for another reason" is fixed until the rule itself fails. The test
+targets write a JUnit XML report into `$GH_JUNIT_DIR` with the stack's own runner option (the
+guide's commands step); the `junit` canary proves it. A runner that cannot is a question for
+the owner.
 `gate-plan` fails until the last full run passed against the current `commands.mk`.
 
 Write the full report to `docs/build/skeleton/report.md`: what you built (layout, the

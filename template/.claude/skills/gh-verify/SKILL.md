@@ -60,7 +60,9 @@ owner whether to commit before verifying: release squashes the change's branch i
 5. Meanwhile run the quality gate yourself: `make -f .claude/gh/gh.mk gate-verify` (gate-task + the full domain
    mutation) into `quality.log`; it is the `quality` row of the summary.
    It also checks that every task is `[x]` (`trace_check.py done`); mutation runs only when the
-   change's `tests.mutation` is above 0.
+   change's `tests.mutation` is above 0. Last, every test the plan names ran and passed in the
+   run's JUnit reports (`trace results`); `NOT CHECKED` there (the owner's G2 `none`) is "not
+   checked" on the cards, never clean.
    It starts with `gate-tamper` (the change's diff hides no skipped, deleted or weakened test,
    no ignored failure, lowered threshold or new ignore; the sealed tests unchanged): a finding
    with no ruling is a `V-N-k` finding of the `quality` row.

@@ -16,7 +16,22 @@
 #   	ruff format --check --extend-exclude .claude,openspec .
 #   test:
 #   	pytest $(if $(filter no,$(GH_INTEGRATION)),-m "not integration") \
-#   	  --cov=src/app/domain --cov-branch --cov-fail-under=$(GH_COVERAGE_DOMAIN)
+#   	  --cov=src/app/domain --cov-branch --cov-fail-under=$(GH_COVERAGE_DOMAIN) \
+#   	  $(if $(GH_JUNIT_DIR),--junitxml=$(GH_JUNIT_DIR)/unit.xml -o junit_family=xunit1)
+#
+# Test reports. `test`, `autotests` and `securitytests` write a JUnit XML report of every test
+# they ran into the folder GH_JUNIT_DIR names, when it is set (gh.mk sets it per run; one or
+# more `*.xml` files, any names). The gates read it to prove that each test the change's plan
+# names ran and passed (`trace_check.py results`; matching rule in junit_report.py). Write the
+# test file into the report where the runner can, so a test is tied to its file. Runner hints,
+# to check against the stack's docs: pytest `--junitxml=<f> -o junit_family=xunit1`, vitest
+# `--reporter=default --reporter=junit --outputFile.junit=<f>`, jest `jest-junit` with
+# `JEST_JUNIT_OUTPUT_DIR` and `JEST_JUNIT_ADD_FILE_ATTRIBUTE=true`, Playwright
+# `PLAYWRIGHT_JUNIT_OUTPUT_FILE=<f> --reporter=line,junit`, Go `gotestsum --junitfile <f>`,
+# cargo-nextest `--profile ci` with `[profile.ci.junit]`, Gradle and Maven copy
+# `build/test-results/` or `target/surefire-reports/`, .NET `--logger "junit;LogFilePath=<f>"`,
+# phpunit `--log-junit <f>`, rspec `rspec_junit_formatter`. A stack that cannot write one is the
+# owner's call at G2 (test-plan.md -> `## Test results`), never a stub that writes nothing.
 #
 # Point a tool at the product's folders (`ruff check src tests`, `eslint src`) or pass the
 # exclusion as a flag (`--extend-exclude`, `--ignore-pattern '.claude/**'`); never add the

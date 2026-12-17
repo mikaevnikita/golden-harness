@@ -25,11 +25,15 @@ types:
 test:
 \t@if grep -q nope src/app.txt; then echo "Coverage 40% under fail-under 90%"; exit 2; fi
 \t@grep -q ok src/app.txt
+\t@$(if $(GH_JUNIT_DIR),mkdir -p "$(GH_JUNIT_DIR)" && if grep -q skipme src/app.txt; \
+\t  then echo '<testsuite/>'; else echo '$(CASE)'; fi > "$(GH_JUNIT_DIR)/unit.xml",true)
 arch:
 \t$(gh-todo)
 mutate:
 \t@test -n "$(GH_MUTATION)" && echo "mutation $(GH_MUTATION)"
 """
+CASE = '<testsuite><testcase classname="tests.test_app" name="test_app_is_ok"/></testsuite>'
+COMMANDS = f"CASE = {CASE}\n" + COMMANDS
 DEFAULTS = "[project]\nkind = new\n[quality]\nmutation = 0\n"
 
 
@@ -78,6 +82,8 @@ class GateCanaryTest(unittest.TestCase):
         self.canary("test.patch", patch("src/app.txt", "ok", "bad"))
         self.canary("coverage-domain.patch", "expect: under fail-under \\d+%\n\n"
                     + patch("src/app.txt", "ok", "nope"))
+        self.canary("junit.patch", "planned: tests/test_app.py::test_app_is_ok\n\n"
+                    + patch("src/app.txt", "ok", "ok skipme"))
 
     def run_gc(self, only=()):
         lines = []
@@ -94,7 +100,7 @@ class GateCanaryTest(unittest.TestCase):
         self.good_canaries()
         ok, out = self.run_gc()
         self.assertTrue(ok, out)
-        for name in ("lint", "types", "test", "coverage-domain"):
+        for name in ("lint", "types", "test", "coverage-domain", "junit"):
             self.assertRegex(out, rf"{name} \(.*\): catches")
         self.assertNotIn("arch", out)  # a stub without a canary: neither run nor missing
         self.assertNotIn("missing", out)
@@ -170,9 +176,46 @@ class GateCanaryTest(unittest.TestCase):
         self.write(".claude/gh/defaults.ini", "[quality]\nmutation = 60\n")
         ok, out = self.run_gc()
         self.assertFalse(ok)
-        for gate in ("types", "test", "coverage", "mutate"):
+        for gate in ("types", "test", "coverage", "mutate", "junit"):
             self.assertIn(f"{gate}: missing", out)
         self.assertNotIn("arch: missing", out)
+
+    def test_a_planned_test_left_in_the_run_does_not_catch(self):
+        self.good_canaries()
+        self.canary("junit.patch", "planned: tests/test_app.py::test_app_is_ok\n\n"
+                    + patch("src/app.txt", "ok", "ok still"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"junit \(.*\): does NOT catch: the planned test "
+                              r"tests/test_app.py::test_app_is_ok still passed")
+
+    def test_a_test_run_without_a_report_fails_clean(self):
+        self.good_canaries()
+        self.write(".claude/gh/commands.mk", COMMANDS.replace("unit.xml", "../elsewhere.xml"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"junit \(.*\): clean fails: the planned test "
+                              r"tests/test_app.py::test_app_is_ok is absent")
+        self.assertRegex(out, r"test \(.*\): catches")
+
+    def test_a_junit_canary_needs_its_planned_test(self):
+        self.good_canaries()
+        self.canary("junit.patch", patch("src/app.txt", "ok", "ok skipme"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertIn("needs a `planned: <path>::<test name>` line", out)
+
+    def test_the_owners_no_report_decision_skips_the_junit_canary(self):
+        self.good_canaries()
+        self.write("openspec/changes/ch/test-plan.md",
+                   "# Test plan\n\n## Test results\n\n- none: the engine writes no report\n")
+        c = gc.parse(os.path.join(self.repo, ".claude/gh/canaries/junit.patch"))
+        values = {"tests.mutation": "0", "stages.autotests": "no", "stages.load": "no"}
+        configured = gc.configured_targets(self.repo)
+        self.assertIsNone(gc.skip_reason(self.repo, c, values, None, configured))
+        self.assertEqual(gc.skip_reason(self.repo, c, values, "ch", configured),
+                         "the owner accepted no test report at G2 (the engine writes no report)")
+        self.assertNotIn("junit", gc.missing(self.repo, [], values, "ch", configured))
 
     def test_any_contract_under_api_needs_the_contract_canary(self):
         self.good_canaries()
