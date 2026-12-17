@@ -13,7 +13,7 @@
 - `[build]` — `wave_width` (`build.wave_width`, a count 1..16, default 4): the most tasks one
   wave of build mode `waves` runs in parallel; `trace_check.py waves` splits wider waves.
 
-Every change decides its quality at G2, in the `## Quality decisions` table of its
+Every change decides its quality at the plan review, in the `## Quality decisions` table of its
 `test-plan.md`, one row per key of QUALITY:
 
     | Key | Value | Why |
@@ -29,14 +29,17 @@ Commands (paths relative to --root, default the current directory):
   check   [--change C]   defaults.ini parses and its values are allowed; with C also the
                          change's table: every key present once, every value allowed
   get KEY [--change C]   the effective value: the change's table, else the project default;
-                         `get build.mode`: the change's `## Build mode`, else its lane's
-                         `build_mode`, else iteratively
+                         `get build.mode`: the change's `## Build mode`, else the start
+                         screen's choice (proposal.md ## Setup), else its lane's `build_mode`,
+                         else iteratively; `get review.contract`: yes when the change has the
+                         separate contract and domain review (## Setup, else its lane's steps)
   env     [--change C]   GH_* variables for make
   show    [--change C]   the effective values, one `key = value` per line
   stages   --change C    the verification stages to run (security autotests load, and
                          securitytests when the change's `## Security tests` says yes)
   table   [--change C]   the Quality decisions rows filled with the project defaults; with C
-                         the change's starting values replace them (its lane's, then UI E2E)
+                         the change's starting values replace them (its lane's, then UI E2E,
+                         then the owner's choices on the start screen, proposal.md ## Setup)
   set KEY VALUE          write an [owner], [project], [build] or [quality] key into defaults.ini
   record   --change C    copy the change's table into [quality] (the project defaults)
   branch  C              the branch colleagues see for change C (`project.branch`, a pattern
@@ -54,20 +57,31 @@ Commands (paths relative to --root, default the current directory):
                          only when there is one
 
   lane list              every lane (lanes.ini, then the team's own in defaults.ini) with its
-                         steps, approvals, rough time, when it fits and its starting values
+                         steps, the owner's stops, rough size, when it fits and its starting
+                         values
   lane get [KEY] [--change C]
                          the change's lane (C, else .claude/change; empty = not chosen yet);
                          with KEY one setting of it (steps, approvals, plan_checker, verify,
-                         shape_rounds, shape_questions, scenario_budget, build_mode, time,
-                         fits, summary, or a
-                         quality key:
-                         its starting value); no lane yet = the settings of M
+                         build_mode, size, fits, summary, or a quality key: its starting
+                         value); no lane yet = the settings of medium
   lane set NAME [WHY…]   write NAME (and the reason) into the change's proposal.md ## Lane
-  lane define NAME [from=S|Q|M|L] key=value…
+  lane define NAME [from=bug|small|medium|large] key=value…
                          save the team's own lane as [lane.NAME] in defaults.ini: the lane in
-                         `from` (default M) with these keys changed. Refused when it drops a
-                         step of the irremovable minimum (MINIMUM: G1, G4, red-green,
-                         gate-task, review, branch-check)
+                         `from` (default medium) with these keys changed. Refused when it
+                         drops a step of the irremovable minimum (MINIMUM: plan-review,
+                         acceptance, red-green, gate-task, review, branch-check)
+
+Lane names: bug, small, medium, large. The letters of older changes and team lanes (S, Q, M,
+L in proposal.md `## Lane`, `from = Q` in defaults.ini) are read as those lanes, and old step
+tokens as the new steps (G2 and G2s = plan-review, G4 = acceptance, C1 = interim-demo, G1
+dropped). The retired keys time, shape_rounds, shape_questions and scenario_budget are
+ignored.
+
+Start screen: the owner's choices for one change (security check, UI or API autotests, load
+tests, mutation, parallel build, the separate contract and domain review) are the table of
+proposal.md `## Setup`, in the format of the Quality decisions table (keys of QUALITY plus
+`build.mode` and `review.contract`). They become the change's starting values; `check` fails
+on an unknown key or value there.
 
 Build mode: the change's test-plan.md `## Build mode` names one of BUILD_MODES — `iteratively`
 (one task at a time through RED, GREEN and gate-task), `at-once` (RED all, GREEN all, one
@@ -80,8 +94,9 @@ UI E2E: a change that touches a UI component (profile web, mobile or desktop in
 through the UI, written by `autotest-writer`, tied to scenario IDs, with step screenshots and
 runtime-health checks. The change's components are the names in its proposal.md
 `## Components`; without that section every component counts. A lane that sets `autotests`
-wins (S and Q start with no, L with yes), and `project.ui_autotests = off` turns the rule off.
-A change that touches a UI component and still decides `no` gets a note for the G2 card.
+wins (bug and small start with no, large with yes), and `project.ui_autotests = off` turns the
+rule off. A change that touches a UI component and still decides `no` gets a note for the plan
+review.
 
 Rule packs: the packs enabled in `.claude/gh/PROJECT.md` -> `## Rule packs` (its `@rules/<pack>.md`
 import lines, also inside a code span) are read by `enabled_packs`. When any
@@ -91,14 +106,14 @@ import lines, also inside a code span) are read by `enabled_packs`. When any
 Security tests: black-box prompt-injection tests in their own folder (paths.ini
 `securitytests`), written by `securitytest-writer` in build:e2e. They are offered only when the
 `llm` security kit (.claude/gh/PROJECT.md -> `## Security kits`) or an `llm-app/` pack is on,
-and are off unless the owner turns them on at G2: not a quality key, so no lane and no project
+and are off unless the owner turns them on at the plan review: not a quality key, so no lane and no project
 default turns them on. The change's test-plan.md records the owner's answer:
 
     ## Security tests
     Decision: no — <the owner's words>
 
 `security_tests` reads it; `trace_check.py plan` (gate-plan) fails when the kit or pack is on
-and a lane with G2 has no decision, when the decision has no words, and on `yes` while neither
+and a lane with a design step has no decision, when the decision has no words, and on `yes` while neither
 is on. The path guard lets the folder be written only after `yes`.
 
 Standard library only.
@@ -176,7 +191,7 @@ CONTRACT_DIR = "api"  # every contract file lives here (WORKFLOW.md rule 7)
 # A recipe line that does nothing: the template's stub, a silent success or a bare echo. An
 # echo that names an ADR is a decided "not used" (adopt.md) and counts as real.
 STUB_LINE = re.compile(r"^[@+-]*\s*(\$\(gh-todo\)|true|:|exit\s+0|(echo|printf)\b.*)?\s*(;\s*(true|exit\s+0))?\s*$")
-# With a fintech or crypto pack, the built-in values are the floor the G2 card warns under.
+# With a fintech or crypto pack, the built-in values are the floor the plan review warns under.
 FLOOR_KEYS = ("tests.coverage_domain", "tests.mutation", "tests.integration")
 
 
@@ -276,10 +291,10 @@ def section(text, heading):
     return re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S) if m else ""
 
 
-def table(text):
-    """[(key, value, why)] rows of the `## Quality decisions` table."""
+def table(text, heading="Quality decisions"):
+    """[(key, value, why)] rows of the `## Quality decisions` table (or another one)."""
     rows = []
-    for line in section(text, "Quality decisions").splitlines():
+    for line in section(text, heading).splitlines():
         cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
         if len(cells) < 2 or not cells[0] or cells[0].lower() == "key" or set(cells[0]) <= set("-: "):
             continue
@@ -351,9 +366,9 @@ def security_tests(root, change):
                         f"nor an `{LLM_PACKS}` pack is on")
     known = lanes(root)[0]
     lane = known.get(change_lane(root, change, known) or DEFAULT_LANE, {})
-    if why and found is None and text and "G2" in lane.get("steps", "").split():
+    if why and found is None and text and "design" in lane.get("steps", "").split():
         problems.append(f"{SECURITY_TESTS} is missing: {', '.join(why)} is on, so the owner "
-                        "decides at G2 whether prompt-injection security tests are written "
+                        "decides at the plan review whether prompt-injection security tests are written "
                         "(`Decision: no — <their words>` when not)")
     return decision, problems
 
@@ -405,10 +420,52 @@ def ui_components(root, change):
     return [n for n, p in change_components(root, change) if p in UI_PROFILES]
 
 
+SETUP = "Setup"
+SETUP_KEYS = {BUILD_MODE_KEY: list(BUILD_MODES), "review.contract": ["no", "yes"]}
+
+
+def setup_rows(root, change):
+    """([(key, value, why)], problems): the owner's choices on the start screen, the table
+    of proposal.md `## Setup` (quality keys, build.mode, review.contract)."""
+    rows, problems = [], []
+    text = read(os.path.join(root, CHANGES, change, "proposal.md")) if change else None
+    for key, value, why in table(text, SETUP):
+        if key in QUALITY:
+            problem = validate(key, value)
+        elif key in SETUP_KEYS:
+            problem = (None if value in SETUP_KEYS[key] else
+                       f"{key} = {value!r}: one of {', '.join(SETUP_KEYS[key])} expected")
+        else:
+            problem = f"{key} is not a setup key ({', '.join([*QUALITY, *SETUP_KEYS])})"
+        if problem:
+            problems.append(f"proposal.md ## {SETUP}: {problem}")
+        else:
+            rows.append((key, value, why))
+    return rows, problems
+
+
+def setup_value(root, change, key):
+    """The owner's start-screen value of `key` for the change, or None."""
+    found = [v for k, v, _ in setup_rows(root, change)[0] if k == key]
+    return found[-1] if found else None
+
+
+def contract_review(root, change, known=None):
+    """yes when the change has the separate contract and domain review: the owner's choice on
+    the start screen, else its lane's steps."""
+    chosen = setup_value(root, change, "review.contract") if change else None
+    if chosen:
+        return chosen
+    known = known if known is not None else lanes(root)[0]
+    lane = known.get((change_lane(root, change, known) if change else None) or DEFAULT_LANE, {})
+    return "yes" if "contract-review" in lane.get("steps", "").split() else "no"
+
+
 def change_starts(root, change, known, defaults):
     """({key: value}, {key: why}): the starting values of the change's Quality decisions —
     its lane's, then UI E2E (`stages.autotests = yes` when it touches a UI component, unless
-    the lane sets autotests or `project.ui_autotests` is off)."""
+    the lane sets autotests or `project.ui_autotests` is off), then the owner's choices on
+    the start screen (proposal.md `## Setup`)."""
     lane_name = change_lane(root, change, known) if change else None
     starts = lane_starts(root, known[lane_name]) if lane_name in known else {}
     why = {k: f"lane {lane_name} starting value" for k in starts}
@@ -417,6 +474,12 @@ def change_starts(root, change, known, defaults):
             and defaults.get("project.ui_autotests", "on") != "off"):
         starts["stages.autotests"] = "yes"
         why["stages.autotests"] = f"UI E2E: the change touches {', '.join(ui)}"
+    for key, value, reason in (setup_rows(root, change)[0] if change else []):
+        if key in QUALITY:
+            starts[key] = value
+            why[key] = f"chosen at the start{': ' + reason if reason else ''}"
+    if security_required_by(root) and "stages.security" in starts:
+        starts["stages.security"] = "yes"
     return starts, why
 
 
@@ -436,8 +499,8 @@ def ui_autotests_note(root, change, values, defaults, why):
 def effective(root, change=None):
     """(values, problems, notes): defaults with the change's decisions applied.
 
-    Problems fail `check`; notes are values looser than the project default, which the G2
-    card must name.
+    Problems fail `check`; notes are values looser than the project default, which the plan
+    review must name.
     """
     defaults, problems, recorded = load(root)
     values, notes = dict(defaults), []
@@ -451,7 +514,8 @@ def effective(root, change=None):
     lane_name = change_lane(root, change, known)
     problem = lane_unknown(root, change, known)
     problems += [problem] if problem else []
-    starts = lane_starts(root, known[lane_name]) if lane_name in known else {}
+    problems += setup_rows(root, change)[1]
+    starts = change_starts(root, change, known, defaults)[0]
     rows = table(plan_text(root, change))
     seen, reasons = set(), {}
     for key, value, why in rows:
@@ -573,7 +637,7 @@ def env_vars(values):
 
 
 def floor_notes(root, values):
-    """With a fintech or crypto pack: values below the built-in defaults, for the G2 card."""
+    """With a fintech or crypto pack: values below the built-in defaults, for the plan review."""
     if not security_required_by(root):
         return []
     return [f"{k} = {values[k]} is below the built-in default ({BUILT_IN[k]}) while a "
@@ -622,28 +686,56 @@ def set_key(root, key, value):
 # --- Lanes -----------------------------------------------------------------------------------
 # How much ceremony a change gets: .claude/gh/lanes.ini (built in, shipped with the workflow)
 # and the team's own lanes in defaults.ini [lane.<name>] (`lane define`). The change's lane is
-# the first lane name in its proposal.md `## Lane` section; a `skip_specs: true` change is S.
+# the first lane name in its proposal.md `## Lane` section; a `skip_specs: true` change is bug.
 LANES_FILE = ".claude/gh/lanes.ini"
-BUILT_IN_LANES = ("S", "Q", "M", "L")
-DEFAULT_LANE = "M"  # the settings used while a change has no lane yet
-STEPS = ("shape", "G1", "design", "G2", "G2s", "scaffold", "red-green", "gate-task", "C1",
-         "review", "verify", "G4", "branch-check")
-APPROVALS = ("G1", "G2", "G2s", "G4")
+BUILT_IN_LANES = ("bug", "small", "medium", "large")
+# The letters lanes had before 3.4, still read in proposal.md `## Lane` and team lanes' `from`.
+LANE_ALIASES = {"S": "bug", "Q": "small", "M": "medium", "L": "large"}
+DEFAULT_LANE = "medium"  # the settings used while a change has no lane yet
+STEPS = ("shape", "design", "plan-review", "contract-review", "scaffold", "red-green",
+         "gate-task", "build:merge", "interim-demo", "review", "verify", "acceptance",
+         "branch-check")
+# Step tokens before 3.4: read as the new ones (None = dropped: there is no such stop now).
+STEP_ALIASES = {"G1": None, "G2": "plan-review", "G2s": "plan-review", "G3": None,
+                "G4": "acceptance", "C1": "interim-demo"}
+APPROVALS = ("plan-review", "contract-review", "acceptance")
 # The irremovable minimum: no lane, built in or the team's own, runs without these steps.
 # step -> (the steps that satisfy it, why it stays)
 MINIMUM = {
-    "G1": (("G1", "G2s"), "the owner approves what gets built (G2s in a bugfix)"),
-    "G4": (("G4",), "the owner approves the code"),
-    "red-green": (("red-green",), "every test fails first, then passes"),
+    "plan-review": (("plan-review",), "the owner reviews the plan before the build"),
+    "acceptance": (("acceptance",), "the owner accepts the result and reviews the code"),
+    "red-green": (("red-green",), "every test fails first, then passes (a refactor keeps its "
+                                  "guard tests green instead)"),
     "gate-task": (("gate-task",), "the machine gate of every task"),
     "review": (("review",), "one review pass"),
     "branch-check": (("branch-check",), "the branch is checked before the PR"),
 }
-LANE_KEYS = {"summary": "text", "fits": "text", "time": "text", "steps": "steps",
+LANE_KEYS = {"summary": "text", "fits": "text", "size": "text", "steps": "steps",
              "plan_checker": ["on", "off"], "verify": ["full", "trace"],
-             "shape_rounds": "count", "shape_questions": "count", "scenario_budget": "count",
              "build_mode": list(BUILD_MODES), "from": "lane"}
+# Keys lanes had before 3.4: a team lane may still set them; they are ignored.
+RETIRED_LANE_KEYS = ("time", "shape_rounds", "shape_questions", "scenario_budget")
 LANE_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
+
+
+def lane_name(word):
+    """A lane name as written (old letters too) -> the lane's name now."""
+    return LANE_ALIASES.get(word, word)
+
+
+def reserved_lane(name):
+    """True when `name` is a built-in lane or one of their old letters (any case)."""
+    return name in BUILT_IN_LANES or name.upper() in LANE_ALIASES
+
+
+def normal_steps(steps):
+    """The steps of a lane with old tokens (G2, G4, C1, ...) read as the new ones."""
+    out = []
+    for step in steps.split():
+        step = STEP_ALIASES.get(step, step)
+        if step and step not in out:
+            out.append(step)
+    return " ".join(out)
 
 
 def lanes_text(root):
@@ -690,18 +782,24 @@ def lanes(root):
     except configparser.Error as e:
         return {}, [f"{LANES_FILE} does not parse: {e}"]
     for name in built.sections():
-        raw[name] = {k: " ".join(v.split()) for k, v in built[name].items()}
+        raw[name] = {k: " ".join(v.split()) for k, v in built[name].items()
+                     if k not in RETIRED_LANE_KEYS}
         order.append(name)
     custom = parse_ini(read(os.path.join(root, DEFAULTS_FILE)))
     for section_name in custom.sections():
         if not section_name.startswith("lane."):
             continue
         name = section_name[5:]
-        if not LANE_NAME.match(name) or name.upper() in BUILT_IN_LANES:
+        if not LANE_NAME.match(name) or reserved_lane(name):
             problems.append(f"{DEFAULTS_FILE}: [lane.{name}]: a lane name is lower-case "
                             f"kebab-case and not a built-in lane ({', '.join(BUILT_IN_LANES)})")
             continue
-        values = {k: " ".join(v.split()) for k, v in custom[section_name].items()}
+        values = {k: " ".join(v.split()) for k, v in custom[section_name].items()
+                  if k not in RETIRED_LANE_KEYS}
+        if values.get("from"):
+            values["from"] = lane_name(values["from"])
+        if values.get("steps"):
+            values["steps"] = normal_steps(values["steps"])
         raw[name] = {k: v for k, v in values.items() if v}
         order.append(name)
     out = {}
@@ -728,18 +826,18 @@ def lane_section_body(text):
 
 
 def change_lane(root, change, known=None):
-    """The change's lane: the first known lane name in proposal.md `## Lane`; S for a
-    `skip_specs: true` change; None when not chosen yet."""
+    """The change's lane: the first known lane name (or old letter) in proposal.md `## Lane`;
+    bug for a `skip_specs: true` change; None when not chosen yet."""
     known = known if known is not None else lanes(root)[0]
     base = os.path.join(root, CHANGES, change)
     m = lane_section_body(read(os.path.join(base, "proposal.md")))
     if m:
         body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
         for word in re.findall(r"[A-Za-z][A-Za-z0-9-]*", body):
-            if word in known:
-                return word
+            if lane_name(word) in known:
+                return lane_name(word)
     if re.search(r"^skip_specs:\s*true", read(os.path.join(base, ".openspec.yaml")) or "", re.M):
-        return "S"
+        return "bug"
     return None
 
 
@@ -775,21 +873,14 @@ def lane_value(lane, key, defaults):
 
 def lane_summary(root, name, lane, defaults):
     steps = lane.get("steps", "").split()
-    approvals = lane_value(lane, "approvals", defaults).split()
+    stops = [s.replace("-", " ") for s in lane_value(lane, "approvals", defaults).split()]
     starts = lane_starts(root, lane)
-    per_round = (f" of up to {lane['shape_questions']} questions"
-                 if lane.get("shape_questions", "0") not in ("", "0") else "")
     lines = [f"{name} — {lane.get('summary', '')}",
              f"  fits: {lane.get('fits', '')}",
-             f"  time: {lane.get('time', '')}; approvals: {len(approvals)} "
-             f"({' '.join(approvals)}); steps: {' '.join(steps)}",
+             f"  size: {lane.get('size', '')}; owner stops: {', '.join(stops)}; "
+             f"steps: {' '.join(steps)}",
              f"  plan-checker: {lane.get('plan_checker', 'on')}; verify: "
-             f"{lane.get('verify', 'full')}; shape rounds: "
-             f"{lane.get('shape_rounds', '0') if lane.get('shape_rounds', '0') != '0' else 'as needed'}"
-             f"{per_round}"
-             f"; scenario budget: "
-             f"{lane.get('scenario_budget', '0') if lane.get('scenario_budget', '0') != '0' else 'none'}"
-             f"; build mode: {lane.get('build_mode', 'iteratively')}"]
+             f"{lane.get('verify', 'full')}; build mode: {lane.get('build_mode', 'iteratively')}"]
     if starts:
         lines.append("  starts with: " + ", ".join(f"{k} = {v}" for k, v in starts.items()))
     if name not in BUILT_IN_LANES:
@@ -814,7 +905,7 @@ def set_change_lane(root, change, name, why=""):
             if done or part.startswith("<!--"):
                 continue
             for word in re.finditer(r"[A-Za-z][A-Za-z0-9-]*", part):
-                if word.group(0) in known:
+                if lane_name(word.group(0)) in known:
                     if why:
                         end = part.find("\n", word.start())
                         end = len(part) if end < 0 else end
@@ -836,7 +927,7 @@ def set_change_lane(root, change, name, why=""):
 
 def define_lane(root, name, pairs):
     """Save the team's own lane as [lane.<name>] in defaults.ini (replacing an older one)."""
-    if not LANE_NAME.match(name) or name.upper() in BUILT_IN_LANES:
+    if not LANE_NAME.match(name) or reserved_lane(name):
         return (f"lane name {name!r}: lower-case kebab-case, not a built-in lane "
                 f"({', '.join(BUILT_IN_LANES)})")
     values = {}
@@ -844,8 +935,13 @@ def define_lane(root, name, pairs):
         if "=" not in pair:
             return f"{pair!r}: key=value expected"
         key, value = pair.split("=", 1)
+        if key.strip() in RETIRED_LANE_KEYS:
+            continue
         values[key.strip()] = " ".join(value.split())
     values.setdefault("from", DEFAULT_LANE)
+    values["from"] = lane_name(values["from"])
+    if values.get("steps"):
+        values["steps"] = normal_steps(values["steps"])
     known = lanes(root)[0]
     if values["from"] not in BUILT_IN_LANES or values["from"] not in known:
         return f"from = {values['from']!r}: a built-in lane expected ({', '.join(BUILT_IN_LANES)})"
@@ -887,7 +983,7 @@ def lane_command(root, args, change):
         return 1 if problems else 0
     if sub == "define":
         if not rest:
-            print("gh-quality: lane define NAME [from=S|Q|M|L] key=value…")
+            print("gh-quality: lane define NAME [from=bug|small|medium|large] key=value…")
             return 2
         problem = define_lane(root, rest[0], rest[1:])
         if problem:
@@ -900,10 +996,11 @@ def lane_command(root, args, change):
         if not rest or not change:
             print("gh-quality: lane set NAME [WHY…] needs an active change (.claude/change or --change)")
             return 2
-        if rest[0] not in known:
+        name = lane_name(rest[0])
+        if name not in known:
             print(f"gh-quality: unknown lane {rest[0]} (known: {', '.join(known)})")
             return 1
-        problem = set_change_lane(root, change, rest[0], " ".join(rest[1:]))
+        problem = set_change_lane(root, change, name, " ".join(rest[1:]))
         if problem:
             print(f"gh-quality: {problem}")
             return 1
@@ -922,9 +1019,7 @@ def lane_command(root, args, change):
             print(lane_starts(root, lane).get(SHORT.get(key, key), defaults[SHORT.get(key, key)]))
         else:
             print(lane_value(lane, key, defaults) or {"plan_checker": "on", "verify": "full",
-                                                      "build_mode": "iteratively",
-                                                      "shape_rounds": "0", "shape_questions": "0",
-                                                      "scenario_budget": "0"}.get(key, ""))
+                                                      "build_mode": "iteratively"}.get(key, ""))
         return 0
     print(f"gh-quality: lane {sub}: one of list, get, set, define expected")
     return 2
@@ -968,11 +1063,15 @@ def main(argv=None):
     if a.command == "get":
         if a.args == [BUILD_MODE_KEY]:
             mode = build_mode(a.root, a.change) if a.change else None
+            mode = mode or (setup_value(a.root, a.change, BUILD_MODE_KEY) if a.change else None)
             if not mode:
                 known = lanes(a.root)[0]
                 lane_name = change_lane(a.root, a.change, known) if a.change else None
                 mode = known.get(lane_name or DEFAULT_LANE, {}).get("build_mode")
             print(mode or "iteratively")
+            return 0
+        if a.args == ["review.contract"]:
+            print(contract_review(a.root, a.change))
             return 0
         if len(a.args) != 1 or a.args[0] not in {**OWNER, **PROJECT, **BUILD, **QUALITY}:
             parser.error("get takes one known key")

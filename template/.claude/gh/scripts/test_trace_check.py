@@ -288,19 +288,52 @@ class TraceCheckTests(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertIn(says, out)
 
-    def test_criteria_fail_when_scenarios_exceed_the_lane_budget(self):
+    def test_criteria_set_no_scenario_budget_in_any_lane(self):
         self.write("openspec/changes/ch/proposal.md", "## Why\nx\n\n## Lane\n\nQ — small\n")
-        self.assertEqual(self.run_cmd("criteria")[0], 0)
         extra = "".join(f"\n#### Scenario: Extra {n}\n- **WHEN** x\n- **THEN** y\n\nCriterion: AC-1\n"
-                        for n in range(7))
+                        for n in range(12))
         spec = DELTA.replace("Criterion: AC-1\n", "Criterion: AC-1\n" + extra, 1)
         self.write("openspec/changes/ch/specs/pay/spec.md", spec)
         code, out = self.run_cmd("criteria")
-        self.assertEqual(code, 1, out)
-        self.assertIn("9 scenarios in the delta specs, lane Q allows at most 8", out)
-        self.assertIn("lane set M", out)
-        self.write("openspec/changes/ch/proposal.md", "## Lane\n\nM\n")
-        self.assertEqual(self.run_cmd("criteria")[0], 0)
+        self.assertEqual(code, 0, out)
+
+    REVIEW = "".join(f"## {name}\n\nx\n\n" for name in trace_check.REVIEW_SECTIONS)
+
+    def test_review_checks_the_sections_their_order_and_freshness(self):
+        self.assertEqual(self.run_cmd("review")[0], 0)  # not assembled yet
+        self.write("openspec/changes/ch/review.md", self.REVIEW)
+        stamp = os.path.getmtime(os.path.join(self.root, "openspec/changes/ch/review.md")) + 10
+        os.utime(os.path.join(self.root, "openspec/changes/ch/review.md"), (stamp, stamp))
+        code, out = self.run_cmd("review")
+        self.assertEqual(code, 0, out)
+        self.write("openspec/changes/ch/review.md", self.REVIEW.replace("## Stack", "## Kit")
+                   + "## API contract\n\nx\n")
+        os.utime(os.path.join(self.root, "openspec/changes/ch/review.md"), (stamp, stamp))
+        code, out = self.run_cmd("review")
+        self.assertEqual(code, 1)
+        self.assertIn("review.md has no `## Stack` section", out)
+        self.assertIn("review.md has a `## API contract` section", out)
+        swapped = self.REVIEW.replace("## What and why", "## TMP").replace(
+            "## Decisions waiting for you", "## What and why").replace("## TMP",
+                                                                      "## Decisions waiting for you")
+        self.write("openspec/changes/ch/review.md", swapped)
+        os.utime(os.path.join(self.root, "openspec/changes/ch/review.md"), (stamp, stamp))
+        self.assertIn("out of order", self.run_cmd("review")[1])
+        self.write("openspec/changes/ch/review.md", self.REVIEW)
+        os.utime(os.path.join(self.root, "openspec/changes/ch/review.md"), (stamp - 100, stamp - 100))
+        code, out = self.run_cmd("review")
+        self.assertEqual(code, 1)
+        self.assertIn("review.md is older than", out)
+        self.assertIn("acceptance.md", out)
+
+    def test_review_of_the_bug_lane_is_the_short_version(self):
+        self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
+        self.write("openspec/changes/ch/review.md",
+                   "".join(f"## {n}\n\nx\n\n" for n in trace_check.REVIEW_SECTIONS_BUG))
+        stamp = os.path.getmtime(os.path.join(self.root, "openspec/changes/ch/review.md")) + 10
+        os.utime(os.path.join(self.root, "openspec/changes/ch/review.md"), (stamp, stamp))
+        code, out = self.run_cmd("review")
+        self.assertEqual(code, 0, out)
 
     INTERVIEW = """# Interview
 
@@ -352,7 +385,7 @@ Open: none
                        self.INTERVIEW.replace("Open: none", done))
             self.assertEqual(self.run_cmd("interview")[0], 0, done)
 
-    def test_interview_fails_without_a_log_and_skips_lane_s(self):
+    def test_interview_fails_without_a_log_and_skips_the_bug_lane(self):
         code, out = self.run_cmd("interview")
         self.assertEqual(code, 1)
         self.assertIn("notes/interview.md is missing", out)
@@ -415,7 +448,7 @@ Open: none
         code, out = self.run_cmd("plan")
         self.assertEqual(code, 0, out)
 
-    def test_lane_s_needs_no_acceptance_or_plan_md(self):
+    def test_bug_lane_needs_no_acceptance_or_plan_md(self):
         self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
         os.remove(os.path.join(self.root, "openspec/changes/ch/acceptance.md"))
         os.remove(os.path.join(self.root, "openspec/changes/ch/plan.md"))
