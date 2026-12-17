@@ -100,6 +100,18 @@ class HarnessLintTests(unittest.TestCase):
         self.write(".claude/settings.json", json.dumps(settings))
         self.assertEqual(self.lint(), [".claude/settings.json: plugin `b@acme` is not in its marketplace"])
 
+    def test_plugin_skill_named_by_an_agent_must_be_preloaded_or_invocable(self):
+        self.write(".claude/settings.json", json.dumps({"enabledPlugins": {"mattpocock@m": True}}))
+        body = "---\nname: {n}\ndescription: d\ntools: {t}\ndisallowedTools: Agent\n{s}model: inherit\n---\nUse the `mattpocock:tdd` skill.\n"
+        self.write(".claude/agents/reviewer.md", body.format(n="reviewer", t="Read", s=""))
+        self.assertEqual(self.lint(), [".claude/agents/reviewer.md: names skill `mattpocock:tdd` but "
+                                       "neither preloads it (`skills:`) nor has the `Skill` tool"])
+        self.write(".claude/agents/reviewer.md",
+                   body.format(n="reviewer", t="Read", s="skills: [mattpocock:tdd]\n"))
+        self.assertEqual(self.lint(), [])
+        self.write(".claude/agents/reviewer.md", body.format(n="reviewer", t="Read, Skill", s=""))
+        self.assertEqual(self.lint(), [])
+
     def test_makefile_script_that_does_not_exist_is_reported(self):
         self.write(".claude/gh/gh.mk", "# .claude/gh/old.py in a comment is fine\nx:\n\t.claude/gh/scripts/y.py\n")
         self.assertEqual(self.lint(), [".claude/gh/gh.mk:3: `.claude/gh/scripts/y.py` does not exist"])
