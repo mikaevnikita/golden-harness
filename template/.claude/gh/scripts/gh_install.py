@@ -40,6 +40,10 @@ runs it.
 Update also removes `"model"` and `"effortLevel"` from .claude/settings.local.json when they
 hold what 2.x wrote there for the main session (3.0 leaves the main session's model to the
 owner); other values are the owner's and stay.
+Update also brings a 3.3 PROJECT.md to 3.4: its fill-in paragraphs (matched exactly; now in
+project-guide.md) are replaced and bare `@rules/...` lines become code spans. A 3.3 profile
+edited locally is backed up like any engine file; the card names, per edited section, the
+`profiles/<kind>/<section>.md` file the edit belongs in now.
 
 The root CLAUDE.md, the project's build files and CI are never touched: Claude Code loads the
 workflow from .claude/rules/golden-harness.md. Records: .claude/gh/install.ini (mode = local,
@@ -452,6 +456,132 @@ def bare_pack_lines(target):
     return migrate_pack_lines(read_text(os.path.join(target, PROJECT_MD)) or "")[1]
 
 
+# ---------------------------------------------------------------- 3.3 prose and profiles
+
+def short_hash(text):
+    """sha256 (12 hex digits) of a text with its lines right-stripped and its ends trimmed."""
+    norm = "\n".join(line.rstrip() for line in text.strip().split("\n"))
+    return hashlib.sha256(norm.encode("utf-8")).hexdigest()[:12]
+
+
+# 3.3.x PROJECT.md held fill-in prose that every session loaded (some of it false since 3.4,
+# e.g. "enable the packs by keeping their import line"); 3.4 moved it to project-guide.md.
+# The paragraphs of 3.3.0-3.3.2 by short_hash, each with what 3.4 has in its place ("" = none).
+# A paragraph the project changed has another hash and stays.
+PROJECT_POINTER = ("The project's data; what goes in each section and who writes it: "
+                   "`.claude/gh/project-guide.md`.")
+OLD_PROJECT_PROSE = {
+    "20be747d484d": "## Task\n<Where the task lives (read-only), its text copy `.claude/gh/task.md` "
+                    "for a PDF, a 2\u20133 line summary.>",
+    "9771f9104ccf": "",  # Components: one row per part, the profile file, fullstack
+    "1defa59f33d0": "Owner settings and quality defaults: `.claude/gh/defaults.ini` (printed at "
+                    "session start;\nchanged only through `gh_quality.py set` and `gh_models.py`).",
+    "9ef41185c966": "",  # specs in another language
+    "7df0ebaec27d": "Enabled packs, read by the agents for the components they touch (not loaded "
+                    "into context):",
+    "ead8fd08716a": "",  # other packs are added the same way
+    "8ace07e2b846": "",  # Security kits: what they are
+    "526e9bcad9e5": "",  # Security kits: the example line
+    "300ad1f09bec": "",  # Commands: when they are filled
+    "2997780a4932": "",  # writable paths in paths.ini
+    "a12ca534dea3": "## Autotests\n<Filled when a change first turns autotests on.>",
+    "6bb667e41229": "## Load tests\n<Filled when a change first turns load tests on.>",
+    "ed68cdf99679": "## Security tests\n<Filled when a change first turns security tests on.>",
+    "a798f7f148f7": "",  # Release exclusions: what release_clean checks (3.3.2)
+    "a64a58cd1d12": "",  # the same, 3.3.0 and 3.3.1
+}
+
+
+def migrate_project_prose(text):
+    """(new text, count): the 3.3 fill-in paragraphs of PROJECT.md replaced by what 3.4 has,
+    and the pointer to project-guide.md added under the title once. The project's data stays."""
+    lines, out, i, count = text.split("\n"), [], 0, 0
+    while i < len(lines):
+        if not lines[i].strip():
+            out.append(lines[i])
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and lines[j].strip():
+            j += 1
+        new = OLD_PROJECT_PROSE.get(short_hash("\n".join(lines[i:j])))
+        if new is None:
+            out += lines[i:j]
+        else:
+            count += 1
+            if new:
+                out += new.split("\n")
+            elif j + 1 < len(lines) and not lines[j].strip():
+                j += 1  # the blank line after a dropped paragraph goes with it
+        i = j
+    if count and "project-guide.md" not in "\n".join(out):
+        title = next((k for k, line in enumerate(out) if line.startswith("# ")), None)
+        if title is not None:
+            out[title + 1:title + 1] = ["", PROJECT_POINTER]
+    return "\n".join(out), count
+
+
+def old_project_prose(target):
+    """How many 3.3 fill-in paragraphs the project's PROJECT.md still has."""
+    return migrate_project_prose(read_text(os.path.join(target, PROJECT_MD)) or "")[1]
+
+
+# 3.3.x kept a profile in one file, `profiles/<kind>.md`; 3.4 made that file an index of
+# `profiles/<kind>/<section>.md`. The `## ` sections of 3.3.0-3.3.2 by short_hash (the top part
+# before the first heading included): a section of an edited old profile whose hash is not
+# here is the owner's edit, and the update card names the file it now belongs in.
+OLD_PROFILE_SECTIONS = frozenset((
+    "01b544a72664", "03770e4f6e50", "06be28f79475", "0762132ad875", "09ad5559070c", "10895cd46521",
+    "115fc9d8798c", "188e5184a876", "1b2017887a17", "1cdd974d915a", "1d2d6fbb405c", "221c3c0adfab",
+    "23bafbefb9d7", "251ae0d45afb", "27d36a82d1c6", "2943bb0054b1", "299c55b5d557", "2b120c63a2cd",
+    "317891806608", "3330adfb97ab", "33aae0621d7f", "33c346dc67f7", "345632dde9ff", "38eff59386f6",
+    "3c17442e22c2", "3cb792c5384d", "418046721590", "4f60c124f4b1", "50ddff73ca00", "51a3f4c3654b",
+    "52855064c7df", "5a03e2e6d8fa", "5b7a04697b06", "5e8966b79a67", "5f2a9b648673", "6032625f4099",
+    "62fc74ed1578", "64a967631ab1", "65a1cc1d456a", "6cd81d9b4dc8", "6f0ccd62014e", "6f20367aabd0",
+    "73aa41f44202", "755883fff078", "76aad6c19285", "7728c0431c59", "77d9f0de6970", "788033ca2cf4",
+    "7f0ccdc751c4", "8047a6985cbe", "81cf581ba1d3", "83cc0aa12c1d", "8514f24b02f7", "8a4a739504e2",
+    "8b5a32a0bda9", "8ed5c2c8d903", "8f0dadf3e182", "8f47178037a7", "96071826cf3f", "9637c9c45f71",
+    "97705e52485c", "980ba783ba94", "9c17255939cf", "9d7aae47a744", "a3936b9db63d", "a63b0a8bdc81",
+    "a945074aa7b3", "ab1b868dc1f4", "ac0d2e234ba6", "ba607a940e89", "bc98d55ca3d7", "c578e6bd9593",
+    "c586872b9ffd", "cfae6b42216e", "cfe13c5be9e9", "d1c80af1f119", "d2527073c669", "d6a6c7094db6",
+    "d7bd3330239d", "da518195dc56", "deea61bab9dc", "e09fa2fa1df8", "e35d8f82229a", "e577fe90a6b1",
+    "e608a2b48097", "e6cf6776d432", "e9d0848c1b98", "ea58b6452f2b", "ee5c8937b7da", "eff7f51604af",
+    "f05bd31419ee", "f2f9bffc5b3f", "f521526027f6", "f535f1a1a03f", "f625ddfe20ac", "f70172dca3ea",
+    "fa2f4c37a17e", "fa812b092873", "fe6f87658268", "fea575488f92",
+))
+PROFILE_INDEX = re.compile(r"^\.claude/gh/profiles/([a-z0-9-]+)\.md$")
+SECTION_ROW = re.compile(r"^\|\s*([^|`]+?)\s*\|\s*`([^`]+)`\s*\|[ \t]*$", re.M)
+
+
+def edited_profile_sections(rel, old_text, index_text):
+    """[(section, file)] for each section of a 3.3 one-file profile the owner edited, with the
+    file of the 3.4 index (`## Sections`) it belongs in; the index itself for the rest."""
+    if not re.search(r"^## Architecture\s*$", old_text, re.M):
+        return []  # not a 3.3 one-file profile
+    files = dict(SECTION_ROW.findall(index_text or ""))
+    out = []
+    for part in re.split(r"(?m)^(?=## )", old_text):
+        if not part.strip() or short_hash(part) in OLD_PROFILE_SECTIONS:
+            continue
+        head = part.split("\n", 1)[0][3:].strip() if part.startswith("## ") else ""
+        out.append((f"## {head}" if head else "the top", files.get(head, rel)))
+    return out
+
+
+def profile_notes(target, source, rels):
+    """Card notes: where the edits of each locally changed 3.3 profile belong now."""
+    notes = []
+    for rel in rels:
+        if not PROFILE_INDEX.match(rel):
+            continue
+        moved = edited_profile_sections(rel, read_text(os.path.join(target, rel)) or "",
+                                        read_text(os.path.join(source, rel)))
+        if moved:
+            notes.append(f"{rel}: your edits are saved to {BACKUP_DIR}/; carry them over to "
+                         + "; ".join(f"{head} -> {path}" for head, path in moved))
+    return notes
+
+
 # ----------------------------------------------------------------------------------- plan
 
 def make_plan(target, source, action="apply", allow_dirty=False):
@@ -545,6 +675,11 @@ def make_plan(target, source, action="apply", allow_dirty=False):
                      f"in one commit of their own: {untrack_command(tracked_files)}")
     if team_claude:
         notes.append(".claude/ already has committed files of the team: they stay as they are")
+    prose = old_project_prose(target)
+    if prose:
+        notes.append(f"{PROJECT_MD}: {prose} fill-in paragraph(s) of 3.3 replaced (what goes in "
+                     "each section is now in `.claude/gh/project-guide.md`; your data is untouched)")
+    notes += profile_notes(target, source, engine["modified"])
     bare = bare_pack_lines(target)
     if bare:
         notes.append(f"{PROJECT_MD}: {bare} rule pack line(s) rewritten as `@rules/...` code "
@@ -672,8 +807,8 @@ def run_apply(plan):
     project_md = os.path.join(target, PROJECT_MD)
     text = read_text(project_md)
     if text is not None:
-        new, count = migrate_pack_lines(text)
-        if count:
+        new = migrate_pack_lines(migrate_project_prose(text)[0])[0]
+        if new != text:
             write_text(project_md, new)
     ours = json.loads(read_text(os.path.join(source, SETTINGS_SOURCE)) or "{}")
     rel = SETTINGS_FILE
@@ -747,6 +882,10 @@ def doctor(target):
     entry = read_text(os.path.join(target, ".claude", "rules", "golden-harness.md")) or ""
     if "@../gh/WORKFLOW.md" not in entry:
         fails.append(".claude/rules/golden-harness.md does not import ../gh/WORKFLOW.md")
+    prose = old_project_prose(target)
+    if prose:
+        warns.append(f"{PROJECT_MD} keeps {prose} fill-in paragraph(s) of 3.3 that every session "
+                     "loads: run /gh-setup update (it replaces them)")
     bare = bare_pack_lines(target)
     if bare:
         warns.append(f"{PROJECT_MD} imports {bare} rule pack(s) into every context with bare "

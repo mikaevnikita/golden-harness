@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -302,6 +303,99 @@ class InstallTest(unittest.TestCase):
         after = gh_quality.PACK_LINE.findall(gh_quality.section(once, "Rule packs"))
         self.assertEqual(sorted(before), sorted(after))
         self.assertEqual(len(after), 3)
+
+    # Two fill-in paragraphs of 3.3.2's PROJECT.md, verbatim, around the project's own data.
+    OLD_PROSE_PROJECT = (
+        "# PROJECT.md \u2014 Payments\n\n## Components\n\n"
+        "One row per deployable or buildable part. The profile names the file\n"
+        "`.claude/gh/profiles/<profile>.md` (`backend`, `web`, `mobile`, `desktop`, `game`,\n"
+        "`smart-contract`, `worker`); read it for every component a change touches. Written by the first\n"
+        "`/gh-shape` (`.claude/gh/bootstrap.md`: detected from the repository or asked). The *Rule packs*\n"
+        "column is documentation: the import lines in *Rule packs* below are what is enabled. A\n"
+        "fullstack project lists each part (e.g. `api` backend + `web` web): they share `api/openapi.yaml`\n"
+        "and the web client is generated from it. `.claude/gh/paths.ini` stays one file whose globs cover\n"
+        "every component.\n\n"
+        "| Name | Path | Profile | Rule packs |\n|---|---|---|---|\n| api | `.` | backend | common/* |\n\n"
+        "## Rule packs\n\n"
+        "Enable the packs from `.claude/gh/rules/` that apply by keeping their import line; add the packs of each\n"
+        "component's profile (its *Default rule packs*) and the domain packs the task needs\n"
+        "(`.claude/gh/rules/README.md` lists them all; precedence domain > profile > common). These lines are the\n"
+        "source of truth for `make -f .claude/gh/gh.mk gate-plan` (required tests) and `make -f .claude/gh/gh.mk gate-quality` (a `domain/fintech`\n"
+        "or `domain/crypto` pack makes `stages.security = yes`). The defaults below are for one backend\n"
+        "component:\n\n"
+        "@rules/common/observability.md\n\n"
+        "Our own note: amounts are in cents.\n")
+
+    def test_update_replaces_the_3_3_fill_in_prose_and_keeps_the_projects_data(self):
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/PROJECT.md", self.OLD_PROSE_PROJECT)
+        self.assertIn("2 fill-in paragraph(s) of 3.3", self.cli("doctor")[1])
+        put(self.src, ".claude/gh/VERSION", "3.1.0\n")
+        code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 fill-in paragraph(s) of 3.3 replaced", out)
+        text = read(self.repo, ".claude/gh/PROJECT.md")
+        self.assertNotIn("One row per deployable", text)
+        self.assertNotIn("import line", text)
+        self.assertIn(gh_install.PROJECT_POINTER, text)
+        self.assertIn("| api | `.` | backend | common/* |", text)
+        self.assertIn("\n`@rules/common/observability.md`\n", text)
+        self.assertIn("Our own note: amounts are in cents.", text)
+        self.assertIn("Enabled packs, read by the agents", text)
+        self.assertEqual(gh_install.migrate_project_prose(text), (text, 0))
+        self.assertNotIn("fill-in", self.cli("doctor")[1])
+
+    def test_prose_migration_matches_every_paragraph_of_3_3_only_exactly(self):
+        text, count = gh_install.migrate_project_prose(self.OLD_PROSE_PROJECT)
+        self.assertEqual(count, 2)
+        self.assertEqual(text.count(gh_install.PROJECT_POINTER), 1)
+        self.assertEqual(gh_install.migrate_project_prose(text), (text, 0))
+        edited = self.OLD_PROSE_PROJECT.replace("every component.\n", "every component, ours.\n")
+        self.assertEqual(gh_install.migrate_project_prose(edited)[1], 1)
+        self.assertEqual(gh_install.migrate_project_prose("# p\n\nOur text.\n"),
+                         ("# p\n\nOur text.\n", 0))
+
+    OLD_PROFILE = ("# Profile: web\n\nIntro.\n\n## When\n- a browser app\n\n"
+                   "## Architecture\n| layer |\n\n## Test levels\n- unit\n")
+    NEW_INDEX = ("# Profile: web\n\n## Sections\n\n| Section | File |\n|---|---|\n"
+                 "| Architecture | `.claude/gh/profiles/web/architecture.md` |\n"
+                 "| Test levels | `.claude/gh/profiles/web/test-levels.md` |\n")
+
+    def test_update_names_the_section_file_of_each_edit_of_a_3_3_profile(self):
+        put(self.src, ".claude/gh/profiles/web.md", self.OLD_PROFILE)
+        self.assertEqual(self.cli("apply")[0], 0)
+        put(self.repo, ".claude/gh/profiles/web.md",
+            self.OLD_PROFILE.replace("- unit\n", "- unit\n- our contract tests\n"))
+        put(self.src, ".claude/gh/profiles/web.md", self.NEW_INDEX)
+        put(self.src, ".claude/gh/VERSION", "3.1.0\n")
+        known = set(gh_install.OLD_PROFILE_SECTIONS)
+        for part in ("# Profile: web\n\nIntro.\n", "## When\n- a browser app\n",
+                     "## Architecture\n| layer |\n"):
+            known.add(gh_install.short_hash(part))
+        with unittest.mock.patch.object(gh_install, "OLD_PROFILE_SECTIONS", frozenset(known)):
+            code, out = self.cli("update")
+        self.assertEqual(code, 0, out)
+        self.assertIn(".claude/gh/profiles/web.md: your edits are saved to .claude/gh/backup/", out)
+        self.assertIn("## Test levels -> .claude/gh/profiles/web/test-levels.md", out)
+        self.assertNotIn("## Architecture ->", out)
+        self.assertIn("our contract tests",
+                      read(self.repo, ".claude/gh/backup/3.0.0/.claude/gh/profiles/web.md"))
+
+    def test_every_section_of_a_shipped_3_3_profile_is_known(self):
+        old = subprocess.run(["git", "show", "v3.3.2:template/.claude/gh/profiles/game.md"],
+                             cwd=os.path.dirname(os.path.abspath(__file__)),
+                             capture_output=True, text=True)
+        if old.returncode != 0:
+            self.skipTest("no v3.3.2 tag in this checkout")
+        index = os.path.join(gh_install.TEMPLATE, ".claude/gh/profiles/game.md")
+        with open(index, encoding="utf-8") as f:
+            index_text = f.read()
+        rel = ".claude/gh/profiles/game.md"
+        self.assertEqual(gh_install.edited_profile_sections(rel, old.stdout, index_text), [])
+        edited = old.stdout.replace("## Release\n", "## Release\nOur store notes.\n")
+        self.assertEqual(gh_install.edited_profile_sections(rel, edited, index_text),
+                         [("## Release", ".claude/gh/profiles/game/release.md")])
+        self.assertEqual(gh_install.edited_profile_sections(rel, index_text + "x\n", index_text), [])
 
     def update_with_settings(self, settings, models=None):
         """An install whose settings.local.json and [models] look like 2.x left them, updated."""
