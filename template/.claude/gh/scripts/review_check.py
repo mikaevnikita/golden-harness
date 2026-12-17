@@ -23,6 +23,7 @@ language:
     Why: <why it is wrong>
     Fix: <the fix in one line>
     Owner: implementer | test-writer       (reviewer, ui-reviewer)
+    Confidence: high | medium | low        optional (reports before 3.3 have none)
 
 Defects that were already in the base (not introduced by the change) are never findings: a
 reviewer or ui-reviewer report lists them, last, under one heading `## Pre-existing`, one list
@@ -37,9 +38,12 @@ lines Location +-3 of the current file, or on a line of `git diff <base>` of tha
 +-3 of Location (old line numbers for removed lines), and it has Why and Fix. A ui-reviewer
 finding is also proven by a Screenshot file that exists. A must-fix finding (every auditor
 candidate) that is not proven is **unproven**: it is listed with the reason and does not
-block, so it becomes no `R-n` task and no security candidate. The gate fails only when a
-report cannot be read: no report at all, a bad verdict line, a verdict count that differs from
-the must-fix blocks, a finding without a valid Severity, or the same ID twice in one report.
+block, so it becomes no `R-n` task and no security candidate. An auditor candidate with
+`Severity: low` and `Confidence: low` (a case the auditor's *Does not block* list names) does
+not block either: it stays in the ledger for the G4 card and goes to no fp-check. The gate
+fails only when a report cannot be read: no report at all, a bad verdict line, a verdict count
+that differs from the must-fix blocks, a finding without a valid Severity, a Confidence other
+than high, medium or low, or the same ID twice in one report.
 
 Every finding goes to `docs/build/<change>/review-ledger.jsonl` (one JSON object per line) with
 its outcome: open, unproven, fixed, rejected (refused with evidence and accepted as a ruling, or
@@ -70,6 +74,7 @@ SOURCES = (
     ("security-auditor", re.compile(r"^security-auditor-(\d+)\.md$"), "A",
      ("critical", "high", "medium", "low"), ("critical", "high", "medium", "low"), ()),
 )
+CONFIDENCE = ("high", "medium", "low")
 OUTCOMES = ("open", "unproven", "fixed", "rejected", "wontfix")
 SET_OUTCOMES = ("fixed", "rejected", "wontfix", "open")
 LEDGER = "review-ledger.jsonl"
@@ -249,14 +254,19 @@ def check_report(root, path, source, prefix, severities, blocking, required, git
         if sev not in severities:
             errors.append(f"{rel}: {fid} has no Severity of {' | '.join(severities)}")
             continue
+        conf = f.get("Confidence", "").strip("`* ").lower()
+        if conf and conf not in CONFIDENCE:
+            errors.append(f"{rel}: {fid} has Confidence {conf!r}, not {' | '.join(CONFIDENCE)}")
+            continue
+        block = sev in blocking and not (source == "security-auditor" and sev == conf == "low")
         reason = evidence(root, source, f, git)
         if reason is None:
             missing = [r for r in required if not f.get(r)]
             reason = f"no {missing[0]}" if missing else None
         findings.append({"key": f"{os.path.basename(path)}#{fid}", "source": source,
-                         "report": rel, "id": fid, "severity": sev,
+                         "report": rel, "id": fid, "severity": sev, "confidence": conf,
                          "location": f.get("Location", "").strip("` "),
-                         "blocking": sev in blocking, "proven": reason is None,
+                         "blocking": block, "proven": reason is None,
                          "reason": reason or ""})
     if source != "security-auditor":
         first = text.splitlines()[0] if text.strip() else ""

@@ -70,12 +70,15 @@ the tests the plan names; nothing beyond the specs was built; the contract match
 
 Run nothing that changes files; you may run read-only commands and `make -f .claude/gh/gh.mk test-fast`.
 
-**Precision over recall.** A false must-fix costs a fix round and the owner's trust. Before you
-claim a defect, read the callers and the guards around it (types, validators, middleware, the
-transaction); state only what the code shows.
+**Report every problem you see, with its severity and how sure you are** (`Confidence: high |
+medium | low`). The filtering comes after you: `gate-review` checks every quote, and the
+orchestrator decides on the rest. Review runs once, so a real problem left out is lost for good,
+while a weak one reported costs a line. Before you mark something must-fix, read its callers and
+the guards around it (types, validators, middleware, the transaction): a must-fix states only
+what the code shows, and only a proven must-fix blocks.
 
-**Does not block.** These are never must-fix (write them as should or nit, or not at all),
-unless an enabled rule pack or a design line says otherwise — then quote that line:
+**Does not block.** The table sets severity: these are should or nit, never must-fix, unless an
+enabled rule pack or a design line says otherwise — then quote that line:
 
 | Not a must-fix | Why |
 |---|---|
@@ -102,6 +105,7 @@ Quote: `if total < limit:`
 Why: <why it is wrong: the rule, scenario or test-plan row it breaks>
 Fix: <the fix in one line>
 Owner: implementer | test-writer
+Confidence: high | medium | low
 ```
 
 **Pre-existing defects.** A real defect you see that the base already had (the diff did not

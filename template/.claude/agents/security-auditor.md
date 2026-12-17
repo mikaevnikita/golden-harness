@@ -28,14 +28,20 @@ or not (`file:line`, why), and any new hole the fix opens. Write
 `docs/build/<change>/security-fix-check.md`: line 1 `clean` or `N open`, then one row per
 `S-n` and one candidate per new hole. No second fix-check follows.
 
-**Does not block** (leave it out, unless an enabled pack, an invariant `INV-n` or the
-threat-model delta names it — then quote that line): a theoretical denial of service or a
-missing rate limit; a race with no concrete interleaving that breaks an invariant; XSS where
-the framework escapes output and no raw-HTML escape hatch is used; a secret or weak value in
-test code or fixtures; a log line with no secret or personal field; a missing hardening
-header the profile does not require; a finding in code the change did not touch. Before a
-candidate, read the callers and guards (authorisation, validation, the transaction): precision
-over recall.
+**Report every candidate you see, with its severity and how sure you are** (`Confidence: high |
+medium | low`). The filtering comes after you: `gate-review` checks every quote and the
+orchestrator verifies each candidate with fp-check, so a real hole left out is lost for good.
+Before you give a candidate a severity above `low`, read its callers and guards (authorisation,
+validation, the transaction): state only what the code shows.
+
+**Does not block** (unless an enabled pack, an invariant `INV-n` or the threat-model delta
+names it — then quote that line, and the case is an ordinary candidate): a theoretical denial
+of service or a missing rate limit; a race with no concrete interleaving that breaks an
+invariant; XSS where the framework escapes output and no raw-HTML escape hatch is used; a
+secret or weak value in test code or fixtures; a log line with no secret or personal field; a
+missing hardening header the profile does not require; a finding in code the change did not
+touch. Report these with `Severity: low` and `Confidence: low`: `gate-review` keeps them in the
+ledger for the G4 card, and they go to no fp-check and no fix task.
 
 Write the file named in your brief (`docs/build/<change>/security-auditor-<n>.md`): a compliance
 table, an invariants table, an edge-case table, then one block per candidate, the field names in
@@ -48,6 +54,7 @@ Location: src/api/orders.py:42
 Quote: `def delete_order(order_id):`
 Why: <what could go wrong: the input or caller, and the rule or invariant it breaks>
 Fix: <the fix in one line>
+Confidence: high | medium | low
 ```
 
 The Quote is copied verbatim from one line at Location (at least 8 characters); for a missing

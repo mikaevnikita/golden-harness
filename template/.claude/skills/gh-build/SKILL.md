@@ -252,7 +252,8 @@ Runs beside the reviewers (section 2); the stage stays `build:review`. Collect c
    gap);
 3. the `sharp-edges` skill on the same scope;
 4. the `security-auditor` agent (rules, invariants of `openspec/security-model.md`, edge cases):
-   only its candidates `gate-review` lists as proven; the unproven ones stay in the ledger;
+   only its candidates `gate-review` lists as proven; the unproven ones, and those marked
+   `Severity: low` with `Confidence: low`, stay in the ledger;
 5. every kit in `.claude/gh/PROJECT.md` → *Security kits*: follow its *Run in the security step* steps from
    `.claude/gh/security-kits.md` on the change's scope, reading the vendored skill files as the
    method (never enabling them as plugins); their findings are candidates like any other.

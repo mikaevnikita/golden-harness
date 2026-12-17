@@ -178,6 +178,36 @@ class ReviewCheckTests(unittest.TestCase):
         self.assertEqual(rows["A-1"]["outcome"], "open")
         self.assertEqual(rows["A-2"]["outcome"], "unproven")
 
+    def test_confidence_is_optional_and_recorded(self):
+        self.review("2 must-fix", finding("F-1", extra="Confidence: Medium\n"),
+                    finding("F-2", extra="**Confidence:** `high`\n"),
+                    finding("F-3", sev="nit"))
+        code, out = self.report()
+        self.assertEqual(code, 0, out)
+        rows = self.ledger()
+        self.assertEqual(rows["F-1"]["confidence"], "medium")
+        self.assertEqual(rows["F-2"]["confidence"], "high")
+        self.assertEqual(rows["F-3"]["confidence"], "")  # reports before 3.3 have none
+
+    def test_bad_confidence_fails(self):
+        self.review("1 must-fix", finding("F-1", extra="Confidence: sure\n"))
+        code, out = self.report()
+        self.assertEqual(code, 1)
+        self.assertIn("F-1 has Confidence 'sure'", out)
+
+    def test_auditor_low_low_candidate_is_kept_but_does_not_block(self):
+        self.review("clean")
+        self.put("docs/build/ch/security-auditor-1.md",
+                 finding("A-1", sev="low", owner=None, extra="Confidence: low\n")
+                 + finding("A-2", sev="low", owner=None, extra="Confidence: medium\n"))
+        code, out = self.report()
+        self.assertEqual(code, 0, out)
+        rows = self.ledger()
+        self.assertFalse(rows["A-1"]["blocking"])
+        self.assertTrue(rows["A-2"]["blocking"])
+        self.assertNotIn("A-1", out)
+        self.assertIn("must-fix  A-2", out)
+
     def test_outcomes_survive_a_new_report_run(self):
         self.review("1 must-fix", finding("F-1"))
         self.report()
