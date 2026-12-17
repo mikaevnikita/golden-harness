@@ -153,6 +153,18 @@ class GateCanaryTest(unittest.TestCase):
         self.assertRegex(out, r"mutate \(.*\): skipped: mutation = 0")
         self.assertRegex(out, r"arch \(.*\): skipped: `arch` is not configured")
 
+    def test_a_target_an_adr_declares_unused_is_skipped(self):
+        self.good_canaries()
+        self.write(".claude/gh/commands.mk", COMMANDS.replace(
+            "arch:\n\t$(gh-todo)", 'arch:\n\t@echo "arch: not used, ADR-0003"'))
+        ok, out = self.run_gc()
+        self.assertTrue(ok, out)
+        self.assertNotIn("arch: missing", out)
+        self.canary("arch.patch", "expect: broken contract\n\n" + patch("src/app.txt", "ok", "ok"))
+        ok, out = self.run_gc()
+        self.assertTrue(ok, out)
+        self.assertRegex(out, r"arch \(.*\): skipped: `arch` is declared unused \(ADR-0003\)")
+
     def test_a_configured_gate_without_a_canary_is_missing(self):
         self.canary("lint.patch", patch("src/app.txt", "ok", "ok UNUSED"))
         self.write(".claude/gh/defaults.ini", "[quality]\nmutation = 60\n")
@@ -304,6 +316,13 @@ class GateCanaryTest(unittest.TestCase):
         self.assertIn("canaries do not apply", out)
         self.write(".claude/gh/canaries/lint.patch", patch("src/app.txt", "ok", "x"))
         self.assertEqual(self.main_quiet("--check")[0], 1)  # a canary written: it must run
+
+    def test_check_passes_when_an_adr_declares_the_only_gate_unused(self):
+        self.write(".claude/gh/commands.mk", "gh-todo = @exit 1\nlint:\n\t$(gh-todo)\n"
+                   'arch:\n\t@echo "arch: not used, ADR-0003"\n')
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("canaries do not apply", out)
 
     def test_check_reads_the_adoption_logs(self):
         self.good_canaries()
