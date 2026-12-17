@@ -246,8 +246,13 @@ on the change, the gates check the fixes.
 
 Runs beside the reviewers (section 2); the stage stays `build:review`. Collect candidates
 `C-n` in `docs/build/<name>/security-candidates-<n>.md` from:
-1. `/insecure-defaults:audit` with the scope given as **paths**, never prose: the files of
-   `git diff --name-only <base>...HEAD` under the code globs of `.claude/gh/paths.ini`;
+1. `/insecure-defaults:audit <path>`: it takes **one** path (file or directory), never a list
+   or prose, so run it once per code root of `.claude/gh/paths.ini` (a `code` glob's directory
+   part: `src/*` → `src`, `services/api/src/*` → `services/api/src`) that holds a file of
+   `git diff --name-only <base>...HEAD`, and once per such file no code root holds. Record
+   every call in the report's scope and coverage as `- insecure-defaults: <path> — <status>`
+   (`<status>` as the command returned it); a status other than `findings`,
+   `no-findings-confirmed` or `no-candidates` is a coverage gap for that path;
 2. `/static-analysis:semgrep-scan` with `{"target": "<abs src path>", "mode": "important-only",
    "out": "<abs path>/docs/build/<name>/semgrep-<n>"}` (if Semgrep cannot run, record a coverage
    gap);
