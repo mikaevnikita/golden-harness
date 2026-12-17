@@ -87,12 +87,20 @@ OUR_DENY = ("Edit(/.claude/hooks/**)", "Edit(/.claude/gh/vendor/**)", "Edit(/.cl
             "Edit(/.claude/settings.json)", "Edit(/.claude/settings.local.json)")
 HOOK_FIELDS = ("timeout", "onFailure")  # updated on our hooks already in the settings
 OPENSPEC_CONFIG = "openspec/config.yaml"
+# What `openspec init --tools claude` (2.3) writes besides openspec/: its skills, one shared
+# copy in .agents/skills/ (with the list of tools set up) and links to it in .claude/skills/.
+# init has no flag that skips the shared folder.
+OPENSPEC_SKILLS = [".agents/skills/openspec*", ".agents/skills/.openspec-target",
+                   ".claude/skills/openspec*"]
+# Left out of the exclude block and of the untrack list when the team already tracks
+# openspec/config.yaml (it runs OpenSpec itself and may commit these).
+OPENSPEC_INIT = [OPENSPEC_CONFIG] + OPENSPEC_SKILLS
 # Everything of the workflow besides its engine and project files: listed in
 # .git/info/exclude, never committed. A test checks each one against the default *Release
-# exclusions* of PROJECT.md. openspec/config.yaml is left out when the team already tracks it.
+# exclusions* of PROJECT.md.
 WORK_FILES = STATE_FILES + [SETTINGS_FILE, "openspec/changes/", "openspec/schemas/tdd-clean/",
                             OPENSPEC_CONFIG, "docs/build/", "docs/verify/", "docs/release/",
-                            "docs/explain/", ".scratch/"]
+                            "docs/explain/", ".scratch/"] + OPENSPEC_SKILLS
 LEGACY_DIR = ".claude/wf"  # the engine's folder before 1.0: refused, update with 2.x first
 OLDEST_UPDATE = (2, 0)  # update needs an install of this version or newer
 BLOCK_START = "# >>> golden-harness (managed by gh_install.py; do not edit inside)"
@@ -342,8 +350,8 @@ def ignore_lines(ours, team_claude, config_ours):
             parts = rel.split("/")
             if rel.startswith(".claude/gh/"):
                 line = "/.claude/gh/"
-            elif rel.startswith(".claude/skills/"):
-                line = "/" + "/".join(parts[:3]) + "/"
+            elif rel.startswith(".claude/skills/"):  # a skill folder; OpenSpec's are links
+                line = "/" + "/".join(parts[:3]) + ("/" if len(parts) > 3 else "")
             else:
                 line = "/" + rel
             if line not in lines:
@@ -352,7 +360,7 @@ def ignore_lines(ours, team_claude, config_ours):
     else:
         lines.append("/.claude/")
     for rel in WORK_FILES:
-        if rel.startswith(".claude/") or (rel == OPENSPEC_CONFIG and not config_ours):
+        if rel.startswith(".claude/") or (rel in OPENSPEC_INIT and not config_ours):
             continue
         lines.append("/" + rel)
     for rel in sorted(ours):  # other files of the template, outside .claude/ and our schema
@@ -365,7 +373,7 @@ def tracked_work(target, ours, config_ours):
     """Workflow files git tracks (committed by mistake): what `git rm -r --cached` takes out
     of the index."""
     paths = list(ours)
-    paths += [w for w in WORK_FILES if w != OPENSPEC_CONFIG or config_ours]
+    paths += [w for w in WORK_FILES if w not in OPENSPEC_INIT or config_ours]
     paths += [".claude/gh/"]
     out = set()
     for p in paths:

@@ -208,6 +208,11 @@ class CheckTests(unittest.TestCase):
         patterns, _ = rc.load_policy(self.repo)
         self.assertTrue(rc.excluded(".claude/settings.local.json", patterns))
         self.assertTrue(rc.excluded(".claude/change", patterns))
+        for path in (".agents/skills/openspec-propose/SKILL.md", ".agents/skills/.openspec-target",
+                     ".agents/skills/openspec/references/answers.md",
+                     ".claude/skills/openspec-explore"):  # what `openspec init` 2.3 writes
+            self.assertTrue(rc.excluded(path, patterns), path)
+        self.assertFalse(rc.excluded(".agents/skills/team-skill/SKILL.md", patterns))
 
     def test_there_is_no_build_command(self):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
