@@ -11,7 +11,9 @@ this workflow: spend it on decisions, not on reading what you did.
 
 ## Every message
 
-- Start with the result. No preamble, no restating the request, no "I will now…".
+- Start with the result. No preamble and no restating the request. One exception: before
+  tool work that will take a while, one sentence on what you are about to do ("Reading the
+  specs to draft the criteria."), so the owner knows the silence is work.
 - No step-by-step retelling of what you did and no closing recap.
 - Plain words, short sentences. Talk in the chat language (`.claude/gh/defaults.ini` →
   `[owner] chat`; not set yet → the language the owner writes in). Code names, paths and
@@ -62,5 +64,7 @@ Files: openspec/changes/add-payments/{design,test-plan,tasks}.md
   counts ("+4 should, 7 nit in docs/build/x/review.md").
 - Evidence (commands and their output) goes to a log file; chat gets one line:
   `make -f .claude/gh/gh.mk gate-task: PASS (log: docs/build/x/gate-task.log)`.
-- A long message (the exception) and every report file: the conclusion on top, a final summary
-  line at the bottom, written last from what is actually there and not a copy of the top.
+- The word and line caps above are for cards. A long message (the exception) and every report
+  file have no cap: the conclusion on top, then prose where the ideas connect (lists only for
+  items that stand alone), and a final summary line at the bottom, written last from what is
+  actually there and not a copy of the top.
