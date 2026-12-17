@@ -15,13 +15,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_canary as gc  # noqa: E402
 
 # lint fails on the word UNUSED in src/, types on TYPEERR, test unless src/app.txt says ok,
-# arch is a stub, mutate passes always (and would be skipped with mutation = 0).
+# and prints a coverage message when it says `nope`, arch is a stub, mutate passes always (and
+# would be skipped with mutation = 0).
 COMMANDS = """gh-todo = @echo "make $@: not configured yet"; exit 1
 lint:
 \t@! grep -rn UNUSED src
 types:
 \t@! grep -rn TYPEERR src
 test:
+\t@if grep -q nope src/app.txt; then echo "Coverage 40% under fail-under 90%"; exit 2; fi
 \t@grep -q ok src/app.txt
 arch:
 \t$(gh-todo)
@@ -74,7 +76,8 @@ class GateCanaryTest(unittest.TestCase):
         self.canary("lint.patch", "why: an unused name\n\n" + patch("src/app.txt", "ok", "ok UNUSED"))
         self.canary("types.file", "path: src/typed.txt\n\nTYPEERR\n")
         self.canary("test.patch", patch("src/app.txt", "ok", "bad"))
-        self.canary("coverage-domain.patch", patch("src/app.txt", "ok", "nope"))
+        self.canary("coverage-domain.patch", "expect: under fail-under \\d+%\n\n"
+                    + patch("src/app.txt", "ok", "nope"))
 
     def run_gc(self, only=()):
         lines = []
@@ -143,8 +146,8 @@ class GateCanaryTest(unittest.TestCase):
 
     def test_mutation_off_and_stubs_are_skipped(self):
         self.good_canaries()
-        self.canary("mutate.patch", patch("src/app.txt", "ok", "ok"))
-        self.canary("arch.patch", patch("src/app.txt", "ok", "ok"))
+        self.canary("mutate.patch", "expect: survived\n\n" + patch("src/app.txt", "ok", "ok"))
+        self.canary("arch.patch", "expect: broken contract\n\n" + patch("src/app.txt", "ok", "ok"))
         ok, out = self.run_gc()
         self.assertTrue(ok, out)
         self.assertRegex(out, r"mutate \(.*\): skipped: mutation = 0")
@@ -177,6 +180,34 @@ class GateCanaryTest(unittest.TestCase):
         self.assertRegex(out, r"test-x \(.*\): broken: a .file canary needs a `path:` line")
         self.assert_clean_up()
 
+    def test_coverage_mutate_and_arch_canaries_need_expect(self):
+        self.good_canaries()
+        self.canary("coverage-domain.patch", patch("src/app.txt", "ok", "nope"))
+        self.canary("arch.patch", "expect: (unclosed\n\n" + patch("src/app.txt", "ok", "x"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"coverage-domain \(.*\): broken: a coverage canary needs an "
+                              r"`expect: <regex>` line")
+        self.assertRegex(out, r"arch \(.*\): broken: `expect:` is not a valid regular")
+
+    def test_a_failure_without_the_expected_message_is_another_reason(self):
+        self.good_canaries()  # `bad` fails the test target with no coverage message
+        self.canary("coverage-domain.patch", "expect: under fail-under \\d+%\n\n"
+                    + patch("src/app.txt", "ok", "bad"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"coverage-domain \(.*\): broke for another reason: `make test` "
+                              r"failed \(exit 2\)")
+        self.assertRegex(out, r"test \(.*\): catches")  # no expect: any failure counts
+
+    def test_expect_ignores_the_header_of_the_log(self):
+        self.good_canaries()  # the header lists GH_MUTATION=0: never a match for the tool
+        self.canary("coverage-domain.patch", "expect: GH_MUTATION\n\n"
+                    + patch("src/app.txt", "ok", "nope"))
+        ok, out = self.run_gc()
+        self.assertFalse(ok)
+        self.assertRegex(out, r"coverage-domain \(.*\): broke for another reason")
+
     def test_only_runs_the_named_gates(self):
         self.good_canaries()
         ok, out = self.run_gc(only=["lint"])
@@ -185,7 +216,7 @@ class GateCanaryTest(unittest.TestCase):
 
     def test_quality_values_reach_the_target(self):
         self.write(".claude/gh/defaults.ini", "[quality]\nmutation = 70\n")
-        self.canary("mutate.patch", patch("src/app.txt", "ok", "ok"))
+        self.canary("mutate.patch", "expect: survived\n\n" + patch("src/app.txt", "ok", "ok"))
         self.run_gc(only=["mutate"])
         with open(os.path.join(self.logs, "canary-clean-mutate.log")) as f:
             self.assertIn("mutation 70", f.read())
@@ -217,7 +248,71 @@ class GateCanaryTest(unittest.TestCase):
             code = gc.main(["--root", self.repo])
         self.assertEqual(code, 0, out.getvalue())
         with open(os.path.join(self.logs, "canary-summary.log")) as f:
-            self.assertIn("PASS", f.read())
+            lines = f.read().splitlines()
+        self.assertTrue(lines[-1].startswith("PASS"), lines)
+        self.assertEqual(lines[0], "commands.mk sha256: " + gc.commands_hash(self.repo))
+
+    def main_quiet(self, *args):
+        saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in saved.items()])
+        with redirect_stdout(io.StringIO()) as out:
+            code = gc.main(["--root", self.repo, *args])
+        return code, out.getvalue()
+
+    def test_check_needs_a_passing_run_against_the_current_commands(self):
+        self.good_canaries()
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("the gate canaries have not run", out)
+        self.assertIn("make -f .claude/gh/gh.mk gate-canary", out)
+        self.assertEqual(self.main_quiet()[0], 0)
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS", out)
+        self.write(".claude/gh/commands.mk", COMMANDS + "\n# tuned\n")
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("commands.mk changed since the last canary run", out)
+        self.assertIn("run `make -f .claude/gh/gh.mk gate-canary` again".lower(), out.lower())
+
+    def test_check_fails_on_a_failed_or_limited_run(self):
+        self.good_canaries()
+        self.write(".claude/gh/commands.mk", COMMANDS.replace("@! grep -rn TYPEERR src",
+                                                              "@test -d src"))
+        self.assertEqual(self.main_quiet()[0], 1)
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("the last canary run did not pass (FAIL", out)
+        self.write(".claude/gh/commands.mk", COMMANDS)
+        self.assertEqual(self.main_quiet("--only", "lint")[0], 0)
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("only: lint", out)
+
+    def test_check_fails_on_a_summary_without_a_hash(self):
+        self.good_canaries()
+        self.write("docs/build/skeleton/canary-summary.log", "PASS (4 run, 0 problem(s))\n")
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("records no commands.mk hash", out)
+
+    def test_check_passes_where_canaries_do_not_apply(self):
+        self.write(".claude/gh/commands.mk", "gh-todo = @exit 1\nlint:\n\t$(gh-todo)\n"
+                   "test:\n\t$(gh-todo)\n")
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("canaries do not apply", out)
+        self.write(".claude/gh/canaries/lint.patch", patch("src/app.txt", "ok", "x"))
+        self.assertEqual(self.main_quiet("--check")[0], 1)  # a canary written: it must run
+
+    def test_check_reads_the_adoption_logs(self):
+        self.good_canaries()
+        self.write(".claude/gh/defaults.ini", DEFAULTS.replace("kind = new", "kind = adopted"))
+        self.write("docs/build/adopt/canary-summary.log",
+                   f"commands.mk sha256: {gc.commands_hash(self.repo)}\nPASS (4 run)\n")
+        code, out = self.main_quiet("--check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("docs/build/adopt/canary-summary.log", out)
 
     def test_the_make_target_runs_it(self):
         self.good_canaries()

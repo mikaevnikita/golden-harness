@@ -63,7 +63,10 @@ does the steps itself only when the subagent cannot run.
    only looks there), and `make -f .claude/gh/gh.mk gate-canary` (logs in
    `docs/build/adopt/canary-*.log`). With `GH_BASE` the commands check changed code only, so
    each canary is a change: the script stages it in its temporary worktree.
-   - A gate that does not catch its canary: fix the command in `commands.mk` and run again;
+   - A gate that does not catch its canary, or a `coverage` / `mutate` / `arch` canary that
+     broke for another reason (its `expect:` not in the output): fix the command in
+     `commands.mk` or the canary and run again (`gate-plan` needs a full passing run against
+     the current `commands.mk`);
      if it cannot be fixed with the approved tools, tell the owner with the log.
    - All green: the baseline. From here on a red gate is the change's doing.
    - `gate-traces` hits in the team's own files are their words, not ours (an `owner` field, a
