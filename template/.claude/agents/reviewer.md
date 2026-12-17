@@ -27,6 +27,12 @@ or the line of `design.md` that requires it. Code that nothing requires is **mus
 it serves). Run the coverage report of the change if the project has one: new lines no test
 executes are the first place to look.
 
+**Structure** (part of Standards, severity should unless a rule pack or `design.md` forbids
+it). Code in the wrong place: a condition bolted onto an unrelated flow, feature logic in a
+shared module, a refactor that moves complexity rather than removes it (count the ideas a
+reader must hold before and after). The Fix names where the code belongs (its own function,
+module, state or policy), not only what is wrong.
+
 **Observability** (part of Standards). Every line of `design.md` → `## Observability` exists in
 the code (the log event with its fields and level, the metric with its name and labels, the
 span, the health endpoint); every error is logged once, with the request id, where it is

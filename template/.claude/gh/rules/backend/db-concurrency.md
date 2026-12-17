@@ -1,7 +1,7 @@
 # Rule pack: database concurrency and transactions
 
 For services and workers that run as several instances over one relational database and change
-shared rows.
+shared rows; also their caches and connection pools.
 
 ## Rules
 
@@ -30,6 +30,20 @@ shared rows.
    (ADR).
 10. Any exception rolls back. Use the library's transaction context manager.
 
+### Caches
+11. **A cache key holds every input the answer depends on**: the user or tenant, their
+    permissions, locale, flags. A key without the viewer serves one user's data to another.
+12. **Concurrent misses on one key compute the value once** (the cache library's single-flight
+    or lock, or serve stale while one request refreshes), never one database query per waiting
+    request (stampede).
+13. Design names each cache's invalidation and the staleness it accepts; what must be fresh
+    (balances, permissions, stock at checkout) is not cached.
+
+### Connection pools
+14. **Pool size counts the instances**: `instances × pool max` (plus workers, migrations and
+    admin sessions) stays under the database's connection limit; with autoscaling, a
+    connection pooler in front of the database (approved with the stack), not a larger `max`.
+
 ## Required tests
 Against the real database, each with a timeout.
 - `RT:backend/db-concurrency/parallel-invariants` — parallel operations on the same rows never
@@ -37,6 +51,8 @@ Against the real database, each with a timeout.
 - `RT:backend/db-concurrency/no-deadlock` — operations that touch the same rows in opposite
   order never deadlock.
 - `RT:backend/db-concurrency/no-partial-writes` — a failed operation leaves no partial writes.
+- `RT:backend/db-concurrency/cache-per-viewer` — when a cache serves user or tenant data: two
+  users (or tenants) asking the same thing each get their own answer.
 
 ## Tooling
 Review only (no linter sees lock order or transaction scope). The required tests run against
@@ -46,6 +62,8 @@ the real database in `make -f .claude/gh/gh.mk test` when `tests.integration = y
 - Every operation that writes shared rows: its explicit locks in order, and its implicit ones
   (FK parent `FOR KEY SHARE`, unique-index waits, triggers, cascades).
 - Every pair of such operations takes all its locks in one global order.
+- Every cache: the inputs in its key, its invalidation, the staleness it accepts.
+- Pool size × the most instances (and workers) against the database's connection limit.
 - `no-deadlock` and `parallel-invariants` are planned in the first task that writes shared
   rows, so they run before the rest of the code.
 
@@ -54,3 +72,6 @@ the real database in `make -f .claude/gh/gh.mk test` when `tests.integration = y
 - Rows locked in one statement, in key order; the decision re-reads locked rows.
 - No network call or slow work inside a transaction.
 - No in-process lock used to protect shared rows.
+- Every cache key carries the viewer (user, tenant, permissions) when the answer depends on it;
+  concurrent misses are coalesced.
+- Pool `max` is set with the instance count in mind, not raised to hide waits.

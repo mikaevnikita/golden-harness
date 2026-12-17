@@ -20,7 +20,7 @@ every component.
 
 | Name | Path | Profile | Rule packs |
 |---|---|---|---|
-| <name, e.g. api> | <path, e.g. `.` or `services/api/`> | <profile, e.g. backend> | <e.g. common/*, backend/http-api, backend/db-concurrency> |
+| <name, e.g. api> | <path, e.g. `.` or `services/api/`> | <profile, e.g. backend> | <e.g. common/*, backend/http-api, backend/db-concurrency, backend/schema-migrations> |
 
 ## Workflow settings
 
@@ -56,6 +56,7 @@ component:
 @rules/common/security-baseline.md
 @rules/backend/http-api.md
 @rules/backend/db-concurrency.md
+@rules/backend/schema-migrations.md
 
 Other packs are added the same way, one `@rules/<path>.md` line each (for example
 `.claude/gh/rules/common/external-integrations.md`, `.claude/gh/rules/backend/queues-workers.md`,

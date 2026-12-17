@@ -158,19 +158,20 @@ SSRF in outgoing calls.
 ## Release
 Container image built from the pinned base. Migrations run before the new version takes
 traffic and are backward compatible with the previous version (expand → migrate → contract
-over two releases). Rollout through the flag (`design.md` → `## Rollout and feature flags`).
+in separate deploys; the steps: `.claude/gh/rules/backend/schema-migrations.md`). Rollout through the flag (`design.md` → `## Rollout and feature flags`).
 
 ## PR checklist
 
 Added to the *Checklist* of the PR description (`.claude/gh/pr-template.md`), each only when it
 applies and is true:
-- Migrations are backward compatible (the old version runs on the new schema) and have a rollback.
+- Migrations are backward compatible (the old version runs on the new schema), destructive steps
+  ship alone and last, and the rollback is tested.
 - No N+1 queries on the changed paths.
 - `api/openapi.yaml` and config examples updated; new environment variables named in *What changed*.
 
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
-`backend/http-api`, `backend/db-concurrency`. Add `common/external-integrations` when it calls
+`backend/http-api`, `backend/db-concurrency`, `backend/schema-migrations`. Add `common/external-integrations` when it calls
 third parties, `backend/queues-workers` when it publishes or consumes messages,
 `domain/fintech/money-ledger` when it moves money, the `llm-app/` packs when it calls a large
 language model.

@@ -11,7 +11,11 @@ Enabling any `domain/fintech` pack makes `stages.security = yes` mandatory (`gat
    and enforced in one place. A disallowed transition is refused and logged, never applied.
 2. **Idempotency end to end**: every payment request from the client carries an idempotency
    key, stored with a unique constraint; the same key returns the first result. The key is
-   passed to the provider.
+   passed to the provider. It comes from the payment's meaning (the order or payout id), not
+   the attempt; the same key with another amount, currency or payee is refused; a duplicate
+   while the first is in flight never creates a second payment; keys are kept at least as
+   long as a retry or a dead-letter replay can resend the request (`backend/http-api.md`
+   rules 5–8).
 3. **Provider webhooks** follow `external-integrations.md` (signature, replay,
    out-of-order). The final state comes from the provider's confirmed event or a status query,
    never from the client's redirect alone.

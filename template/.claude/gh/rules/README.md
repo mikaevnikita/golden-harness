@@ -10,7 +10,7 @@ enables the packs that apply to its components. Rules in an enabled pack are as 
 .claude/gh/rules/
 ├── common/          every component: observability, feature-flags, security-baseline,
 │                    external-integrations
-├── backend/         http-api, db-concurrency, queues-workers
+├── backend/         http-api, db-concurrency, queues-workers, schema-migrations
 ├── web/             a11y (WCAG 2.2 AA), web-security, performance, ui-states, forms,
 │                    visual-consistency, runtime-health
 ├── mobile/          platform-guidelines, offline-sync, secure-storage, store-policies,

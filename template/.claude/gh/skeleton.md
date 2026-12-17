@@ -52,7 +52,9 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    each change, never written as numbers), the integration switch as a selection
    (`pytest -m "not integration"`), the workflow's folders as an exclusion flag
    (`ruff check --extend-exclude .claude,openspec .`) or by naming the product's folders
-   (`ruff check src tests`). A product config may exclude `docs/` only when the product
+   (`ruff check src tests`). A scanner that can exit 0 on findings runs with its failing flag
+   (`semgrep --error`), and its own crash fails the target
+   (`.claude/gh/rules/common/security-baseline.md` rule 12). A product config may exclude `docs/` only when the product
    itself needs it. A Dockerfile copies named folders, not `COPY . .`, so `.dockerignore`
    needs no line for `.claude` (examples in the header of `commands.mk`). Set `GH_SERIAL` there
    for the chosen tools (the gates run the checks at the same time; a mutation tool that

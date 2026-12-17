@@ -9,7 +9,8 @@ hand-rolled polling loop with `sleep` (WORKFLOW.md rule 6).
    assumes exactly-once delivery.
 2. **Idempotent consumers.** Each message carries a unique id; the consumer records processed
    ids (unique constraint) in the same transaction as its effect, or its effect is naturally
-   idempotent (upsert by business key). A duplicate changes nothing.
+   idempotent (upsert by business key). A duplicate changes nothing. Processed ids are kept
+   at least as long as a message can come back (redelivery, a dead-letter replay).
 3. **Outbox for publishing.** A message that must go out when a row changes is written to an
    outbox table in the same transaction as the row; a relay publishes it afterwards. Never
    publish to the broker inside the database transaction or after commit "and hope".
