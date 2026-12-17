@@ -23,8 +23,9 @@ script checks what that commit carries.
          `check`, then copies the tracked files (the index: what the commit holds) to a
          temporary directory and runs the project's build, lint, types, arch and test targets
          there (through .claude/gh/commands.mk, which calls the project's own build) and
-         `openspec validate --all --strict`: the project must build and pass without the
-         workflow. Mutation, autotests and load are not rerun: verify ran them on the same
+         `openspec validate --all --strict` (skipped when the copy has no openspec/specs or
+         openspec/changes yet, as on a new project's first change): the project must build
+         and pass without the workflow. Mutation, autotests and load are not rerun: verify ran them on the same
          code, and the release stage changes only docs.
 
 B: the base branch; default `project.base` of .claude/gh/defaults.ini, else main or master.
@@ -214,6 +215,11 @@ def verify_commands(root):
     return [make + [t] for t in targets] + [["openspec", "validate", "--all", "--strict"]]
 
 
+def has_openspec(tree):
+    """True when the tree holds an OpenSpec root for `openspec validate --all` to find."""
+    return any(os.path.isdir(os.path.join(tree, "openspec", d)) for d in ("specs", "changes"))
+
+
 def cmd_verify(args):
     root = os.path.abspath(args.root)
     problems, count = check(root, args.base)
@@ -229,6 +235,9 @@ def cmd_verify(args):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copy2(src, dst)
             for cmd in verify_commands(root):
+                if cmd[0] == "openspec" and not has_openspec(tmp):
+                    print(f"skip {' '.join(cmd)}: no openspec/specs or openspec/changes tracked")
+                    continue
                 print(f"$ {' '.join(cmd)}", flush=True)
                 if subprocess.run(cmd, cwd=tmp, check=False).returncode != 0:
                     problems.append(" ".join(cmd))

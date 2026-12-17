@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_clean as rc  # noqa: E402
@@ -208,6 +209,36 @@ class CheckTests(unittest.TestCase):
         patterns, _ = rc.load_policy(self.repo)
         self.assertTrue(rc.excluded(".claude/settings.local.json", patterns))
         self.assertTrue(rc.excluded(".claude/change", patterns))
+
+    def verify_with_fake_openspec(self):
+        """verify with no-op make targets and an openspec that, like the real CLI, fails
+        when the tree has no OpenSpec root."""
+        self.write(".claude/gh/commands.mk",
+                   "".join(f"{t}:\n\t@true\n" for t in ("build", "lint", "types", "arch", "test")))
+        bin_dir = os.path.join(self.tmp.name, "bin")
+        os.makedirs(bin_dir)
+        fake = os.path.join(bin_dir, "openspec")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\n[ -d openspec ] || { echo 'No OpenSpec root found'; exit 1; }\n"
+                    "echo validated\n")
+        os.chmod(fake, 0o755)
+        path = bin_dir + os.pathsep + os.environ.get("PATH", "")
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"PATH": path}), redirect_stdout(out):
+            code = rc.main(["verify", "--root", self.repo])
+        return code, out.getvalue()
+
+    def test_verify_skips_openspec_on_the_first_change_with_no_specs_tracked(self):
+        code, out = self.verify_with_fake_openspec()
+        self.assertEqual(code, 0, out)
+        self.assertIn("skip openspec validate --all --strict", out)
+
+    def test_verify_runs_openspec_once_specs_are_tracked(self):
+        git(self.repo, "add", "openspec/specs/pay/spec.md")
+        code, out = self.verify_with_fake_openspec()
+        self.assertEqual(code, 0, out)
+        self.assertIn("$ openspec validate --all --strict", out)
+        self.assertNotIn("skip openspec", out)
 
     def test_there_is_no_build_command(self):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
