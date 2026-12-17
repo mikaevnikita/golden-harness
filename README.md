@@ -272,6 +272,36 @@ golden-harness does not replace these projects; it stands on them. OpenSpec is t
 format; Matt Pocock's skills, the Karpathy guidelines, Trail of Bits and OWASP are vendored at
 pinned commits; several techniques come from superpowers (see [Credits](#credits)).
 
+## What's new in 3.3.1
+
+**The borrowed methods now run as the workflow says they do.** An audit of the Trail of Bits,
+OWASP, Matt Pocock, OpenSpec, Karpathy and addyosmani parts found seven places where a step
+was written down but not wired in; each is fixed and tested.
+- `gate-security` checks the report's coverage: one line `- <id> — Ran: <result>` or
+  `— Skipped: <reason>` for insecure-defaults, semgrep or codeql, sharp-edges, the baseline
+  and every enabled kit. Every candidate names its `Source:`, and every proven blocking
+  finding of `security-auditor` must appear as a candidate.
+- `/insecure-defaults:audit` takes one path, so it runs once per changed code root, one
+  coverage line each (`- insecure-defaults — Ran: src: findings`).
+- `gate-plan` requires a passing full `gate-canary` run against the current `commands.mk`;
+  coverage, mutate and arch canaries name the tool's message in `expect: <regex>`, so a
+  canary that breaks the build for another reason no longer counts as caught.
+- `gate-review` refuses a `## Pre-existing` item whose line the change itself added.
+- `test-writer` preloads the `tdd` skill and maps the glossary and ADRs to `openspec/`;
+  `harness_lint` checks that every skill an agent preloads exists.
+- `gate-release` skips `openspec validate --all --strict` when there are no specs and no
+  changes (a project before its first archive).
+- The skills `openspec init` writes to `.agents/skills/` and links from `.claude/skills/` stay
+  out of git and out of the PR.
+
+### Upgrading to 3.3.1
+
+Run `golden-harness update`, then:
+- security reports written before 3.3.1 fail `gate-security` until they have the coverage
+  lines and a `Source:` per candidate;
+- add `expect: <regex>` to the coverage, mutate and arch canaries and run a full
+  `make -f .claude/gh/gh.mk gate-canary` once, or `gate-plan` fails.
+
 ## What's new in 3.3
 
 **Leaner prompts that say why.**
