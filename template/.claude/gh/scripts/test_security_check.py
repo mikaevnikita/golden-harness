@@ -186,6 +186,15 @@ class SecurityCheckTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("`insecure-defaults` is marked Ran with no result", out)
 
+    def test_one_insecure_defaults_line_per_code_root_passes(self):
+        lines = ("- insecure-defaults — Ran: src: findings\n"
+                 "- insecure-defaults — Ran: services/api/src: no-candidates\n")
+        self.write(1, report([candidate(1), candidate(2, **TP)],
+                             coverage=COVERAGE.replace("- insecure-defaults — Ran: 0 findings\n",
+                                                       lines)))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
     def test_codeql_replaces_semgrep(self):
         self.write(1, report([candidate(1), candidate(2, **TP)],
                              coverage=COVERAGE.replace("`semgrep`", "codeql")))

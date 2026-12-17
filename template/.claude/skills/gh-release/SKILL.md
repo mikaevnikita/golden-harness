@@ -48,7 +48,8 @@ written in (`.claude/gh/defaults.ini`).
    exclusions* and the installer's work files; a team file unchanged since the base is fine),
    no likely secret, no file over the size limit, no workflow word in a changed file; then the
    tracked files, copied to a clean folder, pass build, lint, types, arch, test and
-   `openspec validate --all --strict` without the workflow. Mutation, autotests and load are not
+   `openspec validate --all --strict` without the workflow (skipped when the copy has no specs
+   and no changes). Mutation, autotests and load are not
    rerun — verify ran them on the same code. A FAIL is fixed here: a workflow file in git →
    `git rm --cached <path>` (the file stays on disk) and its path into `.git/info/exclude`; a
    workflow word → reword the product file (or a line in `.claude/gh/traces-allow.txt` for a

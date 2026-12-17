@@ -184,7 +184,8 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 - **Checks:** gate-traces, gate-living (warnings), then `release_clean.py verify` on the
   change's branch against the merge-base: no workflow file tracked or left unignored, no
   secret, no oversize file, no workflow word in a changed file; then the tracked files, copied
-  clean, pass build, lint, types, arch, test and `openspec validate --all --strict`, one by one.
+  clean, pass build, lint, types, arch, test and `openspec validate --all --strict`, one by one (the last is skipped when the
+  clean copy has no specs and no changes).
   Mutation, autotests and load are not rerun.
 - **Typical red and fix** (`skills/gh-release/SKILL.md`): a tracked workflow file →
   `git rm --cached` and `.git/info/exclude`; a workflow word → reword, or

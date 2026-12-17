@@ -194,8 +194,8 @@ gate-review: gh-change
 ## main or master): gate-traces, gate-living (warnings), then release_clean.py verify — nothing of the workflow tracked
 ## or left unignored, no secret, no oversize file, no workflow word in a changed file; then the
 ## tracked files, copied clean, build and pass without the workflow (build, lint, types, arch,
-## test, openspec validate; the heavy checks ran in verify). release_clean.py runs these one by
-## one in the clean copy (not in parallel)
+## test, openspec validate when the copy has specs or changes; the heavy checks ran in verify).
+## release_clean.py runs these one by one in the clean copy (not in parallel)
 gate-release: gh-change gate-traces gate-living
 	$(PYTHON) .claude/gh/scripts/release_clean.py verify $(if $(BASE),--base $(BASE))
 
