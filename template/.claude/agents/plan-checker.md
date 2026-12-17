@@ -55,7 +55,11 @@ level, and the design gives a place where a test at that level can see the resul
 or method with the inputs and the output the check needs, an endpoint and its status, a
 screen state, a row or event to read). Also: `plan.md` agrees with the design (a task builds
 something the design does not have, or a design part no task builds), and a task's "what
-starts working" can be shown when its tasks before it are done. Report each problem as a
+starts working" can be shown when its tasks before it are done. Each task is a vertical slice
+through the layers it needs, with a `Demo:` a person can try; a task cut by layer ("all
+tables", "all repositories", "all endpoints") that delivers nothing to try is a problem. A
+foundation task (shared setup done first so later tasks can run in parallel) is fine when its
+`Demo:` says what it makes possible. Report each problem as a
 question for the owner or a ruling for the designer, with the check ID and the file line. If
 nothing is wrong, say exactly `nothing important left`.
 

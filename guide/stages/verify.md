@@ -33,7 +33,7 @@ flowchart TD
 1. Round N: the folder `docs/verify/<change>/round-N/`. Record the commit.
 2. In one message, side by side:
    - `check-acceptance` → `acceptance.md` (gate-trace plus each WHEN/THEN read against its
-     test).
+     test, and each mandatory `AC-n.k` check against the tests the plan names).
    - `check-autotests` → `autotests.md` (Docker, clean state).
    - `check-perf` → `perf.md` (load, or the profile's budgets).
    - `check-autotests` with brief `securitytests` → `securitytests.md`, only when security
