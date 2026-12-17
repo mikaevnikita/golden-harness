@@ -142,6 +142,17 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("lane: bug;", out)
         self.assertIn("tasks.md not written yet", out)
 
+    def test_chore_lane_shows_one_stop_and_the_resume_command(self):
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/change", "chore-x\n")
+        self.write("openspec/changes/chore-x/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
+        self.write("openspec/changes/chore-x/proposal.md", "## Lane\nchore - bump ruff\n")
+        out = self.run_hook()
+        self.assertIn("lane: chore;", out)
+        self.assertIn("Lane chore: owner stops acceptance; size 1-3 tasks", out)
+        self.assertIn("verify off", out)
+        self.assertIn("continue with /gh-chore", out)
+
     def test_old_lane_letter_q_reads_as_small(self):
         self.write(".claude/phase", "shape\n")
         self.write(".claude/change", "tweak\n")

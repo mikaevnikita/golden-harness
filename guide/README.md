@@ -17,7 +17,7 @@ review** comes only when chosen at the start. **Acceptance** is the last: you tr
 and review the code. Between them the main session briefs **subagents**, and **machine gates**
 (`make` targets) decide whether a step is done. Fix rounds after verify run without a stop.
 A **lane** (bug, small, medium,
-large) sets how much ceremony a change gets. Methods from Matt Pocock, Karpathy, Trail of Bits and OWASP
+large, chore) sets how much ceremony a change gets. Methods from Matt Pocock, Karpathy, Trail of Bits and OWASP
 are used inside the stages; [borrowed.md](borrowed.md) lists each.
 
 ```mermaid
@@ -33,6 +33,8 @@ flowchart LR
   V -->|PASS| R[release] -->|acceptance| ID
   V -->|findings: up to 2 fix rounds| B
   ID -->|/gh-fix: short plan review| B
+  ID -->|/gh-chore: guard, no plan review| B
+  B -.chore: no verify.-> R
   B -.T14.-> D
   B -.T15.-> S
 ```
@@ -46,6 +48,7 @@ flowchart LR
   [verify](stages/verify.md) ·
   [release](stages/release.md) ·
   [fix (bug lane and fix rounds)](stages/fix.md) ·
+  [chore lane](stages/chore.md) ·
   [explain, tour, status, remove](stages/other-commands.md)
 - [agents.md](agents.md): the 15 subagents, what each reads and writes, and their model and
   window keys.
@@ -68,6 +71,7 @@ From `template/.claude/gh/lanes.ini`. A lane is described by its stops and its s
 | small | 1-3 tasks | plan review, acceptance | shape, design, build, fast verify (`gate-verify-fast`) | at-once | mutation 0; no security, autotests, load; no plan-checker |
 | medium | 3-8 tasks | plan review, acceptance | full cycle, waves when tasks do not overlap | waves | the project defaults |
 | large | 8 or more tasks, several waves | plan review, acceptance, interim demo (not an approval) | full cycle | waves | security, autotests and load yes |
+| chore | 1-3 tasks | acceptance | `/gh-chore`: the existing tests, build and lint green before the change (sealed guard), gate-task, review; no specs, design, RED or verify | iteratively | mutation 0; no security, autotests, load; no plan-checker |
 
 Any lane can add the contract and domain review: the start screen asks, and recommends it
 when the change adds or changes a public API or business rules about money or access. The
@@ -77,7 +81,9 @@ toggle them and may save the choice as your own lane (`gh_quality.py lane define
 
 No lane can drop the minimum: the plan review, acceptance, RED → GREEN (a refactor keeps its
 guard tests green instead), gate-task, one review pass and the branch check (hard-coded in
-`gh_quality.py`). Older changes that name lanes S, Q, M or L still read as bug, small, medium
+`gh_quality.py`). The chore lane keeps its own minimum: acceptance, the guard (the existing
+checks green before the change, the tests unchanged), gate-task, one review pass and the
+branch check. Older changes that name lanes S, Q, M or L still read as bug, small, medium
 and large.
 
 ## Going back

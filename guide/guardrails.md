@@ -21,7 +21,8 @@ The gates named here are described in [gates.md](gates.md).
   (`noqa`, `biome-ignore`, `pragma: no cover`, `nosemgrep`, `gitleaks:allow`,
   `Stryker disable`, `pragma: no mutate`, …; unless listed in `.claude/gh/suppressions.txt`; each line cites an ADR, and the lines a change
   adds are listed in its plan review and on its acceptance card by `suppressions_diff.py`, against a copy taken when
-  the change starts), linter and CI config outside the init and skeleton steps, more than one new test
+  the change starts), linter and CI config outside the init and skeleton steps (a chore
+  lets the implementer change them, and the docs, in `build:green`), more than one new test
   per write with `tdd_cycle = test`, and shell commands that bypass git hooks
   (`--no-verify`). In build files (Makefile, `*.mk`, `package.json`, `pyproject.toml`, CI
   files, …) it refuses an ignored failure (`|| true`, `exit 0`, `continue-on-error`,

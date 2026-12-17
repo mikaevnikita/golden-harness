@@ -5,19 +5,31 @@ disable-model-invocation: true
 ---
 
 Precondition: `.claude/phase` is `release` and the latest `docs/verify/<name>/round-N/summary.md`
-is PASS (or the owner accepted what remains). Base branch `<base>`: the one the PR goes to
+is PASS (or the owner accepted what remains; the chore lane has no verify, see below). Base branch `<base>`: the one the PR goes to
 (`project.base` of `defaults.ini`, else `main`; ask if neither fits). The change's branch
 `<branch>`: the current one, cut from `<base>` by `/gh-shape`
 (`python3 -I .claude/gh/scripts/gh_quality.py branch <name>`). Still on `<base>` itself →
 `git switch -c <branch>` first (the uncommitted work moves along); never commit to `<base>`.
 
-**Verify has not run** (the stage is `verify` or a finished `build:*`, and there is no
+**Verify has not run** (not the chore lane; the stage is `verify` or a finished `build:*`, and there is no
 `docs/verify/<name>/round-N/`): never offer to skip it. Ask once with `AskUserQuestion`:
 "Full verify (Recommended)" — every approved checker and `gate-verify`, as `/gh-verify`
 describes; "Fast verify" — `make -f .claude/gh/gh.mk gate-trace` only (every scenario has a
 test), for an owner in a hurry. Then `printf 'verify\n' > .claude/phase`, do the
 `/gh-verify` steps in the chosen form and, on PASS, continue here. Any other stage: stop and
 say which stage we are in.
+
+**Chore lane** (`gh_quality.py lane get` prints `chore`; `/gh-chore`): there is no verify, so
+the precondition is the last `gate-task` green and the review done (`docs/build/<name>/`);
+never ask for a verify. Step 1 only when the chore itself is not the README or a doc: one
+CHANGELOG line if the project keeps one, no living docs. Step 3 gives the commands that show
+the chore worked (the task's `Demo:` lines) instead of Try it. The card is the short one: what
+changed (the request and the tasks, `proposal.md` → `## Decided for you`), the checks (the
+guard from `docs/build/<name>/guard.json`: the tests and the checks that passed before the
+change, or "No tests cover this change: the guard is the build and lint checks only"; the
+last gate-task line; gate-release), the review line and its should items, the tamper notes
+(each `config-changed` line) and rulings, the exceptions line, the diff stat and `pr.md`.
+Approval, archive (`--skip-specs`) and push as below.
 
 **Drafts from verify.** When `docs/release/<name>/drafts/` holds the drafts verify wrote
 (`README.md` or `README.diff.md`, `CHANGELOG.md`, `pr.md`, `living-docs.md`), steps 1 and 4

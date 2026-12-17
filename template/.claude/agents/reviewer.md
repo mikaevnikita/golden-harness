@@ -75,6 +75,12 @@ its lock file):
 the tests the plan names; nothing beyond the specs was built; the contract matches
 `api/openapi.yaml`.
 
+**Chore** (`proposal.md` → `## Lane` is `chore`): no specs and no design. Axis 2 checks the
+diff against `proposal.md` (the request) and `test-plan.md` → `## Guard`: the diff does only
+what the request names, changes nothing a user sees (a library's changed API or default the
+code relies on is must-fix for `implementer`, and its Fix says the lane is wrong) and touches no guard
+test. A dependency the request names counts as approved.
+
 **Deletions** (both axes). Read what the diff removed, not only what it added: error handling,
 a guard, an `else`, a validation, a log line, a test. Behaviour a spec, plan row or design line
 still requires that left with it is must-fix; quote the removed line as the diff shows it.

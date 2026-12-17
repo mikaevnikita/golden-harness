@@ -432,6 +432,13 @@ ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_F
 # Rulings accept findings (also of the tamper check): in build stages only the orchestrator.
 RULINGS = [f"{C}/notes/rulings.md"]
 CONTRACT = ["api/*"]
+# The chore lane (/gh-chore: a dependency, CI, a linter, docs): in build:green the implementer
+# may also change the linter, CI and build configuration and the project's docs. Never the
+# workflow's own files, the change's documents, the contract or the reports.
+CHORE_FILES = ["*.md", "docs/*"]
+CHORE_DENIED = [".claude/*", "openspec/*", "api/*", ".agents/*", "docs/build/*", "docs/verify/*",
+                "docs/release/*", "docs/explain/*"]
+CHORE_WRITER = "implementer"
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
@@ -475,7 +482,7 @@ def acting_stage(phase, agent):
 
 
 def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None, test_fix=(),
-           drafts=(), window=()):
+           drafts=(), window=(), chore=False):
     """Return None if `rel` may be written in `phase`, else the reason it may not.
 
     `paths` maps each group of GROUPS to its globs (from paths.ini); missing groups are empty.
@@ -483,7 +490,8 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
     `test_fix` lists the tests test-writer may fix in build:green; `drafts` the black-box groups
     whose stage is approved, which their writer may draft in any build stage (an OPT_IN group
     not in it is written by no one); `window` the
-    files an open amend window (`build:amend`) lets the orchestrator write.
+    files an open amend window (`build:amend`) lets the orchestrator write; `chore` is True in a
+    chore change (CHORE_FILES and the configuration writable in build:green).
     """
     paths = paths or {}
     if phase not in ALLOWED:
@@ -519,6 +527,13 @@ def decide(rel, phase, change, protected=(), readonly=(), paths=None, agent=None
             return None
         return (f"the amend window is open for {', '.join(window) or 'nothing'} only, not {rel}; "
                 "close it with `gh_phase.py amend done`, or open one for this file.")
+    if (chore and phase == "build:green" and not matches(rel, CHORE_DENIED)
+            and matches(rel, CONFIG + paths.get("config", []) + CHORE_FILES)):
+        name = (agent or "").rsplit(":", 1)[-1]
+        if agent is None or name == CHORE_WRITER:
+            return None
+        return (f"{rel}: in a chore the implementer changes the configuration and the docs, "
+                f"not {name or 'the main session'}: brief it with the task (rule 11).")
     if matches(rel, CONFIG + paths.get("config", [])) and phase not in SETUP:
         return (f"{rel} configures the linter, formatter, type checker or CI; it changes only "
                 "when the project is set up (init, design:skeleton), with the owner (fix the "
@@ -696,6 +711,16 @@ def quality(root, change):
         return gh_quality.effective(root, change)[0]
     except Exception:
         return {}
+
+
+def chore_change(root, change):
+    """True when the change's lane is chore (gh_quality); False when it cannot be read."""
+    if gh_quality is None or not change:
+        return False
+    try:
+        return gh_quality.chore_change(root, change)
+    except Exception:
+        return False
 
 
 def tdd_cycle(root, change):
@@ -951,10 +976,11 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
     for entry in by_script:
         window.update(entry.get("files") or [])
     stages = [p for p in (old_phase, new_phase) if p.startswith(WATCHED_STAGES)]
+    chore = chore_change(root, change) if change and CHANGE_NAME.match(change) else False
     for rel in changed:
         if rel in STATE or rel not in docs or not stages:  # wave files: the wave rule below
             continue
-        if all(decide(rel, p, change, window=tuple(window)) for p in stages):
+        if all(decide(rel, p, change, window=tuple(window), chore=chore) for p in stages):
             bad.append(rel)
     stack = snap.get("stack")
     if stack is not None and stages and not others_running(root, agent_id):
@@ -967,7 +993,7 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
         for rel in sorted(set(stack) | set(now_stack)):
             if stack.get(rel) == now_stack.get(rel) or rel in bad:
                 continue
-            refusals = [decide(rel, p, change, *args) for p in stages]
+            refusals = [decide(rel, p, change, *args, chore=chore) for p in stages]
             if all(refusals):
                 bad.append(rel)
                 if reasons is not None:
@@ -1114,7 +1140,8 @@ def main():
                     read_patterns(root, ".claude/protected-interfaces.txt"),
                     read_patterns(root, ".claude/readonly-files.txt"),
                     paths, subagent(event), test_fix,
-                    approved_drafts(root, change_ok), window)
+                    approved_drafts(root, change_ok), window,
+                    chore=chore_change(root, change_ok))
     if reason is None and change_ok and not matches(rel, list(test_fix)):
         reason = gh_wave.check_write(root, rel, change_ok, phase, group_of(rel, paths),
                                      subagent(event), str(event.get("agent_id") or ""), tree)

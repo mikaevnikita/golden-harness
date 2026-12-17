@@ -4,7 +4,9 @@
 One hook for four events (`.claude/settings.json`), told apart by `hook_event_name`:
 
 - PostToolUse on Edit / Write / MultiEdit / NotebookEdit: a write to a `code` or `tests` path
-  (`.claude/gh/paths.ini`; a test glob wins over code) marks the writer dirty.
+  (`.claude/gh/paths.ini`; a test glob wins over code) marks the writer dirty. In a chore
+  change (`/gh-chore`: a dependency, CI, a linter) a `build` or `config` path or a linter, CI
+  or type checker configuration file does too, since that is what a chore changes.
 - PostToolUse / PostToolUseFailure on Bash: a test run clears it. A test run is a
   `make` of `gate-fast`, `gate-task`, `gate-verify`, `gate-release`, `test` or `test-fast`, the
   `test` / `test-fast` command of `.claude/gh/PROJECT.md` *Commands* or `.claude/gh/commands.mk`,
@@ -65,6 +67,8 @@ GATE = "make -f .claude/gh/gh.mk gate-fast"
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 # Path groups whose change needs a test run; tests first (a test glob may sit inside code).
 DIRTY_GROUPS = ("tests", "code")
+# In a chore change these groups (and the path guard's CONFIG files) need a test run as well.
+CHORE_GROUPS = ("build", "config")
 # Agents that write reports only: never dirty, never blocked.
 READ_ONLY = ("reviewer", "ui-reviewer", "security-auditor", "plan-checker")
 READ_ONLY_PREFIX = "check-"
@@ -116,7 +120,7 @@ def read_paths(root):
         return {}
     if not parser.has_section("paths"):
         return {}
-    return {g: (parser["paths"].get(g) or "").split() for g in DIRTY_GROUPS}
+    return {g: (parser["paths"].get(g) or "").split() for g in DIRTY_GROUPS + CHORE_GROUPS}
 
 
 def dirty_group(rel, paths):
@@ -124,6 +128,19 @@ def dirty_group(rel, paths):
         if any(fnmatch.fnmatch(rel, p) for p in paths.get(group, [])):
             return group
     return None
+
+
+def chore_dirty(root, rel, paths):
+    """In a chore change: True for a build or config path or a CONFIG file of the path guard."""
+    try:
+        import gh_quality  # .claude/gh/scripts: the change's lane
+        if not gh_quality.chore_change(root, active_change(root)):
+            return False
+        import guard_paths  # next to this hook: the linter, CI and type checker files
+        globs = [p for g in CHORE_GROUPS for p in paths.get(g, [])] + list(guard_paths.CONFIG)
+    except Exception:  # the hook never fails a tool call
+        return False
+    return any(fnmatch.fnmatch(rel, p) for p in globs)
 
 
 def agent_name(event):
@@ -274,7 +291,8 @@ def on_post(root, event, when=None):
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         if gh_wave:
             rel = gh_wave.locate(root, rel)[1]  # in a wave's worktree: the path inside it
-        if not dirty_group(rel, read_paths(root)):
+        paths = read_paths(root)
+        if not dirty_group(rel, paths) and not chore_dirty(root, rel, paths):
             return
         with locked(root):
             state = read_state(root)

@@ -10,6 +10,8 @@ stops:
   `<change>/contract-review.md`.
 - **Acceptance** (`/gh-release`): the code.
 
+The `chore` lane (`/gh-chore`, work no user sees) has one stop, acceptance, with a short card:
+what changed, the checks, the diff and the PR text.
 The `large` lane adds an **interim demo** in build (not an approval: the owner says "continue"
 or redirects). Shape ends with one "here is what I understood, right?" question, not an
 approval; verify findings are fixed in automatic rounds, and the owner is asked only when a fix
@@ -117,7 +119,7 @@ smart contract the commands on a local fork or testnet.
 
 - Record it in the artefact: `Status: accepted by owner, <YYYY-MM-DD>, <stop>` (plan review:
   `## Status` of `plan.md`, in the `bug` lane of `test-plan.md`; contract review: `## Status`
-  of `plan.md`; acceptance: `docs/release/<change>/pr.md`). Acceptance also names the approved
+  of `plan.md`; acceptance: `docs/release/<change>/pr.md`, the only one in the `chore` lane). Acceptance also names the approved
   commit (`release_clean.py approve`: `..., acceptance, commit <sha>`); the push goes only
   while HEAD still carries that code (`release_clean.py approved`), else a new acceptance.
   Status lines of older changes that name `G1`, `G2`, `G2s` or `G4` still read.

@@ -33,6 +33,13 @@ lowered threshold; a lint, type, coverage, mutation or security-scanner suppress
 `type: ignore`, `ts-ignore`, `nolint`, `no cover`, `nosemgrep`, `Stryker disable`, ...); a
 skipped git hook. Fix the code, or report what stops you.
 
+**Chore** (your brief says the change is a chore, `/gh-chore`): no new tests and no RED; the
+guard tests are sealed and must stay green and unchanged. In this lane you may also change the
+linter, CI and build configuration and the docs your task names. A dependency outside the
+request, a behaviour change (a library's changed API or default the code relies on) or a test
+that would have to change → stop with `NEEDS_CONTEXT` and name it; the orchestrator proposes
+another lane to the owner.
+
 **Waves** (your brief names one task of a wave and its worktree; other implementers work
 beside you, each in its own worktree): edit files only under your worktree's absolute path and
 run every command as `cd <worktree> && …`. Write only the files of your task's `Files:` line in

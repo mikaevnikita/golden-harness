@@ -389,7 +389,7 @@ class LaneTest(unittest.TestCase):
     def test_built_in_lanes_are_valid_and_keep_the_minimum(self):
         known, problems = gh_quality.lanes(self.root)
         self.assertEqual(problems, [])
-        self.assertEqual(list(known), ["bug", "small", "medium", "large"])
+        self.assertEqual(list(known), ["bug", "small", "medium", "large", "chore"])
         for name, lane in known.items():
             self.assertEqual(gh_quality.lane_problems(name, lane), [], name)
 
@@ -490,6 +490,37 @@ class LaneTest(unittest.TestCase):
             self.assertIn(f"lane fast drops {dropped}", out)
             self.assertIn("irremovable minimum", out)
         self.assertFalse(gh_quality.lanes(self.root)[0].get("fast"))
+
+    def test_chore_keeps_its_own_minimum_without_plan_review_or_red(self):
+        known = gh_quality.lanes(self.root)[0]
+        self.assertEqual(known["chore"]["steps"],
+                         "guard gate-task review acceptance branch-check")
+        self.assertEqual(gh_quality.lane_problems("chore", known["chore"]), [])
+        code, out = self.run_cmd("lane", "define", "deps", "from=chore", "fits=dependency bumps")
+        self.assertEqual(code, 0, out)
+        for steps, dropped in (("gate-task review acceptance branch-check", "guard"),
+                               ("guard review acceptance branch-check", "gate-task"),
+                               ("guard gate-task acceptance branch-check", "review"),
+                               ("guard gate-task review branch-check", "acceptance")):
+            code, out = self.run_cmd("lane", "define", "deps2", "from=chore", f"steps={steps}")
+            self.assertEqual(code, 1)
+            self.assertIn(f"lane deps2 drops {dropped}", out)
+        # a lane not from chore still needs the plan review and RED
+        code, out = self.run_cmd("lane", "define", "fast",
+                                 "steps=guard gate-task review acceptance branch-check")
+        self.assertEqual(code, 1)
+        self.assertIn("lane fast drops plan-review", out)
+
+    def test_a_chore_change_reads_as_chore_with_verify_off(self):
+        self.proposal(PROPOSAL.replace("M - new behaviour", "chore - bump the linter"))
+        self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
+        self.assertEqual(self.run_cmd("lane", "get"), (0, "chore"))
+        self.assertEqual(self.run_cmd("lane", "get", "verify"), (0, "off"))
+        self.assertEqual(self.run_cmd("lane", "get", "approvals"), (0, "acceptance"))
+        self.assertTrue(gh_quality.chore_change(self.root, "ch"))
+        self.proposal()
+        self.assertFalse(gh_quality.chore_change(self.root, "ch"))
+        self.assertFalse(gh_quality.chore_change(self.root, "missing"))
 
     def test_bad_definitions_are_refused(self):
         self.assertIn("built-in lane", self.run_cmd("lane", "define", "Q", "fits=x")[1])

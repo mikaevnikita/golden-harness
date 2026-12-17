@@ -65,13 +65,14 @@ Commands (paths relative to --root, default the current directory):
                          build_mode, size, fits, summary, or a quality key: its starting
                          value); no lane yet = the settings of medium
   lane set NAME [WHY…]   write NAME (and the reason) into the change's proposal.md ## Lane
-  lane define NAME [from=bug|small|medium|large] key=value…
+  lane define NAME [from=bug|small|medium|large|chore] key=value…
                          save the team's own lane as [lane.NAME] in defaults.ini: the lane in
                          `from` (default medium) with these keys changed. Refused when it
                          drops a step of the irremovable minimum (MINIMUM: plan-review,
-                         acceptance, red-green, gate-task, review, branch-check)
+                         acceptance, red-green, gate-task, review, branch-check; a chore lane:
+                         CHORE_MINIMUM, the guard in place of the plan review and RED)
 
-Lane names: bug, small, medium, large. The letters of older changes and team lanes (S, Q, M,
+Lane names: bug, small, medium, large, chore. The letters of older changes and team lanes (S, Q, M,
 L in proposal.md `## Lane`, `from = Q` in defaults.ini) are read as those lanes, and old step
 tokens as the new steps (G2 and G2s = plan-review, G4 = acceptance, C1 = interim-demo, G1
 dropped). The retired keys time, shape_rounds, shape_questions and scenario_budget are
@@ -688,11 +689,11 @@ def set_key(root, key, value):
 # and the team's own lanes in defaults.ini [lane.<name>] (`lane define`). The change's lane is
 # the first lane name in its proposal.md `## Lane` section; a `skip_specs: true` change is bug.
 LANES_FILE = ".claude/gh/lanes.ini"
-BUILT_IN_LANES = ("bug", "small", "medium", "large")
+BUILT_IN_LANES = ("bug", "small", "medium", "large", "chore")
 # The letters lanes had before 3.4, still read in proposal.md `## Lane` and team lanes' `from`.
 LANE_ALIASES = {"S": "bug", "Q": "small", "M": "medium", "L": "large"}
 DEFAULT_LANE = "medium"  # the settings used while a change has no lane yet
-STEPS = ("shape", "design", "plan-review", "contract-review", "scaffold", "red-green",
+STEPS = ("shape", "design", "plan-review", "contract-review", "scaffold", "guard", "red-green",
          "gate-task", "build:merge", "interim-demo", "review", "verify", "acceptance",
          "branch-check")
 # Step tokens before 3.4: read as the new ones (None = dropped: there is no such stop now).
@@ -710,8 +711,20 @@ MINIMUM = {
     "review": (("review",), "one review pass"),
     "branch-check": (("branch-check",), "the branch is checked before the PR"),
 }
+# The chore lane (no user-facing behaviour: a dependency, CI, a linter, docs) and team lanes
+# built from it: no plan review and no RED; the existing tests, lint and build pass before the
+# change and the tests are sealed (`gate-guard`), so they stay green and unchanged.
+CHORE = "chore"
+CHORE_MINIMUM = {
+    "acceptance": MINIMUM["acceptance"],
+    "guard": (("guard",), "the existing tests, lint and build pass before the change and the "
+                          "tests stay unchanged"),
+    "gate-task": MINIMUM["gate-task"],
+    "review": MINIMUM["review"],
+    "branch-check": MINIMUM["branch-check"],
+}
 LANE_KEYS = {"summary": "text", "fits": "text", "size": "text", "steps": "steps",
-             "plan_checker": ["on", "off"], "verify": ["full", "trace"],
+             "plan_checker": ["on", "off"], "verify": ["full", "trace", "off"],
              "build_mode": list(BUILD_MODES), "from": "lane"}
 # Keys lanes had before 3.4: a team lane may still set them; they are ignored.
 RETIRED_LANE_KEYS = ("time", "shape_rounds", "shape_questions", "scenario_budget")
@@ -767,11 +780,32 @@ def lane_problems(name, lane):
     if unknown:
         problems.append(f"lane {name}: unknown step(s) {', '.join(unknown)} "
                         f"(known: {' '.join(STEPS)})")
-    for step, (any_of, why) in MINIMUM.items():
+    minimum = lane_minimum(name, lane)
+    for step, (any_of, why) in minimum.items():
         if not any(s in steps for s in any_of):
             problems.append(f"lane {name} drops {step} ({why}): refused. Every lane keeps the "
-                            f"irremovable minimum: {', '.join(MINIMUM)}")
+                            f"irremovable minimum: {', '.join(minimum)}")
     return problems
+
+
+def is_chore(name, lane):
+    """True for the chore lane and a team lane built from it."""
+    return name == CHORE or (lane or {}).get("from") == CHORE
+
+
+def lane_minimum(name, lane):
+    """The irremovable minimum of a lane: CHORE_MINIMUM for a chore lane, else MINIMUM."""
+    return CHORE_MINIMUM if is_chore(name, lane) else MINIMUM
+
+
+def chore_change(root, change):
+    """True when the change's lane is chore (or a team lane from it); False on any doubt."""
+    try:
+        known = lanes(root)[0]
+        name = change_lane(root, change, known) if change else None
+    except Exception:  # a broken lanes file is reported by gate-quality
+        return False
+    return bool(name) and is_chore(name, known.get(name))
 
 
 def lanes(root):
@@ -983,7 +1017,7 @@ def lane_command(root, args, change):
         return 1 if problems else 0
     if sub == "define":
         if not rest:
-            print("gh-quality: lane define NAME [from=bug|small|medium|large] key=value…")
+            print("gh-quality: lane define NAME [from=bug|small|medium|large|chore] key=value…")
             return 2
         problem = define_lane(root, rest[0], rest[1:])
         if problem:

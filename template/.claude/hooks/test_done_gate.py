@@ -158,6 +158,20 @@ class DoneGateTests(unittest.TestCase):
         self.edit("src/pay.py")
         self.assertIsNone(self.stop())
 
+    def test_in_a_chore_build_and_linter_config_need_a_test_run(self):
+        lanes = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gh", "lanes.ini")
+        with open(lanes, encoding="utf-8") as f:
+            self.write(".claude/gh/lanes.ini", f.read())
+        self.write(f"openspec/changes/{CH}/proposal.md", "## Lane\nchore - bump the linter\n")
+        for path in ("pyproject.toml", "ruff.toml", ".github/workflows/ci.yml"):
+            with self.subTest(path=path):
+                self.edit(path, "c1")
+                self.assertTrue(self.blocked(self.stop("c1")))
+                self.run_cmd("make -f .claude/gh/gh.mk gate-task", "c1")
+                self.assertIsNone(self.stop("c1"))
+        self.edit("README.md", "c1")
+        self.assertIsNone(self.stop("c1"))
+
     def test_parallel_agents_are_isolated(self):
         self.edit("src/a.py", "a1")
         self.edit("src/b.py", "a2")

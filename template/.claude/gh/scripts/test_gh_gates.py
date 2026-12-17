@@ -109,5 +109,56 @@ class GateChecksTest(unittest.TestCase):
         self.assertIn("test-output", out)
 
 
+
+GUARD_COMMANDS = """build:
+\t@echo build-output
+lint:
+\t@echo lint-output; $(if $(LINT_FAIL),exit 3)
+test-fast:
+\t@echo test-output $(GH_FILES)
+"""
+
+
+@unittest.skipIf(shutil.which("make") is None, "no make")
+class GateGuardTest(unittest.TestCase):
+    """gate-guard: the chore's checks, then the guard tests, into one log; the exit and the
+    flags are passed to tamper_check.py guard (PYTHON=echo prints that call)."""
+    setUp = GateChecksTest.setUp
+    tearDown = GateChecksTest.tearDown
+
+    def guard(self, *extra):
+        with open(os.path.join(self.root, ".claude", "gh", "commands.mk"), "w") as f:
+            f.write(GUARD_COMMANDS)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")}
+        p = subprocess.run(["make", "-f", ".claude/gh/gh.mk", "gate-guard", "CHANGE=x",
+                            "PYTHON=echo", *extra], cwd=self.root, env=env,
+                           capture_output=True, text=True, timeout=60)
+        with open(os.path.join(self.root, "docs", "build", "x", "guard.log")) as f:
+            return p.stdout + p.stderr, f.read()
+
+    def test_refactor_runs_only_the_guard_tests(self):
+        out, log = self.guard("GH_FILES=tests/a.py")
+        self.assertIn("test-output tests/a.py", log)
+        self.assertNotIn("build-output", log)
+        self.assertIn("--exit 0", out)
+        self.assertNotIn("--checks", out)
+        self.assertNotIn("--no-tests", out)
+
+    def test_chore_runs_the_checks_then_the_tests_and_keeps_a_failure(self):
+        out, log = self.guard("GUARD_CHECKS=build lint", "LINT_FAIL=1")
+        self.assertLess(log.index("build-output"), log.index("lint-output"))
+        self.assertLess(log.index("lint-output"), log.index("test-output"))
+        self.assertIn("gh: guard check lint failed", log)
+        self.assertNotIn("--exit 0", out)
+        self.assertIn("--checks build lint", out)
+
+    def test_docs_only_chore_runs_the_checks_without_tests(self):
+        out, log = self.guard("GUARD_CHECKS=build lint", "GUARD_TESTS=no")
+        self.assertIn("lint-output", log)
+        self.assertNotIn("test-output", log)
+        self.assertIn("--exit 0", out)
+        self.assertIn("--no-tests", out)
+
 if __name__ == "__main__":
     unittest.main()

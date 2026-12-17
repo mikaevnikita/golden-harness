@@ -7,7 +7,8 @@ disable-model-invocation: true
 
 Precondition: `.claude/phase` is `build:*`, the change's `plan.md` is accepted at the plan
 review (and at the contract and domain review, when the change has one), or the change is a
-bug lane change prepared by `/gh-fix`. Otherwise stop.
+bug lane change prepared by `/gh-fix`. A chore lane change is built by `/gh-chore` (no RED, no
+verify); it uses sections 1 and 2 only where that skill says. Otherwise stop.
 
 You are the **orchestrator**: subagents write; you switch stages, check results against the
 files, save their reports, keep `tasks.md` current and report to the owner in cards. Give each
@@ -328,4 +329,5 @@ commits on the change's branch happen only when the owner asks or at a gate; rel
 the branch into one commit anyway (`/gh-release`).
 The owner's next stop is acceptance (`/gh-release`): verify findings go to the automatic fix
 round (`/gh-fix` B), and the owner is asked earlier only when a fix would change something
-approved or 2 rounds did not fix it. Bug lane: what differs is in `/gh-fix` section A.
+approved or 2 rounds did not fix it. Bug lane: what differs is in `/gh-fix` section A; chore
+lane: `/gh-chore`.
