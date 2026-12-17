@@ -294,7 +294,8 @@ steps and when it fits. One `AskUserQuestion` call, two questions:
     `/gh-fix` instead;
   - no user-facing behaviour (a dependency, CI, a linter or its config, docs, a Docker
     image) → `chore`: on the owner's yes continue on this change with `.claude/skills/gh-chore/SKILL.md`
-    from its step 3 (no interview, no plan review; acceptance is the one stop);
+    from its step 3, keeping the `## Lane` line already written (no interview, no plan
+    review; acceptance is the one stop);
   - a small, low-risk feature or tweak → `small`, unless it touches money, access or personal
     data (then `medium`, and say why `small` does not fit);
   - new or changed behaviour in an existing system → `medium`;
@@ -363,16 +364,16 @@ are constraints, not text to copy). In the documents language:
   line each; a `web`, `mobile` or `desktop` one starts the change with UI E2E tests on),
   impact, `## Not needed`.
 - `acceptance.md` — **what the owner reads at the plan review**, for a reader who does not read specs:
-  10–20 criteria `AC-n`, numbered across the change and grouped under one heading per thing
+  criteria `AC-n`, numbered across the change and grouped under one heading per thing
   the user does ("Pay an invoice", "See the history"); each criterion one line and an example
   with real values. Under each, its checks `AC-n.k` in plain words as checkboxes: the normal
   case, the edge cases, the errors (what the user sees, what stays unchanged). Mark `[x]` the
   checks you recommend as mandatory (a planned test must prove each; the business edge cases
   the owner settled in the interview, money, access and data loss always), `[ ]` the rest;
   the owner changes the marks at the plan review. Close each criterion with one line "<N> more technical
-  checks for coverage, no decision needed" in the documents language. Fewer than 10 criteria
-  is fine for a small change; more than 20 means the change should be split (step 2 of
-  *Start*). Example:
+  checks for coverage, no decision needed" in the documents language. There is no limit on
+  the number of criteria; many criteria usually mean the change should be split: propose a
+  split to the owner (step 2 of *Start*). Example:
 
   ```
   ## Refund a payment

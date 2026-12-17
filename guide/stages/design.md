@@ -192,8 +192,10 @@ change `gh_quality.py record` writes the project defaults.
 `## Setup`). After the plan review the stage goes back to `design`
 (`gh_phase.py set design --reason "contract and domain review"`). An agent writes only the
 API contract (`api/…`) and the domain model and puts them in `contract-review.md`. On
-approval `Status: accepted by owner, <date>, contract review` goes in `plan.md` and build
-starts with `build:scaffold`. Rule 7 (contract first) holds.
+approval `Status: accepted by owner, <date>, contract review` goes in `plan.md`, `review.md`
+is assembled again (the edits made it older than its sources) and `gate-plan` reruns, then
+build starts with `build:scaffold`. `gh_phase.py` and the guard refuse `build:scaffold` while
+`contract-review.md` or its `Status` line is missing. Rule 7 (contract first) holds.
 
 ## Going back
 

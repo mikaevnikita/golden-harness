@@ -81,7 +81,7 @@ All steps are done by the main session, except where an agent is named.
    Game: a short GDD in `notes/gdd.md`. Both are shown at the plan review.
 7. **Write** (§4):
    - `proposal.md` with `## Ticket`, `## Lane`, `## Setup`, `## Components`, `## Not needed`.
-   - `acceptance.md`: 10–20 criteria `AC-n` grouped by what the user does, one line and an
+   - `acceptance.md`: criteria `AC-n` (no limit; many usually mean a split, proposed to you) grouped by what the user does, one line and an
      example each. Under each, its checks `AC-n.k`. `[x]` marks the mandatory ones. One line
      says how many technical checks the builder adds. `## Out of scope` lists what the change
      deliberately does not do, one line each, or `- none`.

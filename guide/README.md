@@ -83,8 +83,7 @@ No lane can drop the minimum: the plan review, acceptance, RED → GREEN (a refa
 guard tests green instead), gate-task, one review pass and the branch check (hard-coded in
 `gh_quality.py`). The chore lane keeps its own minimum: acceptance, the guard (the existing
 checks green before the change, the tests unchanged), gate-task, one review pass and the
-branch check. Older changes that name lanes S, Q, M or L still read as bug, small, medium
-and large.
+branch check. Changes started on an older version keep working.
 
 ## Going back
 

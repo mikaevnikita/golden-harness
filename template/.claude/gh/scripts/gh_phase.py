@@ -19,6 +19,10 @@ to the stage it came from. What may be named:
   `.claude/gh/suppressions.txt`;
 - spec: the change's delta specs (`specs/*`).
 A stage change closes an open unlock of the path guard (`gh_guard.py`).
+The move from design into `build:scaffold` of a change whose setup turned the contract and
+domain review on (`gh_quality.py get review.contract` prints yes) needs the change's
+`contract-review.md` and a `Status: accepted by owner, <date>, contract review` line in its
+`plan.md`: `set` refuses it, and the guard reverts it when a shell command writes it by hand.
 Every write of this script is appended to `.claude/phase-log` (JSON lines); the guard's check
 after a shell command accepts a stage change only when this log moved with it.
 """
@@ -54,6 +58,7 @@ AMEND_KINDS = {
     "spec": ["openspec/changes/{c}/specs/*"],
 }
 CHANGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+CONTRACT_STATUS = re.compile(r"^Status:\s*accepted by owner,.*\bcontract review\b", re.M | re.I)
 
 
 def rank(stage):
@@ -64,6 +69,29 @@ def is_backward(old, new):
     """A move from build, verify or release back into a stage that opens documents. Moves
     inside shape and design (a gate sent back) are the stages' own business."""
     return new in DOC_STAGES and bool(old) and rank(old) >= rank("build:") and rank(new) < rank(old)
+
+
+def contract_review_missing(root, change, old, new):
+    """Why the move from design into build:scaffold must wait for the contract and domain
+    review, or None: the change's setup turned it on, and `contract-review.md` or the owner's
+    `Status: accepted by owner, <date>, contract review` line in `plan.md` is missing."""
+    if new != "build:scaffold" or not old.startswith("design") or not CHANGE_NAME.match(change or ""):
+        return None
+    try:
+        import gh_quality  # the change's setup (proposal.md ## Setup) or its lane
+        if gh_quality.contract_review(root, change) != "yes":
+            return None
+    except Exception:  # an install without it, or a setup gate-plan reports
+        return None
+    folder = f"openspec/changes/{change}"
+    if not os.path.isfile(os.path.join(root, folder, "contract-review.md")):
+        return (f"the change has the contract and domain review, and {folder}/contract-review.md "
+                "is missing: write it, show it to the owner, then build.")
+    if not CONTRACT_STATUS.search(read_word(root, f"{folder}/plan.md")):
+        return (f"the change has the contract and domain review, and {folder}/plan.md has no "
+                "`Status: accepted by owner, <date>, contract review` line: the owner approves "
+                "contract-review.md first.")
+    return None
 
 
 def project_root():
@@ -171,6 +199,9 @@ def cmd_set(root, args):
         return fail("the amend window opens and closes only with `gh_phase.py amend ...` and "
                     "`gh_phase.py amend done`.")
     change = read_word(root, CHANGE_FILE)
+    waiting = contract_review_missing(root, change, old, new)
+    if waiting:
+        return fail(f"{old} → {new}: {waiting}")
     if is_backward(old, new):
         if not (args.reason or "").strip():
             return fail(f"{old} → {new} goes back to a stage that opens documents: the owner's "

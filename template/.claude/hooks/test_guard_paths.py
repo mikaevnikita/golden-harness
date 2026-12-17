@@ -801,6 +801,23 @@ class MainTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.read(".claude/phase"), "design\n")
 
+    def test_scaffold_by_hand_waits_for_the_contract_review(self):
+        self.write(".claude/phase", "design:plan\n")
+        self.write(".claude/change", CH + "\n")
+        self.write(f"{C}/proposal.md", "## Lane\n\nmedium - x\n\n## Setup\n\n| Key | Value | Why |\n"
+                   "|---|---|---|\n| review.contract | yes | a new public API |\n")
+        self.write(f"{C}/plan.md", "## Status\nStatus: accepted by owner, 2026-12-01, plan review\n")
+        res = self.run_bash("printf 'build:scaffold\\n' > .claude/phase")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("contract-review.md is missing", res.stderr)
+        self.assertEqual(self.read(".claude/phase"), "design:plan\n")
+        self.write(f"{C}/contract-review.md", "# Contract\n")
+        self.write(f"{C}/plan.md", "## Status\nStatus: accepted by owner, 2026-12-01, plan review\n"
+                   "Status: accepted by owner, 2026-12-02, contract review\n")
+        res = self.run_bash("printf 'build:scaffold\\n' > .claude/phase", tool_use_id="t2")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.read(".claude/phase"), "build:scaffold\n")
+
     def test_post_without_snapshot_passes(self):
         self.write(".claude/phase", "build:green\n")
         res = subprocess.run([sys.executable, "-I", self.script, "post"], check=False,

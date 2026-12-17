@@ -14,8 +14,8 @@ is PASS (or the owner accepted what remains; the chore lane has no verify, see b
 **Verify has not run** (not the chore lane; the stage is `verify` or a finished `build:*`, and there is no
 `docs/verify/<name>/round-N/`): never offer to skip it. Ask once with `AskUserQuestion`:
 "Full verify (Recommended)" — every approved checker and `gate-verify`, as `/gh-verify`
-describes; "Fast verify" — `make -f .claude/gh/gh.mk gate-trace` only (every scenario has a
-test), for an owner in a hurry. Then `printf 'verify\n' > .claude/phase`, do the
+describes; "Fast verify" — `make -f .claude/gh/gh.mk gate-verify-fast` only (every scenario
+has a test, and the planned tests ran and passed in the JUnit reports), for an owner in a hurry. Then `printf 'verify\n' > .claude/phase`, do the
 `/gh-verify` steps in the chosen form and, on PASS, continue here. Any other stage: stop and
 say which stage we are in.
 
@@ -146,7 +146,8 @@ review should items left from build (an owner who rejects one or leaves it: `rev
 outcome … rejected|wontfix`), **what the agent decided by itself**: `acceptance.md` →
 `## Assumed for you`, the rulings of the change (`notes/rulings.md`, one line
 each, the fixes of the automatic fix rounds among them) and the tamper rulings, so the owner
-can overturn any of them (before the card run `plan-checker` with the brief `rulings`, the
+can overturn any of them (when `python3 -I .claude/gh/scripts/gh_quality.py lane get
+plan_checker` prints `on`, before the card run `plan-checker` with the brief `rulings`, the
 change and the commit the build started from: every `ask` line becomes a decision waiting on
 the card, keep the ruling or overturn it, never a silent line in the list); the guard's unlocks during the change (`python3 -I
 .claude/gh/scripts/gh_guard.py status --short` for an open one, and the `unlock` lines of

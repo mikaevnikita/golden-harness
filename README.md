@@ -213,7 +213,7 @@ for chat, documents and commits, and optional [Plannotator](https://github.com/b
 <td valign="top">
 
 ### Acceptance in plain words
-You review 10–20 acceptance criteria with their checks in plain language and mark the ones
+You review the acceptance criteria with their checks in plain language and mark the ones
 that must have tests. Gates map every check to a scenario, a test-plan row and a test.
 
 </td>

@@ -201,17 +201,18 @@ model browsing the app as the test, or a tool that rewrites failing tests by its
   (diff coverage, incremental mutation, lint and types on changed files); old code is not
   made to meet the bar, and new modules follow the target layout in `openspec/architecture.md`.
 - Mutation testing runs **only on the domain**: incremental on changed domain files in
-  G-task, the full domain in verify. Coverage is measured per layer.
+  `gate-task`, the full domain in verify. Coverage is measured per layer.
 - Lint, type check and architecture checks with the approved tools are clean.
 - **Acceptance criteria and checks** (`acceptance.md`, written in shape, approved at the plan
-  review): 10–20 criteria
+  review): criteria
   `AC-n` in plain words, grouped by what the user does, one line and an example each. Under
   each criterion its checks `AC-n.k` (the normal case, the edge cases, the errors); the
   **mandatory** ones are marked (proposed in shape, the owner changes them at the plan review), and one line says how many technical checks the builder adds
   for coverage without the owner's decision. Every spec scenario names its criteria
   (`Criterion: AC-n`) and every criterion has a scenario (`trace_check.py criteria`).
   `## Out of scope` says what the change deliberately does not do, one line each, or `- none`
-  (required, the same check).
+  (required, the same check). There is no limit on the number of criteria; many criteria
+  usually mean the change should be split, which the agent proposes to the owner.
 - **The test plan is the contract for tests.** It is built from `acceptance.md`: one row per
   test, naming the check it proves (`AC-n.k`, or `tech` for a technical check) and its
   scenario, and the test that proves it (`<path>::<test name>`); every mandatory check has a
@@ -403,9 +404,7 @@ hand-written one. The `chore` lane (and a team lane `from = chore`) has its own 
 acceptance, the guard (the existing checks green before the change, the tests sealed),
 gate-task, one review pass and the branch check.
 
-Older changes keep working: the lane letters `S`, `Q`, `M`, `L` (in `## Lane` and in a team
-lane's `from`) read as `bug`, `small`, `medium`, `large`, and the status lines of earlier
-versions (`G1`, `G2`, `G2s`, `G4`) are still accepted.
+Changes started on an older version keep working: their lane and status lines still read.
 
 If a `bug` lane fix reveals a gap in the specs, the change moves to the `medium` lane (T15). If a
 `chore` turns out to change behaviour (a library's changed API, a test that would have to
@@ -505,7 +504,7 @@ checked the condition.
 | T4a | design → design:skeleton / design:plan | auto | `design.md` complete (first change: the stack chosen with the owner, rule 5); `openspec validate <change> --strict`; the contract lints. To `design:skeleton` while the skeleton is not checked green (none yet, or built ahead in `design` by `skeleton-builder`) |
 | T4s | design:skeleton → design:plan | auto | skeleton green: gh-selftest, lint, types, arch, test, gate-quality, gate-contract, gate-traces, gate-canary (every configured gate catches its canary; `gate-plan` checks that the last full run passed against the current `commands.mk`), `openspec validate --all --strict`; logs in `docs/build/skeleton/` |
 | T4b | design:plan → build:scaffold | **Plan review**: `review.md` (decisions waiting first, then what and why, criteria, scenarios, stack, how it is built, edge cases, checks and thresholds, tasks and waves, what the agent decided), looser-than-default values named | `make -f .claude/gh/gh.mk gate-plan` (with `trace_check.py review`); `plan-checker` ran once before it (unless the lane turns it off); `Status: accepted by owner, <date>, plan review` in `plan.md`; first change: `gh_quality.py record` writes the project defaults. The owner's comments: one agent updates the sources (back to `design` or `shape` through `gh_phase.py set`), gate-plan again, `review.md` again, a short "what I changed", then build; asked again only when the fix brings something new (a new library, a contract change) |
-| T4c | design:plan → design → build:scaffold | **Contract and domain review**, when chosen in the setup | after the plan review: `gh_phase.py set design --reason "contract and domain review"`; one agent writes only the contract (`api/…`) and the domain model and sums them up in `contract-review.md`; the contract lints; `Status: accepted by owner, <date>, contract review` in `plan.md`; then `build:scaffold` |
+| T4c | design:plan → design → build:scaffold | **Contract and domain review**, when chosen in the setup | after the plan review: `gh_phase.py set design --reason "contract and domain review"`; one agent writes only the contract (`api/…`) and the domain model and sums them up in `contract-review.md`; the contract lints; `Status: accepted by owner, <date>, contract review` in `plan.md` (the guard refuses `build:scaffold` without it or without `contract-review.md`); `review.md` assembled again and gate-plan rerun; then `build:scaffold` |
 | T5 | inside build:code | auto | scaffold once; RED: tests collect and fail on an assertion or the stub (refactor: `gate-guard`, the guard tests pass and are sealed); GREEN: gate-task green; waves: each wave merged in `build:merge`, then one gate-task on the merged result; `large` lane: the interim demo after the first task or wave |
 | T6 | build:code → build:review | auto | all tasks `[x]`, gate-task green (waves: the last wave merged); `reviewer` (+ `ui-reviewer`) and security (if approved) start together |
 | T7 | build:review → build:code | auto | review findings → tasks `R-n` and confirmed security findings → tasks `S-n`, in one fix round (one pass: the gates check the fixes, no second review; fintech/crypto pack: one `fix-check` of the `S-n` diff by `security-auditor`) |

@@ -15,7 +15,7 @@ flowchart TD
   M -.background.-> RD[release drafts, general-purpose]
   A --> GV[gate-verify, orchestrator]
   CA & CT & CP & CS & UI & GV & TR --> SUM[summary.md]
-  SUM --> PC[plan-checker brief rulings]
+  SUM --> PC[plan-checker brief rulings, if the lane has it]
   PC --> R{PASS?}
   R -- yes --> REL[T12: release]
   R -- no --> FIX["/gh-fix V-N-k: fix round, no stop"]
@@ -47,7 +47,8 @@ flowchart TD
 4. The orchestrator runs `make -f .claude/gh/gh.mk gate-verify` → `quality.log`.
 5. `summary.md`: findings `V-N-k` with evidence; `evidence_index.py` builds
    `evidence/index.md` for UI evidence.
-6. `plan-checker` with brief `rulings` runs before the card. Its "ask" lines become decisions.
+6. `plan-checker` with brief `rulings` runs before the card, only in a lane with
+   `plan_checker = on` (medium, large). Its "ask" lines become decisions.
 7. PASS → T12: the stage becomes `release`, a one-line card, next command `/gh-release`.
    FAIL → a short card, then the fix round runs at once (`/gh-fix V-N-…`), without a stop,
    at most 2 rounds.

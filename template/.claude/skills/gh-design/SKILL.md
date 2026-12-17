@@ -451,7 +451,10 @@ design --reason "contract and domain review"`. One agent finishes only the contr
 words, with the files linked, into `openspec/changes/<name>/contract-review.md`. The owner
 approves it or comments; comments are applied once, the same way. On approval,
 `printf 'design:plan\n' > .claude/phase` and add `Status: accepted by owner, <date>, contract
-review` to `## Status` of `plan.md`. The contract is written before any code on either side
+review` to `## Status` of `plan.md`. Its edits left review.md older than `design.md` and
+`plan.md`: assemble review.md again from the sources (it still holds no contract or domain
+model section) and rerun gate-plan. The contract is written before any code on either side
 (rule 7).
 
-Then `printf 'build:scaffold\n' > .claude/phase`; the next command is `/gh-build`.
+Then `printf 'build:scaffold\n' > .claude/phase` (refused while the contract review is on and
+`contract-review.md` or its `Status` line is missing); the next command is `/gh-build`.

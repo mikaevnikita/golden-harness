@@ -13,6 +13,8 @@ import gh_phase  # noqa: E402
 
 CH = "add-payments"
 C = f"openspec/changes/{CH}"
+CONTRACT_SETUP = ("## Why\nx\n\n## Lane\n\nmedium - new API\n\n## Setup\n\n| Key | Value | Why |\n"
+                  "|---|---|---|\n| review.contract | yes | a new public API |\n")
 
 
 class PhaseTests(unittest.TestCase):
@@ -76,6 +78,29 @@ class PhaseTests(unittest.TestCase):
         entries = gh_phase.log_entries(self.read(".claude/phase-log"))
         self.assertEqual([(e["from"], e["to"]) for e in entries],
                          [("build:green", "build:amend"), ("build:amend", "build:green")])
+
+    def test_scaffold_waits_for_the_contract_review_when_the_setup_chose_it(self):
+        self.write(".claude/phase", "design:plan\n")
+        self.write(f"{C}/plan.md", "# Plan\n\n## Status\nStatus: accepted by owner, 2026-12-01, plan review\n")
+        self.write(f"{C}/proposal.md", CONTRACT_SETUP)
+        code, _, err = self.run_cli("set", "build:scaffold")
+        self.assertEqual(code, 1)
+        self.assertIn("contract-review.md is missing", err)
+        self.write(f"{C}/contract-review.md", "# Contract\n")
+        code, _, err = self.run_cli("set", "build:scaffold")
+        self.assertEqual(code, 1)
+        self.assertIn("contract review` line", err)
+        self.assertEqual(self.read(".claude/phase"), "design:plan\n")
+        self.write(f"{C}/plan.md", "## Status\nStatus: accepted by owner, 2026-12-01, plan review\n"
+                   "Status: accepted by owner, 2026-12-02, contract review\n")
+        self.assertEqual(self.run_cli("set", "build:scaffold")[0], 0)
+        self.assertEqual(self.read(".claude/phase"), "build:scaffold\n")
+
+    def test_scaffold_needs_no_contract_review_when_the_setup_left_it_off(self):
+        self.write(".claude/phase", "design:plan\n")
+        self.write(f"{C}/proposal.md", CONTRACT_SETUP.replace("| review.contract | yes", "| review.contract | no"))
+        self.assertIsNone(gh_phase.contract_review_missing(self.root, CH, "design:plan", "build:scaffold"))
+        self.assertEqual(self.run_cli("set", "build:scaffold")[0], 0)
 
     def test_rulings_keep_their_numbering(self):
         self.write(f"{C}/notes/rulings.md", "R1: x\nR4: y")

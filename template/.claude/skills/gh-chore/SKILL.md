@@ -35,7 +35,8 @@ stopped. Anything else: stop and say which stage we are in.
 3. **The request.** Add `skip_specs: true` to the change's `.openspec.yaml` (a chore has no
    specs). Write `proposal.md`: `## Request` (the owner's words), `## What changes` (files,
    versions), `## Decided for you`, `## Lane` = `chore` (`python3 -I
-   .claude/gh/scripts/gh_quality.py lane set chore "<why>"`). **New dependencies** (rule 5):
+   .claude/gh/scripts/gh_quality.py lane set chore "<why>"`; skip it when `lane get` already
+   prints `chore`, as after `/gh-shape`). **New dependencies** (rule 5):
    a dependency or version the owner named in the request is their yes; any other new
    dependency (one the upgrade pulls in on purpose, a new tool) is asked with
    `AskUserQuestion` before it is added.

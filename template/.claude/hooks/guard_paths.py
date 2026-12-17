@@ -968,6 +968,12 @@ def check_shell_writes(root, snap, agent="", agent_id="", reasons=None):
                 or gh_phase.is_backward(old_phase, new_phase)):
             bad.append(gh_phase.PHASE_FILE)
             new_phase = old_phase
+        waiting = gh_phase.contract_review_missing(root, change, old_phase, new_phase)
+        if waiting and gh_phase.PHASE_FILE not in bad:
+            bad.append(gh_phase.PHASE_FILE)
+            if reasons is not None:
+                reasons[gh_phase.PHASE_FILE] = f"{old_phase} → {new_phase}: {waiting}"
+            new_phase = old_phase
     if gh_phase.AMEND_FILE in changed and not by_script:
         bad.append(gh_phase.AMEND_FILE)
     if UNLOCK_FILE in changed and guard_log_size(root) == snap.get("guard_log", 0):

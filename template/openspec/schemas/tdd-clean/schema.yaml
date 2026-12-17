@@ -31,7 +31,7 @@ artifacts:
     template: acceptance.md
     instruction: |
       Write in the documents language, for a person who does not read specs: no technology,
-      no scenario IDs. 10–20 criteria `AC-n`, numbered across the change and grouped under one
+      no scenario IDs. Criteria `AC-n`, numbered across the change and grouped under one
       `## <heading>` per thing the user does. Each criterion is one line with an example of
       real values ("Example: invoice 100.00, payment 100.00 → paid, nothing due").
       Under each criterion, the checks in plain words, `AC-n.k`, as checkboxes: the normal

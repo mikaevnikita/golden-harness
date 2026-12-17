@@ -122,7 +122,7 @@ smart contract the commands on a local fork or testnet.
   of `plan.md`; acceptance: `docs/release/<change>/pr.md`, the only one in the `chore` lane). Acceptance also names the approved
   commit (`release_clean.py approve`: `..., acceptance, commit <sha>`); the push goes only
   while HEAD still carries that code (`release_clean.py approved`), else a new acceptance.
-  Status lines of older changes that name `G1`, `G2`, `G2s` or `G4` still read.
+  Status lines of changes started on an older version keep working.
 - Switch the stage through `python3 -I .claude/gh/scripts/gh_phase.py set <stage>` (or the
   shell, `printf '<stage>\n' > .claude/phase`, for a forward move) and name the next command in
   one line.

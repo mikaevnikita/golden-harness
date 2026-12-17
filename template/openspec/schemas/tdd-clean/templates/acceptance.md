@@ -1,5 +1,5 @@
 <!-- Acceptance criteria in plain words, for the person who approves the change at the plan review.
-10–20 criteria, grouped by what the user does. Each criterion: one line and an example with
+Criteria grouped by what the user does (no limit; many usually mean the change should be split). Each criterion: one line and an example with
 real values. Under it, the checks in plain words — the normal case, the edge cases, the errors.
 [x] = mandatory: a planned test proves it (gate-plan); [ ] = left to the builder. The agent
 proposes the marks; the owner changes them at the plan review. Each spec scenario names its criterion

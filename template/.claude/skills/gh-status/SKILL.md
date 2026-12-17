@@ -21,8 +21,8 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
 2. Planning artifacts: `openspec status --change <name> --json` → which are done; which owner
    stops are passed (`Status: accepted by owner, <date>, plan review` in `plan.md`, in
    `test-plan.md` in the bug lane; `contract review` in `plan.md` when the change has one;
-   the chore lane has no plan review, only acceptance in `pr.md`;
-   older changes may say `G2` or `G2s`); the criteria and mandatory checks
+   the chore lane has no plan review, only acceptance in `pr.md`; a change started on an
+   older version keeps working); the criteria and mandatory checks
    (`trace_check.py criteria --change <name>` prints the counts).
 3. Tasks: done / total, the next unchecked task; `R-n`, `S-n`, `FIX-n` still open; the
    number of rulings in `notes/rulings.md`.
