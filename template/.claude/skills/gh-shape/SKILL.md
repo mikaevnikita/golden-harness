@@ -59,6 +59,12 @@ components the change touches (`.claude/gh/PROJECT.md` → *Components*) and **r
 that kind (section 2). What they already
 answer is not asked: state it with where you saw it.
 
+**Existing code is read goal-blind first.** When the change touches code that already exists
+(an adopted repository, or modules a change extends), an `Explore` subagent gets only the
+paths of that code, never the task or the change's goal, and describes what it does now:
+behaviour, rules, limits, errors. It reports what is there, not what the goal expects. Then
+read that description against the task.
+
 **Read the method before the first question.** With the Read tool, read in full (again after
 a compaction), from `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/`:
 `grill-with-docs/SKILL.md` (it only joins the two below), `grilling/SKILL.md` (the interview:

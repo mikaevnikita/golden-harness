@@ -52,7 +52,9 @@ All steps are done by the main session, except where an agent is named.
    works a design tree whose roots are the business entities and their lifecycles, in rounds:
    each round is the questions whose premises are decided, sent as `AskUserQuestion` calls of
    up to 4 with a recommendation each (instead of `grilling`'s numbered list); follow-ups wait
-   for the next call. Facts are looked up, not asked. It asks the business edge cases of each
+   for the next call. Facts are looked up, not asked. Existing code the change touches is first
+   described by an `Explore` subagent that is given only its paths, not the goal, so it reports
+   what is there rather than what the goal expects. It asks the business edge cases of each
    requirement. After each round it writes question, answer, decision and `Open:` to
    `notes/interview.md`. Other notes go to `notes/task.md`, `notes/for-design.md` and
    `notes/adr-drafts.md`; settled terms go to `openspec/glossary.md` at once.

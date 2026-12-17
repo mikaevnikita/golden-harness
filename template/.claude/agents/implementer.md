@@ -68,6 +68,10 @@ the suite after each step.
 4. Unclear → `NEEDS_CONTEXT` with the question, before changing anything.
 No "you're absolutely right", no thanks: state what you checked and what you changed.
 
+**Same defect elsewhere.** After fixing a defect (a finding, or a bug a gate or test showed),
+look for the same pattern in the rest of your task's files and fix it there too. A copy outside
+your task's files or scope is a finding for the orchestrator in your report, not a fix.
+
 Done means: the task's tests pass `[GREEN]`; the code is cleaned up `[REFACTOR]` with the suite
 still green; `make -f .claude/gh/gh.mk gate-task` passes. Save the gate output to
 `docs/build/<change>/gate-task-<task>.log`.
