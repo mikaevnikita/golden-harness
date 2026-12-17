@@ -1,8 +1,11 @@
-# Other commands: `/gh-explain`, `/gh-status`, `/gh-remove`
+# Other commands: `/gh-explain`, `/gh-tour`, `/gh-status`, `/gh-remove`
 
 These run at any stage and have no owner gate.
-Sources: `template/.claude/skills/gh-explain/SKILL.md`, `template/.claude/skills/gh-status/SKILL.md`,
-`template/.claude/skills/gh-remove/SKILL.md`.
+Sources: `template/.claude/skills/gh-explain/SKILL.md`, `template/.claude/skills/gh-tour/SKILL.md`,
+`template/.claude/skills/gh-status/SKILL.md`, `template/.claude/skills/gh-remove/SKILL.md`.
+
+`/gh-explain <question>` answers one question in depth; `/gh-tour <what to tour>` gives an
+overview of the project, a component or an area. Each points to the other.
 
 ## `/gh-explain [question]`
 
@@ -30,6 +33,43 @@ flowchart LR
 - **Writes:** only `docs/explain/`, for answers over about 30 lines
   (`docs/explain/<date>-<slug>.md`). Read-only otherwise.
 - **Owner sees:** the answer, then one question: go deeper, or re-pitch when it did not land.
+  "The whole system at a glance" is a tour: the skill suggests `/gh-tour`.
+
+## `/gh-tour [what to tour]`
+
+```mermaid
+flowchart LR
+  A[argument: component, area, or none] --> Q[one AskUserQuestion: reader; scope when none or ambiguous]
+  Q --> P{earlier tour of this scope?}
+  P -- yes --> D["git diff --stat sha: changed components only"]
+  P -- no --> R
+  D --> R[one research agent per component, in parallel; notes in docs/explain/tour-slug/]
+  R --> W[main session writes docs/explain/date-tour-slug.md]
+  W --> C[short card with the path]
+```
+
+- **Input:** what to tour (`/gh-tour payments`, `/gh-tour web`); none = the whole project,
+  confirmed in the one question.
+- **Asks once:** the reader — a new developer, a reviewer, or the owner without code depth —
+  and, when the argument is empty or has two readings, the scope.
+- **Research:** one `general-purpose` agent per component or area (model: `gh_models.py get
+  explore-model`; not `Explore`, which cannot write a file), in parallel. Each reads the specs,
+  `openspec/architecture.md`, the ADRs and the glossary before the code, writes its notes
+  (entry points, the layers of the component's profile, dependencies, 3–5 business flows with
+  `file:line`, terms, where to change what, pitfalls) to `docs/explain/tour-<slug>/<component>.md`,
+  and hands back at most 15 lines.
+- **Writes:** `docs/explain/<date>-tour-<slug>.md`, in the documents language: header with the
+  commit and the components; in short; a Mermaid layer map; a reading order from the domain
+  outward; each flow as steps with `file:line`; terms; where to change X; pitfalls and what was
+  found on the way; `/gh-explain` questions for depth.
+- **Freshness:** run again on the same scope, it reads the previous tour's commit and
+  researches only the components with changes since (`git diff --stat <sha>`, plus new
+  untracked files); the rest keep their notes. The previous file is replaced.
+- **Never:** an index, a hook, a background process, or a file outside `docs/explain/`
+  (excluded from the product: `.git/info/exclude`, `product_traces.py`, `tamper_check.py`,
+  `release_clean.py`; the path guard allows it in every stage). The stage does not change.
+- **Owner sees:** a short card: the path, scope, reader, commit, the three things to know
+  first. The method is adapted from Understand Anything (`guide/borrowed.md`).
 
 ## `/gh-status [cancel]`
 

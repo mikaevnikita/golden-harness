@@ -306,7 +306,8 @@ stage.
 | `/gh-build [task]` | `build:*` | TDD code → review (+ `ui-reviewer` when a UI component changed) ∥ security (if approved), one fix round for both → autotests ∥ load tests (if approved) ∥ security tests (the owner's yes), then straight into verify | machine gates |
 | `/gh-verify` | `verify` | check-acceptance ∥ check-autotests ∥ check-perf (+ `ui-reviewer` on the E2E evidence when a UI component changed), report in `docs/verify/<change>/round-N/`; the release drafts in `docs/release/<change>/drafts/` meanwhile | PASS, or G3 on findings |
 | `/gh-release` | `release` | README/CHANGELOG, living docs (from the drafts when verify left them), gate-release, "Try it", a short PR text, the branch squashed into one commit; `openspec archive` in place after G4 | G4 |
-| `/gh-explain [question]` | any | a plain-language explanation of how something in the repository works, read-only; long ones in `docs/explain/` | — |
+| `/gh-explain [question]` | any | a plain-language answer to one question about how something in the repository works, read-only; long ones in `docs/explain/` | — |
+| `/gh-tour [what to tour]` | any | a guided tour of the project, a component or an area for a chosen reader: layer map, reading order, main flows with `file:line`, where to change what; read-only, one file in `docs/explain/`, refreshed on the next run for what changed since its commit | — |
 | `/gh-status` | any | one screen: stage, change, lane, progress, next step | — |
 | `/gh-remove [--purge]` | any | takes the workflow out of the repository after a card and the owner's yes; code, `openspec/` and the root `CLAUDE.md` stay | — |
 | `/gh-fix [bug \| slow thing \| finding IDs]` | idle → lane S, or verify → build | a bugfix or perf change (lane S, stages from the project defaults; perf: measure first, a guard test, before/after at G4), an investigation only (a report, no change), or a fix round after verify | G2s / G3 |

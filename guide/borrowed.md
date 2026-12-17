@@ -228,7 +228,8 @@ step 3; *Approved stack* row in `PROJECT.md`).
 
 These projects gave text or ideas. Nothing of them is in `vendor/`. `THIRD_PARTY.md` names
 them. A source comment is at the end of `agents/test-writer.md`, `agents/implementer.md` and
-`agents/plan-checker.md` only; the skills, the output style and `agents/reviewer.md` have none.
+`agents/plan-checker.md`, and `skills/gh-tour` names its source in its text; the other skills,
+the output style and `agents/reviewer.md` have none.
 
 | Source | What we adapted | Where | Licence |
 |---|---|---|---|
@@ -238,6 +239,7 @@ them. A source comment is at the end of `agents/test-writer.md`, `agents/impleme
 | red-green-mode | rule ideas only: compare assertion strength, seal tests at the end of RED, read failing test ids from the RED log | `gh/scripts/tamper_check.py` | MIT |
 | addyosmani/agent-skills | rule ideas only, own words: a dependency upgrade read against its changelog and lock-file diff, one upgrade per task, defects of the base listed apart from the change's findings, the reviewer's *Structure* check (`code-review-and-quality`); a required out-of-scope list at G1 (`interview-me`); idempotency keys from the operation, body hash, in-flight duplicates, key retention (`api-and-interface-design`); the `backend/schema-migrations` pack (`deprecation-and-migration`); at least 3 runs, a gain only beyond the noise, *Tried and dropped*, cache and pool rules (`performance-optimization`); security-baseline rules 9–11 (`security-and-hardening`) and 12; gate canaries: a gate's real command run against a known violation and a clean control (`constraint-driven-development`); commit `57d90c8` | `agents/reviewer.md`, `agents/ui-reviewer.md`, `agents/planner.md`, `agents/check-perf.md`, `gh/scripts/review_check.py`, `gh/scripts/trace_check.py`, `skills/gh-shape`, `skills/gh-fix`, `gh/skeleton.md`, `gh/adopt.md`, `gh/scripts/gate_canary.py`, the `acceptance.md` template, `gh/rules/backend/{http-api,schema-migrations,db-concurrency,queues-workers}.md`, `gh/rules/common/{external-integrations,security-baseline}.md`, `gh/rules/domain/fintech/payments.md` | MIT |
 | nextlevelbuilder/ui-ux-pro-max-skill (commit `2fb3173`) | rule ideas only, own words, checked against WCAG 2.2: one icon set, vector icons, no emoji as icons, one style and stroke, icon tokens, official brand logos, 3:1 icons and borders in every theme, state parity, measured scrims, no layout shift on state. Its taste rules (palettes, styles) and the rules that conflict with our packs (smooth scroll, motion timing, 100 ms input latency, virtualising from 50 items, fixed breakpoints, touch targets) are left out | `gh/rules/web/visual-consistency.md`, `agents/ui-reviewer.md` | MIT |
+| Understand Anything (KnowifyLab/Understand-Anything, commit `87c1ae9`; © Yuxiang Lin and Infinite Universe, Inc.) | method only, our own text: a tour in dependency order from the domain outward, the layer map, business flows traced step by step through the code, a level per reader, the commit recorded and only changed parts refreshed | `skills/gh-tour` (the skill names the source) | MIT |
 
 ## Left out and why
 
@@ -253,6 +255,7 @@ them. A source comment is at the end of `agents/test-writer.md`, `agents/impleme
 | OWASP plugins as plugins (agents, frontmatter tool grants) | the kits read skills and plays as a method | `owasp/NOTICE.md` |
 | `securability-engineering` (code generation) and its play | the workflow writes code with its own agents | `security-kits.md`, *At design time* |
 | Karpathy as a plugin | its four rules are already rules 1–4 of `WORKFLOW.md` | `karpathy/NOTICE.md` |
+| Understand Anything as a plugin: its knowledge graph and `.ua/` index, the dashboard, hooks, the LLM pipeline on every commit | hooks that start a costly rebuild without asking (SessionStart, after each commit); hundreds of thousands of tokens per build; `.ua/` written into the repository and meant to be committed; Node, pnpm and a viewer fetched from the network at run time. `/gh-tour` takes the method only: no index, no hook, no background process, one file in `docs/explain/` | `skills/gh-tour` |
 | `agamm/claude-code-owasp` | candidate for `web-api`; not vetted and vendored yet | `security-kits.md`, *Candidates not vendored* |
 | `rico2035/security-skills` | compliance checklists; community, vet carefully first | `security-kits.md`, *Candidates not vendored* |
 

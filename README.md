@@ -61,7 +61,8 @@ cd your-repo && claude
 > /gh-shape          describe the task; the first run also sets OpenSpec up
 ```
 
-From there, `/gh-status` always tells you what comes next. To take it out: `/gh-remove` in the
+From there, `/gh-status` always tells you what comes next. New to an existing codebase?
+`/gh-tour` gives a guided tour of it first (read-only, any stage). To take it out: `/gh-remove` in the
 repository, `golden-harness uninstall` on the machine.
 
 ## How it works
@@ -231,7 +232,8 @@ The path guard keeps each agent to its own task, even through the shell.
 
 Also included: contract-first APIs (`api/openapi.yaml`), clean architecture and the Karpathy
 principles as rules, feature flag and observability packs, a perf lane that measures before it
-fixes (`EXPLAIN ANALYZE`, N+1), `/gh-explain` for plain-language answers about your code, and
+fixes (`EXPLAIN ANALYZE`, N+1), `/gh-explain` for plain-language answers about your code, `/gh-tour` for a guided tour of a
+project or a component (a layer map, a reading order, the main flows with `file:line`), and
 one-command update and removal.
 
 ## How it compares
@@ -475,6 +477,7 @@ golden-harness is built on the work of others, each kept under its own licence:
 - [Trail of Bits skills](https://github.com/trailofbits/skills): security audit and the fp-check method (vendored, CC-BY-SA-4.0).
 - [OWASP Secure Agent Playbook](https://github.com/OWASP/secure-agent-playbook): security kits (vendored, CC-BY-4.0; bundled data under its own licences).
 - [obra/superpowers](https://github.com/obra/superpowers) and [Probity](https://github.com/nizos/probity): techniques adapted with attribution ([THIRD_PARTY.md](template/.claude/THIRD_PARTY.md)).
+- [Understand Anything](https://github.com/KnowifyLab/Understand-Anything): the method of the `/gh-tour` project tour, adapted, not vendored (MIT).
 
 ## License
 

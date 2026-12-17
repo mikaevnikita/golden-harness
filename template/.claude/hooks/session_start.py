@@ -162,7 +162,7 @@ def summary():
                      "files in .claude/amend.")
     if phase == "init":
         lines.append("Workflow not set up yet: run /gh-shape to describe the first change "
-                     "(it sets OpenSpec up first).")
+                     "(it sets OpenSpec up first); /gh-tour gives a guided tour of existing code.")
     if not change:
         lines.append("Active change: none.")
         return lines

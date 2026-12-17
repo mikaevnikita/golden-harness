@@ -1,7 +1,7 @@
 ---
 name: gh-explain
-description: Explain to the owner, in plain words (a little context first, then Simplified Technical English in the glossary's words), how something in this repository works - a feature, a request's path, a decision, a module, the whole system, or what the current change does. Researches the code, the specs, the ADRs and the design first; every claim points to a file. Read-only, any stage. Re-pitches when an explanation did not land. Takes the question as free text.
-argument-hint: "[what you want to understand, in any words]"
+description: Explain to the owner, in plain words (a little context first, then Simplified Technical English in the glossary's words), how something in this repository works - a feature, a request's path, a decision, a module, the whole system, or what the current change does. Researches the code, the specs, the ADRs and the design first; every claim points to a file. Read-only, any stage. Re-pitches when an explanation did not land. Takes the question as free text; for an overview of the project or a component use /gh-tour.
+argument-hint: "[the question: what you want to understand, in any words]"
 disable-model-invocation: true
 ---
 
@@ -9,10 +9,15 @@ Read-only: change no code, no spec, no stage file. The only thing you may write 
 explanation file in `docs/explain/`. Answer in the chat language (`[owner]` in
 `.claude/gh/defaults.ini`), for a person who owns the product and may not read the code.
 
+`/gh-explain <question>` answers one question in depth. For an overview of the whole project,
+a component or an area (a map of the layers, a reading order, the main flows), suggest
+`/gh-tour <what to tour>` instead.
+
 ## 1. The question
 
-- `$ARGUMENTS` is the question. Without it, ask with `AskUserQuestion` "What do you want to
-  understand?" — options from the repository: the whole system at a glance; the active change
+- `$ARGUMENTS` is the question (`/gh-explain how is a refund checked`). Without it, ask with
+  `AskUserQuestion` "What do you want to understand?" — options from the repository: the
+  whole system at a glance (that is a tour: say so and suggest `/gh-tour`); the active change
   (`.claude/change`) and what it does; the path of the main request through the code; how
   something the owner touched recently works. The owner types anything else under Other.
 - A question with two readings ("how do payments work" — the business rules or the code

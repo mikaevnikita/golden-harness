@@ -38,8 +38,8 @@ Claude Code reads models from its own files, so `apply` writes them there:
   over the owner's `~/.claude/settings.json` (also its `modelSettings`); only the
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable wins over it, and the summary names it when it
   is set.
-The built-in Explore agent (/gh-explain) has no file: the skill passes `get explore` as the
-Agent tool's `model`.
+The built-in Explore agent (/gh-explain) and the research agents of /gh-tour have no file: the
+skills pass `get explore-model` as the Agent tool's `model`.
 
 Commands (paths relative to --root, default the current directory):
 
@@ -69,7 +69,7 @@ import gh_quality  # noqa: E402  (same folder; reads defaults.ini and the enable
 MODELS = ["haiku", "sonnet", "opus", "fable"]  # weakest to strongest
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 AGENTS_DIR = ".claude/agents"
-# Steps in pipeline order. `explore` = the built-in Explore agent of /gh-explain; the rest are
+# Steps in pipeline order. `explore` = the Explore agent of /gh-explain (and /gh-tour); the rest are
 # files in .claude/agents/.
 STEPS = ["plan-checker", "skeleton-builder", "planner", "domain-scaffolder", "test-writer", "implementer",
          "reviewer", "ui-reviewer", "security-auditor", "autotest-writer", "loadtest-writer",

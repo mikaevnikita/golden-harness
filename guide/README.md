@@ -41,7 +41,7 @@ flowchart LR
   [verify](stages/verify.md) ·
   [release](stages/release.md) ·
   [fix (lane S and fix rounds)](stages/fix.md) ·
-  [explain, status, remove](stages/other-commands.md)
+  [explain, tour, status, remove](stages/other-commands.md)
 - [agents.md](agents.md): the 15 subagents, what each reads and writes, and their model and
   window keys.
 - [gates.md](gates.md): every machine gate, its typical red causes and what to do.

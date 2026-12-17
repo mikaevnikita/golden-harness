@@ -108,6 +108,7 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("built-in defaults (recorded after the first G2)", out)
         self.assertIn("Skeleton: not built yet", out)
         self.assertIn("Workflow not set up yet: run /gh-shape", out)
+        self.assertIn("/gh-tour gives a guided tour of existing code", out)
 
     def test_skeleton_is_built_once_code_paths_are_set(self):
         self.write(".claude/gh/paths.ini", "[paths]\ncode = src/*  ; x\n")

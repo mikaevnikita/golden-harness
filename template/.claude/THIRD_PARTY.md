@@ -2,9 +2,10 @@
 
 Parts of the workflow's agent and skill prompts are adapted (rewritten, shortened, merged with
 our rules) from the projects below. Where an agent adapts a method, it names the source; `guide/borrowed.md` in the golden-harness repository lists every place.
-These three are under the MIT License; their notices follow. Four more MIT projects gave rule
-or method ideas only (fakegreen, red-green-mode, addyosmani/agent-skills, ui-ux-pro-max-skill): re-implemented or written in
-our own words without copying, so no notice is needed. The vendored copies are
+These three are under the MIT License; their notices follow. Five more MIT projects gave rule
+or method ideas only (fakegreen, red-green-mode, addyosmani/agent-skills, ui-ux-pro-max-skill,
+Understand Anything): re-implemented or written in our own words without copying, so no notice
+is needed. The vendored copies are
 listed after the notices.
 
 | Source | What we adapted | Where |
@@ -16,6 +17,7 @@ listed after the notices.
 | red-green-mode — https://github.com/hidevinliu/red-green-mode (MIT) | rule ideas only, re-implemented: comparing assertion strength, sealing tests at the end of RED, reading failing test ids from the RED log | `gh/scripts/tamper_check.py` |
 | addyosmani/agent-skills — https://github.com/addyosmani/agent-skills (MIT) | rule ideas only, in our own words: checking a dependency upgrade against its changelog and lock-file diff, one upgrade at a time, and keeping defects of the base apart from the change's findings (`code-review-and-quality`); a required "out of scope" list in what the owner approves (`interview-me`); the reviewer's structure check (`code-review-and-quality`); idempotency keys from the operation, body hash, in-flight duplicates and key retention (`api-and-interface-design`); expand/contract migrations, batched backfills, online indexes, a tested rollback (`deprecation-and-migration`); at least 3 runs, a gain only beyond the noise, a list of dropped attempts, cache keys with the viewer, stampede, pool size per instance count (`performance-optimization`); deletion by a computed path, trust by author, rotate a leaked secret first (`security-and-hardening`); a scanner that exits 0 on findings and gate canaries — a gate's real command run against a known violation and a clean control (`constraint-driven-development`) | `agents/reviewer.md`, `agents/ui-reviewer.md`, `agents/planner.md`, `agents/check-perf.md`, `gh/scripts/review_check.py`, `gh/scripts/trace_check.py`, `skills/gh-shape`, `skills/gh-fix`, `gh/skeleton.md`, `gh/adopt.md`, `gh/scripts/gate_canary.py`, `gh/rules/backend/http-api.md`, `gh/rules/backend/schema-migrations.md`, `gh/rules/backend/db-concurrency.md`, `gh/rules/backend/queues-workers.md`, `gh/rules/common/external-integrations.md`, `gh/rules/common/security-baseline.md`, `gh/rules/domain/fintech/payments.md`, `openspec/schemas/tdd-clean/templates/acceptance.md` |
 | ui-ux-pro-max-skill — https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (MIT), commit `2fb3173ce9dced5df78755fd71c1bbee421c6701` | rule ideas only, in our own words, checked against WCAG 2.2: one icon set, vector icons and no emoji, one style and stroke, icon tokens, official brand logos, 3:1 icons and borders, dividers and state parity in every theme, measured scrims, states without layout shift | `gh/rules/web/visual-consistency.md`, `agents/ui-reviewer.md` |
+| Understand Anything — https://github.com/KnowifyLab/Understand-Anything, commit `87c1ae9` (MIT, © Yuxiang Lin and Infinite Universe, Inc.) | method only, adapted, not vendored, no text or code copied: a project tour in dependency order, the layer map, business flows traced through the code, a level per reader, refreshing only what changed since the recorded commit; its plugin, graph, hooks and dashboard are not used | `skills/gh-tour` |
 
 ## Vendored copies
 
