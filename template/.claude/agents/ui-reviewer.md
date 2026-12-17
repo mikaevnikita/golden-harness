@@ -30,7 +30,13 @@ read the frames and variables through it).
 4. **UI packs.** Run the axe check (or the platform's accessibility audit) on each screen and
    state; check keyboard or switch navigation and focus order, labels, contrast, touch target
    sizes, error messages next to their fields, the states from `.claude/gh/rules/web/ui-states.md`,
-   and the platform guidelines for mobile and desktop.
+   and the platform guidelines for mobile and desktop. When `web/visual-consistency` is
+   enabled: icons of one set (or the platform pair `design.md` names), vector, one style per
+   level, no emoji as icons, official brand logos; icons, borders, dividers and focus rings at
+   3:1 against their surface in every theme (pick the colours from the screenshot or the
+   computed style); every state differs from rest in both themes and disabled reads as
+   disabled; scrim contrast on the busiest screen behind it; for each control type the
+   bounding boxes at rest, hover, pressed and focus are equal (no layout shift).
 5. **Tests.** Every screen and state of the plan has its visual baseline and a11y check; a
    baseline that records a screen which does not match the prototype is a must-fix for
    `test-writer`.

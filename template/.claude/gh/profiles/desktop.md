@@ -129,4 +129,6 @@ applies and is true:
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
 `desktop/os-conventions`, `desktop/packaging-signing`, `desktop/ipc-security` (web-tech shells
-or any IPC), `desktop/runtime-health`, `web/ui-states`, and `mobile/secure-storage` when it stores secrets.
+or any IPC), `desktop/runtime-health`, `web/ui-states`, `web/visual-consistency`
+(platform-neutral: icons, contrast, themes and states, checked by `ui-reviewer` on the app's
+screenshots), and `mobile/secure-storage` when it stores secrets.

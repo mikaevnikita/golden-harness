@@ -165,5 +165,8 @@ applies and is true:
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`,
 `mobile/platform-guidelines`, `mobile/offline-sync`, `mobile/secure-storage`,
-`mobile/store-policies`, `mobile/security`, `mobile/runtime-health`, and from web: `web/ui-states`, `web/forms` (when
-there are forms).
+`mobile/store-policies`, `mobile/security`, `mobile/runtime-health`, and from web:
+`web/ui-states`, `web/visual-consistency` (platform-neutral: icons, contrast, themes and states;
+`ui-reviewer` checks it on the simulator screenshots; one system icon set per platform, e.g. SF
+Symbols and Material Symbols, when `design.md` names the pair), `web/forms` (when there are
+forms).

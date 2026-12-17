@@ -192,5 +192,5 @@ applies and is true:
 
 ## Default rule packs
 `common/observability`, `common/feature-flags`, `common/security-baseline`, `web/a11y`,
-`web/web-security`, `web/performance`, `web/ui-states`, `web/runtime-health`, `web/forms`
-(when there are forms).
+`web/web-security`, `web/performance`, `web/ui-states`, `web/visual-consistency`,
+`web/runtime-health`, `web/forms` (when there are forms).

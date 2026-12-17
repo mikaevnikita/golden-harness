@@ -30,9 +30,9 @@ path, profile, rule packs); the first `/gh-shape` detects them or asks.
 |---|---|---|
 | `backend` | HTTP services with a database | common/*, backend/http-api, backend/db-concurrency |
 | `worker` | queue consumers, schedulers, batch jobs | common/*, common/external-integrations, backend/queues-workers, backend/db-concurrency |
-| `web` | browser apps (SPA, SSR) | common/*, web/a11y, web/web-security, web/performance, web/ui-states, web/runtime-health, web/forms |
-| `mobile` | iOS, Android, cross-platform apps | common/*, mobile/*, web/ui-states, web/forms |
-| `desktop` | Electron, Tauri, native desktop apps | common/*, desktop/*, web/ui-states |
+| `web` | browser apps (SPA, SSR) | common/*, web/a11y, web/web-security, web/performance, web/ui-states, web/visual-consistency, web/runtime-health, web/forms |
+| `mobile` | iOS, Android, cross-platform apps | common/*, mobile/*, web/ui-states, web/visual-consistency, web/forms |
+| `desktop` | Electron, Tauri, native desktop apps | common/*, desktop/*, web/ui-states, web/visual-consistency |
 | `game` | Unity, Godot, Unreal, web games | common/observability, common/security-baseline, game/* |
 | `smart-contract` | EVM and other on-chain programs | common/security-baseline, smart-contract/*, domain/crypto/chain-amounts, addresses, key-management |
 

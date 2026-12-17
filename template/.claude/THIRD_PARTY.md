@@ -2,8 +2,8 @@
 
 Parts of the workflow's agent and skill prompts are adapted (rewritten, shortened, merged with
 our rules) from the projects below. Where an agent adapts a method, it names the source; `guide/borrowed.md` in the golden-harness repository lists every place.
-These three are under the MIT License; their notices follow. Three more MIT projects gave rule
-ideas only (fakegreen, red-green-mode, addyosmani/agent-skills): re-implemented or written in
+These three are under the MIT License; their notices follow. Four more MIT projects gave rule
+ideas only (fakegreen, red-green-mode, addyosmani/agent-skills, ui-ux-pro-max-skill): re-implemented or written in
 our own words without copying, so no notice is needed. The vendored copies are
 listed after the notices.
 
@@ -15,6 +15,7 @@ listed after the notices.
 | fakegreen — https://github.com/fitzyracing1/fakegreen (MIT) | rule ideas only, re-implemented, no text or code copied: the rule names `assertion-weakened`, `test-env-special-case`, `error-swallowed`, `typecheck-weakened`, `ci-failure-ignored` and the high / low severity split | `gh/scripts/tamper_check.py` |
 | red-green-mode — https://github.com/hidevinliu/red-green-mode (MIT) | rule ideas only, re-implemented: comparing assertion strength, sealing tests at the end of RED, reading failing test ids from the RED log | `gh/scripts/tamper_check.py` |
 | addyosmani/agent-skills — https://github.com/addyosmani/agent-skills (MIT) | rule ideas only, in our own words: checking a dependency upgrade against its changelog and lock-file diff, one upgrade at a time, and keeping defects of the base apart from the change's findings (`code-review-and-quality`); a required "out of scope" list in what the owner approves (`interview-me`) | `agents/reviewer.md`, `agents/ui-reviewer.md`, `agents/planner.md`, `gh/scripts/review_check.py`, `gh/scripts/trace_check.py`, `skills/gh-shape`, `openspec/schemas/tdd-clean/templates/acceptance.md` |
+| ui-ux-pro-max-skill — https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (MIT), commit `2fb3173ce9dced5df78755fd71c1bbee421c6701` | rule ideas only, in our own words, checked against WCAG 2.2: one icon set, vector icons and no emoji, one style and stroke, icon tokens, official brand logos, 3:1 icons and borders, dividers and state parity in every theme, measured scrims, states without layout shift | `gh/rules/web/visual-consistency.md`, `agents/ui-reviewer.md` |
 
 ## Vendored copies
 

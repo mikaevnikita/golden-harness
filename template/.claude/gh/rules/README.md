@@ -12,7 +12,7 @@ enables the packs that apply to its components. Rules in an enabled pack are as 
 │                    external-integrations
 ├── backend/         http-api, db-concurrency, queues-workers
 ├── web/             a11y (WCAG 2.2 AA), web-security, performance, ui-states, forms,
-│                    runtime-health
+│                    visual-consistency, runtime-health
 ├── mobile/          platform-guidelines, offline-sync, secure-storage, store-policies,
 │                    security (OWASP MASVS), runtime-health
 ├── desktop/         os-conventions, packaging-signing, ipc-security, runtime-health
@@ -28,7 +28,8 @@ enables the packs that apply to its components. Rules in an enabled pack are as 
 
 A profile (`.claude/gh/profiles/<profile>.md` → *Default rule packs*) lists the packs a
 component of that kind usually needs. Packs from another folder can be enabled too: a mobile
-app with forms enables `web/forms.md` and `web/ui-states.md`; a worker that moves money
+app with forms enables `web/forms.md` and `web/ui-states.md`, and every UI component, web or
+not, enables `web/visual-consistency.md`; a worker that moves money
 enables `domain/fintech/money-ledger.md`.
 
 The `llm-app/` packs are for a component that calls a large language model (a chat, a
