@@ -1,0 +1,37 @@
+# Vague words for spec_lint.py: one word or phrase per line, case ignored.
+# A trailing * matches any ending (fast* = fast, faster, fastest).
+# A requirement or scenario with one of these has no number or rule a test can check.
+fast*
+quick*
+slow*
+user-friendly
+easy
+easily
+simple
+intuitive*
+appropriate*
+reasonabl*
+adequate*
+sufficient*
+efficient*
+robust*
+seamless*
+flexibl*
+optimal*
+as needed
+if possible
+where possible
+etc
+and/or
+some
+several
+many
+few
+various
+normally
+usually
+typically
+generally
+approximately
+should
+TBD

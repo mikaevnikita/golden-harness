@@ -392,6 +392,10 @@ are constraints, not text to copy). In the documents language:
 - Every profile shape addition of the touched components exists (UI: flows, screen list,
   states, wireframes in `notes/wireframes/`; game: `notes/gdd.md`).
 - Every item of the second pass is either in the specs or under `## Not needed`.
+- `python3 -I .claude/gh/scripts/spec_lint.py --change <name>` — advisory, never blocks:
+  vague words in requirements and scenarios (lists in `.claude/gh/spec-lint/`, one per
+  language) and scenarios of one requirement with the same GIVEN/WHEN but another THEN. Fix
+  what you can; its summary line (`spec lint: N warnings (log: …)`) goes on the card.
 
 **G1** — the owner approves the criteria and their checks. The main document is
 `acceptance.md`; `proposal.md`, the delta specs, `openspec/glossary.md` and, for UI
@@ -400,7 +404,8 @@ components, the wireframes (`notes/wireframes/*.html`; in `terminal` the card li
 user action, what is out of scope (the lines of `## Out of scope`, or "nothing left out"), the non-functional requirements with their numbers and the ones marked not
 needed, open risks, the rulings made so far, the assumptions as one line with a link
 ("Assumed for you: 5, see acceptance.md#assumed-for-you — approving G1 accepts them; say which
-to change"; no line when there are none); for a change touching a UI component one line
+to change"; no line when there are none); the `spec lint` summary line with its log path
+(only when it warns); for a change touching a UI component one line
 "UI E2E tests: on" (or "off: lane S / Q" or "off: turned off for the project"; settled at G2);
 the decision "the mandatory checks as marked / change the marks". Send the card and the documents per `.claude/gh/owner-gate.md`
 **before** the builder check, so the owner reads while it runs.

@@ -96,16 +96,16 @@ All steps are done by the main session, except where an agent is named.
 
 - `openspec validate <change> --strict`.
 - `trace_check.py ids` and `trace_check.py criteria`: no scenario without a criterion, no
-<<<<<<< HEAD
   criterion without a scenario, a filled `## Out of scope`, no more scenarios than the lane's
   `scenario_budget`.
-=======
-  criterion without a scenario, no more scenarios than the lane's `scenario_budget`.
 - `trace_check.py interview`: every `Decision:` of `notes/interview.md` names an existing
   criterion, check or scenario, or `Not needed: <reason>`; the last `Open:` is none; every
   `## Assumed for you` line has its reason. Run at G1 only, not in `gate-plan`, so changes
   already past shape are not rechecked; an older log gets its targets added in place.
->>>>>>> worktree-agent-ac31166c43018ba6c
+- `spec_lint.py` (advisory, never blocks): vague words in requirements and scenarios ("fast",
+  "user-friendly", "etc.", "быстро"; the lists are in `.claude/gh/spec-lint/`, one file per
+  language) and scenarios of one requirement with the same GIVEN/WHEN but another THEN. The
+  G1 card shows its count and log path when it warns.
 - No technology in specs.
 - Every second-pass item is in the specs or in `## Not needed`.
 - Every requirement has a scenario. No open questions.
@@ -131,7 +131,8 @@ All of these stay on this computer (`.git/info/exclude`), except `openspec/gloss
 A card in the `owner-brief` style: the conclusion first, at most 5 bullets, about 15 lines
 (`owner-gate.md` §1). It names the lane, the counts per user action, the NFRs, the risks, the
 rulings, the number of assumptions with a link to `acceptance.md#assumed-for-you` (approving
-G1 accepts them), the line "UI E2E tests: on/off", and the decision on the mandatory marks.
+G1 accepts them), the line "UI E2E tests: on/off", the spec lint line when it warns
+(`spec lint: 2 warnings (log: …)`), and the decision on the mandatory marks.
 Then the decisions come through `AskUserQuestion`, and the last question is
 "Approve G1?" (`owner-gate.md` §0, §3). With channel `plannotator` the documents open in an
 annotate session and decisions are `:::question` blocks (§2).

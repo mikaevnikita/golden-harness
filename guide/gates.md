@@ -109,6 +109,14 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
 - **What to do:** `planner` fixes the plan before the G2 card; a canary line means
   `make -f .claude/gh/gh.mk gate-canary` (full, no `GATES`) and fixing what it reports.
 
+### spec_lint.py (advisory)
+- **Checks:** before the G1 card, vague words in the delta specs' requirements and scenarios
+  (word lists per language in `.claude/gh/spec-lint/`) and scenarios of one requirement with
+  the same GIVEN/WHEN but a different THEN.
+- **Never red:** it only warns; one line and the log path go on the G1 card.
+- **What to do:** replace the vague word with a number or a rule; merge or fix contradicting
+  scenarios.
+
 ### gate-trace
 - **Checks:** every scenario of the change has a test with its ID; every ID in tests exists;
   no test carries an `RT:` ID; every test the plan names for a required test exists.
