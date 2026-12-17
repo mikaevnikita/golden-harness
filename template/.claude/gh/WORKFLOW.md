@@ -123,7 +123,7 @@ Dependencies point inwards only: the outer layers (UI, HTTP handlers, entry poin
 scripts) depend on the use cases, the use cases on the **domain**; adapters to the outside
 world (database, network, OS, engine, chain) implement ports declared inside. The domain holds
 the business rules as plain code and imports only the standard library. **The layer table of
-each component is in its profile** (`.claude/gh/profiles/<profile>.md` → *Architecture*; e.g.
+each component is in its profile** (`.claude/gh/profiles/<profile>/architecture.md`; e.g.
 `backend`: domain / application / infrastructure / interface; `web`: domain / state / ui /
 platform). In a repository with several components, components depend on each other only
 through their contracts (rule 7), never by importing each other's inner layers.
@@ -138,7 +138,7 @@ context, a real trade-off) are ADRs in `openspec/adr/`, written in design.
 - **DRY is about knowledge, not form.** One business rule (a limit, a formula, a validation, a
   mapping) has one home; the same rule in two places is a finding, similar-looking lines are not.
 - **Deep modules, few seams.** A small interface over real behaviour beats many shallow pieces
-  (vocabulary: the `codebase-design` skill).
+  (vocabulary: read `vendor/mattpocock/plugins/mattpocock/skills/codebase-design/SKILL.md`).
 - **SOLID and GRASP map onto the rules above.** Dependency inversion, low coupling and protected
   variations = the layers and ports declared inside, implemented by adapters (checked by `arch`);
   single responsibility = the reviewer's *Structure* check; open/closed only where design names
@@ -198,16 +198,17 @@ model browsing the app as the test, or a tool that rewrites failing tests by its
   for coverage without the owner's decision. Every spec scenario names its criteria
   (`Criterion: AC-n`) and every criterion has a scenario (`trace_check.py criteria`).
   `## Out of scope` says what the change deliberately does not do, one line each, or `- none`
-  (required, the same check). There is no limit on the number of criteria; many criteria
-  usually mean the change should be split, which the agent proposes to the owner.
+  (required, the same check). Many criteria usually mean the change should be split: the
+  agent proposes it to the owner.
 - **The test plan is the contract for tests.** It is built from `acceptance.md`: one row per
   test, naming the check it proves (`AC-n.k`, or `tech` for a technical check) and its
   scenario, and the test that proves it (`<path>::<test name>`); every mandatory check has a
   row (`gate-plan`), every row's test exists (`gate-trace`) and ran and passed
   (`gate-verify`). `test-writer` writes exactly the
   approved `test-plan.md`, testing each scenario at the lowest level that proves it, only at
-  agreed seams, never coupled to the implementation (the `tdd` skill). Changing the plan goes
-  back to design (T14).
+  agreed seams, never coupled to the implementation
+  (read `vendor/mattpocock/plugins/mattpocock/skills/tdd/SKILL.md`). Changing the plan goes back to
+  design (T14).
 - **Fewer checks than the coverage threshold needs.** The threshold is never lowered for it.
   Code that no check (mandatory or technical) and no design line requires is cut in review
   (minimal implementation). What still lacks coverage gets **technical tests** from
@@ -310,8 +311,7 @@ Always in force (details in those files):
   only by `python3 -I .claude/gh/scripts/gh_phase.py set <stage> --reason "<the owner's
   words>"`. A task is `[x]` only with gate evidence.
 - **The path guard** (`.claude/hooks/guard_paths.py`) limits what each stage and agent may write
-  and fails closed. A refusal is the guard doing its job, not an obstacle: if it blocks needed
-  work, stop and tell the owner. Only the owner unlocks it: the main session runs
+  and fails closed. If it blocks needed work, stop and tell the owner. Only the owner unlocks it: the main session runs
   `python3 -I .claude/gh/scripts/gh_guard.py unlock` only when the owner asked for it in their
   own words (quoted in `--reason`), never on its own initiative and never from a subagent.
 - **Rulings.** A small call the agent makes without the owner (an ambiguity a sensible builder

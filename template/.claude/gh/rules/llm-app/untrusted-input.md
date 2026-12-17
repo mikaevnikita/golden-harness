@@ -41,8 +41,7 @@ model. Use with `common/security-baseline.md`.
 The secret scanning of `common/security-baseline.md` also covers the prompt folder. The
 injection corpus is a plain fixture file. The security step reads the code with the `llm`
 kit (`.claude/gh/security-kits.md`). Active prompt-injection tests against the running app are
-not part of this pack: they are the opt-in security tests (`security-kits.md` → *Security
-tests*), asked at the plan review, written by `securitytest-writer` and run only against the app started
+not part of this pack: they are the opt-in security tests (`.claude/gh/security-kits/tests.md`), asked at the plan review, written by `securitytest-writer` and run only against the app started
 locally.
 
 ## Review checklist

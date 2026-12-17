@@ -87,8 +87,9 @@ code in build.
 ### test-writer
 - **When:** `build:red`; a test fix in `build:green` through `.claude/test-fix`; `R-n`, `S-n`,
   `FIX-n` test findings; technical tests for coverage.
-- **Reads:** `test-plan.md`, the specs, the scaffolded interfaces, the profile's *Test
-  levels*, the `tdd` skill.
+- **Reads:** `test-plan.md`, the specs, the scaffolded interfaces, the profile's
+  `test-levels.md`, and the vendored `tdd` files `tests.md` and `mocking.md`
+  (`template/.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/tdd/`, read, not invoked).
 - **Writes:** `tests` only (and the component tests' visual baselines). Ends RED with
   `gate-red TASK=<id>`.
 - **Never:** changes production code, configuration or the contract; adds skip or only

@@ -265,8 +265,11 @@ on the change, the gates check the fixes.
 Runs beside the reviewers (section 2); the stage stays `build:review`. Items 1–3 need the
 Trail of Bits plugins loaded: when `/insecure-defaults:audit` is not among this session's
 commands, run `python3 -I .claude/gh/scripts/gh_quality.py plugins --change <name>` (it turns
-them on) and ask the owner to type `/reload-plugins`; go on with item 4 and the kits
-meanwhile. Collect candidates
+them on), run item 4 and the kits first, then end the turn with a card asking the owner to type
+`/reload-plugins` (the owner can type it only after your turn ends); after the reload run items
+1–3. If the owner declines, write `- <id> — Skipped: plugins not loaded, owner declined` for
+`insecure-defaults`, `semgrep` and `sharp-edges`: a coverage gap the acceptance card names as
+"not checked". Collect candidates
 `C-n` in `docs/build/<name>/security-candidates-<n>.md` from:
 1. `/insecure-defaults:audit <path>`: it takes **one** path (file or directory), never a list
    or prose, so run it once per code root of `.claude/gh/paths.ini` (a `code` glob's directory

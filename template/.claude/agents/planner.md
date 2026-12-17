@@ -17,8 +17,9 @@ WORKFLOW.md (section 3 is the test policy) and `.claude/gh/PROJECT.md` (*Compone
 *Rule packs* for the components the change touches (their `## Required tests`; they are not in
 your context), and `.claude/gh/workflow/build.md` (build modes and waves) when you plan them. Read yourself: the change's `acceptance.md` (criteria, the mandatory
 checks), `proposal.md` (its `## Lane`), delta specs (`specs/`: the scenarios to plan),
-`design.md` (the components and seams), `notes/rulings.md`; the profile of every component the change touches (*Test levels*, *Quality
-keys meaning*); `api/openapi.yaml` when there is one. Read large files in parts. The quality
+`design.md` (the components and seams), `notes/rulings.md`; the profile files of every component the change touches
+(`.claude/gh/profiles/<profile>/test-levels.md`, `.claude/gh/profiles/<profile>/quality-keys.md`,
+and `.claude/gh/profiles/<profile>/waves.md` when you plan waves); `api/openapi.yaml` when there is one. Read large files in parts. The quality
 values start from `python3 -I .claude/gh/scripts/gh_quality.py table --change <change>`.
 
 Write, in the documents language (`gh_quality.py get owner.documents`):
@@ -49,7 +50,7 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   lock files (every new dependency of the change, approved at the plan review), migrations of shared tables,
   dependency wiring and routing, middleware, logging and metrics setup, feature-flag
   registration, generated API clients, i18n catalogues, shared types, plus what the profile adds
-  (its *Waves* hints). The foundation task is still a slice with its own `Demo:`; never a
+  (its hints in `.claude/gh/profiles/<profile>/waves.md`). The foundation task is still a slice with its own `Demo:`; never a
   horizontal "all models" or "all endpoints" task. Tasks whose `Files:` overlap go into
   different waves. A small overlap that merges cleanly (an entry in a list, a line in a
   registry) may share a wave: name the other task in a `Parallel with: <task>` line; the merge

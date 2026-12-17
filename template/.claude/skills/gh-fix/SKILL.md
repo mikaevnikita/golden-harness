@@ -76,8 +76,8 @@ The owner stops twice: the short **plan review** and **acceptance**.
    approval unless the fix brings something new (a new library, a contract change). A comment
    that widens the scope → the medium lane (T15).
 6. `printf 'build:red\n' > .claude/phase`, `python3 -I .claude/gh/scripts/gh_quality.py plugins
-   --change <name>` (when it says the settings changed, stop: the owner types `/reload-plugins`,
-   then `/gh-build`), and continue as `/gh-build`, with these differences:
+   --change <name>` (no stop when it says the settings changed: the security step asks for
+   `/reload-plugins`, as in `/gh-build` §3), and continue as `/gh-build`, with these differences:
    no scaffold (unless the fix adds an interface); RED is the reproducing test (`gate-red`
    checks it fails and seals it; the guard records the base as the stage enters build).
    **Refactor: no RED.** In `build:red` run

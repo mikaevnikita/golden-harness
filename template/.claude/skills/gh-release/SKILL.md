@@ -95,7 +95,7 @@ written in (`.claude/gh/defaults.ini`).
    - **PR description** by `.claude/gh/pr-template.md` — or the team's own PR template when the
      repository has one (that file lists where to look): Context (ticket, why), What changed,
      Decisions and trade-offs (ADR links), How to test (one or two lines), Checklist (only true
-     items, plus the *PR checklist* of each touched component's profile). Leave out sections
+     items, plus `.claude/gh/profiles/<profile>/pr-checklist.md` of each touched component). Leave out sections
      with nothing to say.
    - No `Co-Authored-By` trailer and no "Generated with" line (the installer turns Claude
      Code's attribution off; keep it off even if the session suggests otherwise, unless the
@@ -124,7 +124,7 @@ written in (`.claude/gh/defaults.ini`).
 (`docs/verify/<name>/round-N/summary.md`: each check PASS, or skipped by whom) and one line
 "verify found N, fixed in K rounds" (N = the findings of every round's `summary.md`, K = the
 fix rounds, `.claude/fix-round`; "verify found nothing" when round 1 passed), gate-security
-when security ran, the tests (count, all passing; the `trace results` line of `quality.log`:
+when security ran (each `Skipped:` source of its report named as "not checked"), the tests (count, all passing; the `trace results` line of `quality.log`:
 every planned test ran and passed, or "not checked" when the owner accepted no report); a check that did not run or could not be
 checked is named as "not checked", never as clean. The review can only **veto**: the card says
 "ready" only when every fact is green and no proven must-fix is open; an unproven finding, a

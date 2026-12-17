@@ -33,9 +33,9 @@ GIF of the flow; the owner drags them in from `docs/release/<change>/media/`>
 - [x] <only items that are true and proven by the gates; items that do not apply are left out>
 - [x] Tests written (unit, integration, E2E — the levels this change has)
 - [x] Docs updated (README, living specs, the contract, config examples)
-- [x] <the checklist items of each touched component's profile (*PR checklist*)>
+- [x] <the items of `.claude/gh/profiles/<profile>/pr-checklist.md` of each touched component>
 ```
 
-Risks, the feature flag and the profile's *Release* steps (a migration to run first, a store
+Risks, the feature flag and the steps of `.claude/gh/profiles/<profile>/release.md` (a migration to run first, a store
 submission, a contract deployment) go as one line each at the end of *What changed* when they
 apply.

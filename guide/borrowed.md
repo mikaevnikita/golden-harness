@@ -80,16 +80,17 @@ These run in build:review, in the security step, when `stages.security = yes`
 (`skills/gh-build` §3). They are off in `template/.claude/settings.json`;
 `gh_quality.py plugins` turns them on when the change, the recorded project default or a
 fintech or crypto pack says `stages.security = yes` (run by the installer, after the plan
-review and before the security step), and the owner types `/reload-plugins`. They are the baseline kit (`security-kits.md` → `baseline`).
+review and before the security step); the security step runs the auditor and the kits
+first, then ends its turn asking the owner to type `/reload-plugins`, and runs these after it. They are the baseline kit (`security-kits.md` → `baseline`).
 
 | Unit | What we take | Where it is used | As-is or adapted | Licence |
 |---|---|---|---|---|
-| `insecure-defaults/commands/audit.md` | the `/insecure-defaults:audit` command | security step item 1, scope given as paths (`skills/gh-build` §3) | as-is (enabled plugin) | CC-BY-SA-4.0 |
+| `insecure-defaults/commands/audit.md` | the `/insecure-defaults:audit` command | security step item 1, scope given as paths (`skills/gh-build` §3) | as-is (plugin on only while security runs, `gh_quality.py plugins`) | CC-BY-SA-4.0 |
 | `insecure-defaults/workflows/audit.js` | the audit workflow behind the command | the same call as above | as-is | CC-BY-SA-4.0 |
 | `insecure-defaults/references` | the audit's own reference files | read by the plugin's audit, not by our files | as-is | CC-BY-SA-4.0 |
-| `sharp-edges/skills/sharp-edges` | the sharp-edges review of dangerous APIs | security step item 3 (`skills/gh-build` §3); `gh/rules/common/security-baseline.md` *Tooling* | as-is (enabled plugin) | CC-BY-SA-4.0 |
+| `sharp-edges/skills/sharp-edges` | the sharp-edges review of dangerous APIs | security step item 3 (`skills/gh-build` §3); `gh/rules/common/security-baseline.md` *Tooling* | as-is (plugin on only while security runs, `gh_quality.py plugins`) | CC-BY-SA-4.0 |
 | `sharp-edges/agents/sharp-edges-analyzer.md` | the plugin's analyzer agent | loaded with the plugin; our files name only the skill | as-is | CC-BY-SA-4.0 |
-| `static-analysis/workflows/semgrep-scan.js` | `/static-analysis:semgrep-scan`, mode `important-only` | security step item 2 (`skills/gh-build` §3); `gh/rules/backend/http-api.md` *Tooling* | as-is (enabled plugin) | CC-BY-SA-4.0 |
+| `static-analysis/workflows/semgrep-scan.js` | `/static-analysis:semgrep-scan`, mode `important-only` | security step item 2 (`skills/gh-build` §3); `gh/rules/backend/http-api.md` *Tooling* | as-is (plugin on only while security runs, `gh_quality.py plugins`) | CC-BY-SA-4.0 |
 | `static-analysis/skills/semgrep` | the Semgrep skill the scan workflow reads | used by the workflow above | as-is | CC-BY-SA-4.0 |
 | `static-analysis/skills/codeql` | the CodeQL method | in place of Semgrep, only when CodeQL is in *Approved stack* (`security-kits/run.md` → `baseline`) | read as a method; its pack-install, download and data-extension steps are skipped | CC-BY-SA-4.0 |
 | `static-analysis/workflows/codeql-build.js` | the plugin's CodeQL workflow | loaded with the plugin; when approved, CodeQL follows `skills/codeql/SKILL.md` instead | as-is, not called | CC-BY-SA-4.0 |

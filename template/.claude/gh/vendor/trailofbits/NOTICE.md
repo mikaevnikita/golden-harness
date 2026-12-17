@@ -9,9 +9,9 @@ scanners in user projects; `SOURCES.json` excludes them).
 
 | Plugin | Version | Upstream commit | How the workflow uses it |
 |---|---|---|---|
-| insecure-defaults | 2.0.3 | 149d7b21f4067765b82e67029730b42d228ef4b4 | enabled plugin |
-| sharp-edges | 1.1.3 | 149d7b21f4067765b82e67029730b42d228ef4b4 | enabled plugin |
-| static-analysis | 1.5.1 | 149d7b21f4067765b82e67029730b42d228ef4b4 | enabled plugin |
+| insecure-defaults | 2.0.3 | 149d7b21f4067765b82e67029730b42d228ef4b4 | plugin, on only while the security step runs (`gh_quality.py plugins`) |
+| sharp-edges | 1.1.3 | 149d7b21f4067765b82e67029730b42d228ef4b4 | plugin, on only while the security step runs (`gh_quality.py plugins`) |
+| static-analysis | 1.5.1 | 149d7b21f4067765b82e67029730b42d228ef4b4 | plugin, on only while the security step runs (`gh_quality.py plugins`) |
 | fp-check | 1.0.5 | 149d7b21f4067765b82e67029730b42d228ef4b4 | **plugin off** (its global Stop/SubagentStop prompt hooks loop); the method is read as files by build:security |
 | building-secure-contracts | 1.2.2 | c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5 | not a plugin: read as files by the `smart-contracts` security kit (`.claude/gh/security-kits.md`) |
 | entry-point-analyzer | 2.0.0 | c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5 | not a plugin: read as files by the `smart-contracts` security kit |
