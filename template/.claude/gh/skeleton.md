@@ -100,9 +100,15 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    canary is a unified diff against the skeleton (`<gate>.patch`) or a whole file
    (`<gate>.file` with a `path:` line); header lines first (`why:`, optional `target:`), a
    blank line, then the body (`.claude/gh/scripts/gate_canary.py` describes the format).
+   The `coverage`, `mutate` and `arch` canaries also need `expect: <regex>`: the tool's own
+   message for the rule they break (the coverage fail-under line, the surviving-mutant or
+   score line, the broken layer contract), found in the target's output. Without a match a
+   failing target counts as **broke for another reason** (the canary broke the build or the
+   test collection, not the rule): fix the canary or the command so the rule itself fails.
    Run `make -f .claude/gh/gh.mk gate-canary > docs/build/skeleton/canary.log 2>&1`: it
    applies each canary in a temporary `git worktree` (never this working tree), expects its
-   target to fail and the clean tree to pass, and writes `canary-*.log` beside it. A gate that
+   target to fail and the clean tree to pass, and writes `canary-*.log` beside it and
+   `canary-summary.log` (the hash of `commands.mk`, then PASS or FAIL). A gate that
    does **not catch** its canary is a configuration fault: fix the command in `commands.mk`
    (wrong folder, threshold not passed, empty layer contract) and run it again; when it cannot
    be fixed with the approved tools, it is a question for the owner. Ignored folders the
@@ -124,6 +130,8 @@ Each component gets its own folder (its *Path*) unless the project has only one.
 
 Then `printf 'design:plan\n' > .claude/phase` and go on with part 2 of `/gh-design`. On the G2
 card: one line "skeleton: green" with the log paths and what CI runs, and one line "gate
-canaries: N of N caught". After the owner changes `commands.mk` later, run `gate-canary` again
-(`GATES="lint types"` for some gates only); it is never part of a task's gates. Propose a commit of the
+canaries: N of N caught". `gate-plan` fails until the last full `gate-canary` run passed
+against the current `commands.mk`, so after the owner changes `commands.mk` later, run
+`gate-canary` again (`GATES="lint types"` checks some gates while fixing them; `gate-plan`
+needs a full run); it is never part of a task's gates. Propose a commit of the
 skeleton separately from the change.

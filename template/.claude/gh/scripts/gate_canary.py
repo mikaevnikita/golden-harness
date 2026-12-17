@@ -10,6 +10,7 @@ the product); this script proves that each one makes exactly its target fail.
   python3 -I .claude/gh/scripts/gate_canary.py [--change C] [--root DIR] [--logs DIR]
                                                [--only GATE ...] [--link PATH ...]
                                                [--timeout SECONDS]
+  python3 -I .claude/gh/scripts/gate_canary.py --check [--change C] [--root DIR] [--logs DIR]
 
 A canary is a file `.claude/gh/canaries/<gate>[-<what>].patch` or `.file`. `<gate>` names the
 commands.mk target it must break (GATES: coverage breaks `test`, the others their own name);
@@ -18,10 +19,19 @@ blank line:
 
     target: test           (optional; default from the file name)
     why: an uncovered branch in the domain must fail the coverage threshold
+    expect: Required test coverage of \\d+% not reached     (coverage, mutate, arch: required)
     path: src/app/domain/canary.py     (.file only: where the content goes)
 
 then the body: for `.patch` a unified diff (`git diff` output) applied with `git apply`; for
 `.file` the text written to `path` (a new file or one replacing it).
+
+`expect:` is a Python regular expression searched (multi-line) in the target's output with the
+canary in. A coverage, mutate or arch canary must have one (EXPECT_REQUIRED): their target is
+`test`, a mutation tool or an import checker, which also fails when the canary merely breaks
+the build or the test collection, so a non-zero exit alone does not prove that the threshold,
+the mutation score or the layer contract reached the tool. Name the tool's own message for
+that rule (the fail-under line, the surviving-mutant or score line, the broken contract's
+name). Any other canary may have one too.
 
 The run never touches the owner's working tree or index. It snapshots the working tree as
 `git add -A` would stage it (a temporary index, without the workflow's folders: .claude,
@@ -37,9 +47,12 @@ GH_BASE for an adopted project). Ignored folders the commands need and git does 
 from the root. Worktrees are removed afterwards, also on a failure or an interrupt (Ctrl-C,
 SIGTERM, SIGHUP).
 
-Per canary: `catches` (the target failed with the canary and passed clean), `does NOT catch`
-(it passed with the canary in), `clean fails` (the target fails on the clean tree: nothing can
-be judged), `broken` (bad header, unknown gate, the patch does not apply), `timed out`, or
+Per canary: `catches` (the target failed with the canary and passed clean, and its output
+matches `expect:` when the canary has one), `does NOT catch` (it passed with the canary in),
+`broke for another reason` (it failed, but its output does not match `expect:`), `clean fails`
+(the target fails on the clean tree: nothing can be judged), `broken` (bad header, unknown
+gate, the patch does not apply, a coverage, mutate or arch canary without `expect:`),
+`timed out`, or
 `skipped` with the reason: the target is still a stub in commands.mk, `mutation = 0`
 (mutate, mutate-incr), the stage is off (autotests, loadtests, securitytests), no
 `api/openapi.yaml` (contract). A gate that is configured and not skipped but has no canary is
@@ -48,9 +61,18 @@ api/openapi.yaml, autotests and securitytests when on). Exit 0 only when every c
 ran catches and none is missing, broken or clean-failing.
 
 Logs (--logs, default docs/build/skeleton, docs/build/adopt for an adopted project):
-canary-clean-<target>.log, canary-<name>.log and canary-summary.log. Standard library only.
+canary-clean-<target>.log, canary-<name>.log and canary-summary.log. The summary's first line
+records the sha256 of commands.mk (`commands.mk sha256: <hex>`), a run limited by --only adds
+`only: <names>`, and its last line is `PASS (...)` or `FAIL (...)`.
+
+--check (run by gate-plan) runs nothing: it passes when the last full run's summary ends in
+PASS and records the hash of the current commands.mk, and fails otherwise, naming the command
+to run. It passes with a note when canaries do not apply: no canary in .claude/gh/canaries/
+and no required gate configured (every target a stub, or skipped as above).
+Standard library only.
 """
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -73,7 +95,13 @@ GATES = {"lint": "lint", "types": "types", "arch": "arch", "test": "test", "cove
 REQUIRED = ("lint", "types", "arch", "test", "coverage", "mutate", "contract", "autotests",
             "securitytests")
 LINKS = ("node_modules", ".venv", "venv")
-HEADER = re.compile(r"^(target|why|path)\s*:\s*(.*?)\s*$")
+HEADER = re.compile(r"^(target|why|path|expect)\s*:\s*(.*?)\s*$")
+# Gates whose target also fails for reasons other than the rule the canary breaks.
+EXPECT_REQUIRED = ("coverage", "mutate", "arch")
+SUMMARY = "canary-summary.log"
+HASH_LINE = "commands.mk sha256: "
+ONLY_LINE = "only: "
+RUN_HINT = "make -f .claude/gh/gh.mk gate-canary"
 NAME = re.compile(r"^([a-z]+)(?:-[A-Za-z0-9_.-]+)?\.(patch|file)$")
 SNAPSHOT_ID = {"GIT_AUTHOR_NAME": "gate-canary", "GIT_AUTHOR_EMAIL": "gate-canary@localhost",
                "GIT_COMMITTER_NAME": "gate-canary",
@@ -116,12 +144,26 @@ def parse(path):
     c["body"] = "".join(lines[i:])
     c["target"] = head.get("target") or GATES.get(c["gate"], "")
     c["why"], c["path"] = head.get("why", ""), head.get("path", "")
+    c["expect"] = head.get("expect", "")
+    expect_problem = None
+    if c["expect"]:
+        try:
+            re.compile(c["expect"])
+        except re.error as e:
+            expect_problem = f"`expect:` is not a valid regular expression: {e}"
+    elif c["gate"] in EXPECT_REQUIRED:
+        article = "an" if c["gate"][0] in "aeiou" else "a"
+        expect_problem = (f"{article} {c['gate']} canary needs an `expect: <regex>` line: "
+                          "the tool's own message for the rule it breaks (a non-zero exit "
+                          "alone may be a broken build)")
     if not c["target"]:
         c["problem"] = f"unknown gate {c['gate']!r} and no `target:` line"
     elif c["kind"] == "file" and not c["path"]:
         c["problem"] = "a .file canary needs a `path:` line"
     elif c["kind"] == "file" and (os.path.isabs(c["path"]) or ".." in c["path"].split("/")):
         c["problem"] = f"path {c['path']!r} must stay inside the repository"
+    elif expect_problem:
+        c["problem"] = expect_problem
     elif not c["body"].strip():
         c["problem"] = "empty body"
     return c
@@ -257,6 +299,24 @@ def run_target(root, wt, target, env, log, timeout):
     return code
 
 
+def tool_output(log):
+    """The target's own output in `log`: without run_target's header and exit lines."""
+    try:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return ""
+    lines = lines[2:]
+    while lines and (not lines[-1].strip() or lines[-1].startswith("# exit ")):
+        lines.pop()
+    return "\n".join(lines)
+
+
+def commands_hash(root):
+    with open(os.path.join(root, COMMANDS), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 # ---------------------------------------------------------------------------------- main
 
 def make_env(root, values):
@@ -344,10 +404,51 @@ def run(root, change, logs, only, links, timeout, say=print):
                 out(f"{label}: does NOT catch: `make {c['target']}` passed with the canary in "
                     f"(log {rel(log)})")
                 bad += 1
+            elif c["expect"] and not re.search(c["expect"], tool_output(log), re.M):
+                out(f"{label}: broke for another reason: `make {c['target']}` failed "
+                    f"(exit {code}) but its output does not match `expect: {c['expect']}`; "
+                    f"the canary may break the build, not the rule (log {rel(log)})")
+                bad += 1
             else:
                 out(f"{label}: catches (exit {code}; log {rel(log)})")
     out(f"{'PASS' if not bad else 'FAIL'} ({len(todo)} run, {bad} problem(s))")
     return not bad, lines
+
+
+def check(root, change, logs):
+    """(ok, message): the last full run passed against the current commands.mk."""
+    if not os.path.isfile(os.path.join(root, COMMANDS)):
+        return True, f"canaries do not apply: no {COMMANDS}"
+    values = gh_quality.effective(root, change)[0]
+    configured = configured_targets(root)
+    if not load_canaries(root) and not missing(root, [], values, change, configured):
+        return True, ("canaries do not apply: no canary and no required gate configured "
+                      "(stubs, or skipped)")
+    path = os.path.join(logs, SUMMARY)
+    rel = os.path.relpath(path, root)
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [line.rstrip("\n") for line in f if line.strip()]
+    except FileNotFoundError:
+        return False, (f"no {rel}: the gate canaries have not run. Run `{RUN_HINT}` and fix "
+                       "every gate that does not catch its canary (skeleton.md step 6, "
+                       "adopt.md step 3)")
+    last = lines[-1] if lines else ""
+    if not last.startswith("PASS"):
+        return False, (f"the last canary run did not pass ({last or 'empty summary'}; "
+                       f"{rel}). Fix what it lists, then run `{RUN_HINT}` again")
+    only = [line for line in lines if line.startswith(ONLY_LINE)]
+    if only:
+        return False, (f"the last canary run was limited ({only[0]}; {rel}). Run "
+                       f"`{RUN_HINT}` without GATES")
+    recorded = [line[len(HASH_LINE):].strip() for line in lines if line.startswith(HASH_LINE)]
+    if not recorded:
+        return False, (f"{rel} records no commands.mk hash (written by an older version). "
+                       f"Run `{RUN_HINT}` again")
+    if recorded[0] != commands_hash(root):
+        return False, (f"{COMMANDS} changed since the last canary run ({rel}). Run "
+                       f"`{RUN_HINT}` again")
+    return True, f"{last} against the current {COMMANDS} ({rel})"
 
 
 def main(argv=None):
@@ -359,6 +460,8 @@ def main(argv=None):
     parser.add_argument("--link", action="append", default=[],
                         help="an ignored folder to link into the worktree (repeatable)")
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per target run")
+    parser.add_argument("--check", action="store_true",
+                        help="run nothing: the last full run passed with this commands.mk")
     a = parser.parse_args(argv)
     root = os.path.abspath(a.root)
     if a.change and not gh_quality.CHANGE_NAME.match(a.change):
@@ -366,12 +469,21 @@ def main(argv=None):
     kind = gh_quality.effective(root, a.change)[0].get("project.kind")
     logs = os.path.join(root, a.logs or ("docs/build/adopt" if kind == "adopted"
                                          else "docs/build/skeleton"))
+    if a.check:
+        ok, message = check(root, a.change, logs)
+        print(f"gate-canary: {message}")
+        return 0 if ok else 1
 
     def stop(signum, _frame):
         raise Interrupted(f"signal {signum}")
 
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, stop)
+    head = []  # the hash of the commands.mk the run starts with
+    if os.path.isfile(os.path.join(root, COMMANDS)):
+        head.append(HASH_LINE + commands_hash(root))
+    if a.only:
+        head.append(ONLY_LINE + " ".join(a.only))
     try:
         ok, lines = run(root, a.change, logs, a.only, [*LINKS, *a.link], a.timeout)
     except (KeyboardInterrupt, Interrupted) as e:
@@ -381,8 +493,8 @@ def main(argv=None):
         print(f"gate-canary: {e}")
         return 1
     os.makedirs(logs, exist_ok=True)
-    with open(os.path.join(logs, "canary-summary.log"), "w", encoding="utf-8") as f:
-        f.write("".join(f"{line}\n" for line in lines))
+    with open(os.path.join(logs, SUMMARY), "w", encoding="utf-8") as f:
+        f.write("".join(f"{line}\n" for line in head + lines))
     return 0 if ok else 1
 
 

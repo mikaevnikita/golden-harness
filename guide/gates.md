@@ -101,10 +101,13 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   names `Files:`); the *Quality decisions* table is complete; the owner's yes or no on
   security tests is recorded when the `llm` kit or an `llm-app/` pack is on; every `RT:`
   required test names its test or is `n/a` with a reason (`trace_check.py required`); the
-  contract lints.
+  contract lints; the last full `gate-canary` run ended in PASS and recorded the hash of the
+  current `commands.mk` (`gate_canary.py --check`; passes when no canary and no required gate
+  is configured).
 - **Typical red:** a mandatory check without a row; a task without `Demo:`; a dependency cycle;
-  a missing `RT:` row after a pack was enabled.
-- **What to do:** `planner` fixes the plan before the G2 card.
+  a missing `RT:` row after a pack was enabled; `commands.mk changed since the last canary run`.
+- **What to do:** `planner` fixes the plan before the G2 card; a canary line means
+  `make -f .claude/gh/gh.mk gate-canary` (full, no `GATES`) and fixing what it reports.
 
 ### gate-trace
 - **Checks:** every scenario of the change has a test with its ID; every ID in tests exists;
@@ -155,15 +158,18 @@ The owner gates (G1, G2, G2s, G3, G4) and checkpoint C1 are described in the sta
   uncovered domain branch for coverage, a surviving mutant for mutate, an invalid contract)
   are applied one by one in a temporary `git worktree` of HEAD plus the uncommitted work, never
   in the working tree. With the canary the gate's target must fail; on the clean tree it must
-  pass (`gate_canary.py`). Skipped with a note: `mutation = 0`, stages that are off, stub
+  pass (`gate_canary.py`). A coverage, mutate or arch canary carries `expect: <regex>`, the
+  tool's message for its rule, which must appear in the target's output. Skipped with a note: `mutation = 0`, stages that are off, stub
   targets. Logs `canary-*.log` in `docs/build/skeleton/` (adoption: `docs/build/adopt/`).
 - **Typical red:** `does NOT catch` (a linter pointed at the wrong folder, a threshold that
   never reaches the tool, an architecture contract with no layers); `missing` (a configured
-  gate without a canary); `broken` (the patch no longer applies after the code moved).
+  gate without a canary); `broken` (the patch no longer applies after the code moved, or a
+  coverage, mutate or arch canary without `expect:`); `broke for another reason` (the target
+  failed, but not with the `expect:` message: the canary broke the build, not the rule).
 - **What to do:** fix the command in `commands.mk` in `design:skeleton`, or rewrite the
   canary; what the approved tools cannot fix goes to the owner. It runs once per skeleton or
-  adoption and again after `commands.mk` changes (`GATES="lint types"` for some), never per
-  task.
+  adoption and again after `commands.mk` changes (`GATES="lint types"` for some while fixing;
+  `gate-plan` needs a full run against the current `commands.mk`), never per task.
 
 ### gate-living
 - **Checks:** over the whole repository, every scenario of `openspec/specs/` (with the change's

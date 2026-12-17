@@ -123,13 +123,15 @@ gate-task: gh-change gate-quality gate-contract gate-tamper
 ## the owner's yes/no on security tests is recorded when the llm kit or an llm-app pack is on,
 ## every required test (RT:) of the enabled rule packs names its test in the plan or is marked
 ## n/a with a reason, the tasks form waves (no dependency cycle or unknown blocker; with build
-## mode waves every task names its `Files:`), the contract lints (checked before G2)
+## mode waves every task names its `Files:`), the contract lints, the last full gate-canary run
+## passed against the current commands.mk (gate_canary.py --check; checked before G2)
 gate-plan: gh-change gate-contract
 	$(PYTHON) .claude/gh/scripts/trace_check.py criteria --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py checks --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py plan --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py required --change $(CHANGE)
 	$(PYTHON) .claude/gh/scripts/trace_check.py waves --change $(CHANGE)
+	$(PYTHON) .claude/gh/scripts/gate_canary.py --check --change $(CHANGE)
 
 ## gate-trace: every scenario has a test carrying its ID, no test carries an unknown ID or a
 ## required test ID (RT:), and every test the plan names for a required test exists
@@ -146,8 +148,10 @@ gate-traces:
 ## .claude/gh/canaries/ (one per gate, written with the skeleton or the adoption) are applied one
 ## by one in a temporary git worktree of HEAD plus the uncommitted work (never the working tree;
 ## removed afterwards, also on a failure or an interrupt): the gate's target must fail with the
-## canary and pass on the clean tree (gate_canary.py). Once per skeleton or adoption (T4s, the
-## baseline) and after commands.mk changes, not per task. GATES="lint types" runs only those;
+## canary and pass on the clean tree, and a coverage, mutate or arch canary's `expect:` regex
+## must match the target's output (gate_canary.py). Once per skeleton or adoption (T4s, the
+## baseline) and after commands.mk changes, not per task: gate-plan fails until the last full run
+## passed against the current commands.mk. GATES="lint types" runs only those (not enough for gate-plan);
 ## CANARY_LINKS names ignored folders the commands need (node_modules, .venv and venv are linked)
 CANARY_LINKS ?=
 gate-canary:

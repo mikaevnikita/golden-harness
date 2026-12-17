@@ -39,6 +39,9 @@ Every check the guide lists runs, with its output saved to a log in `docs/build/
 loosening the check. "Green" means you ran it and saw it pass. The gate canaries (the guide's
 step) are yours too: write one per configured target in `.claude/gh/canaries/`, run
 `make -f .claude/gh/gh.mk gate-canary`, and fix every command that does not catch its canary.
+A `coverage`, `mutate` or `arch` canary carries `expect: <regex>` (the tool's message for that
+rule); one that "broke for another reason" is fixed until the rule itself fails.
+`gate-plan` fails until the last full run passed against the current `commands.mk`.
 
 Write the full report to `docs/build/skeleton/report.md`: what you built (layout, the
 `paths.ini` groups, the `commands.mk` targets filled and the ones still stubs, CI, the canaries per gate), every check
