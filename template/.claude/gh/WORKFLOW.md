@@ -79,6 +79,7 @@ the contracts in `api/` (read by tools) and reports in `docs/build/<change>/`,
 5. **Every new technology or library needs the owner's approval first** — runtime dependencies,
    dev tooling, Docker images, Claude skills and plugins. Ask, explain why, wait for "yes",
    then record it in *Approved stack* in `.claude/gh/PROJECT.md`. The standard library is fine.
+   Several tools for one step are one question with the full list, not one per tool.
 6. **Use library mechanisms for concurrency, parallelism and async** (driver/ORM transactions and
    pools, framework request handling, the standard library's executors, async runtime or
    goroutines with its synchronisation types in tests). Never hand-roll thread pools, lock
@@ -95,7 +96,7 @@ the contracts in `api/` (read by tools) and reports in `docs/build/<change>/`,
    whatever the host has.
 9. **Owner cards and questions** follow `.claude/gh/owner-gate.md` §0–§1 (the output style
    `owner-brief`; every question through `AskUserQuestion`, never as a list to answer by
-   typing). Before a blocking question, start in the background the work that does not depend
+   typing; a decided question is never asked again). Before a blocking question, start in the background the work that does not depend
    on the answer and say on the card what runs meanwhile; ask nothing new until the open
    question is answered. An answer that changes what such a draft rests on discards it, and the
    next card says so.
@@ -318,7 +319,9 @@ Always in force (details in those files):
   settles, a refused review finding) is one line in `<change>/notes/rulings.md`, listed at the
   plan review and on the acceptance card so the owner can overturn it. A call that changes
   behaviour, the contract, the plan, a threshold or the stack is never a ruling: ask. A clash
-  with a lint or type rule found in build is a ruling, never a question about rule codes.
+  with a lint or type rule found in build is a ruling, never a question about rule codes. So is
+  a technical edit that keeps what is built and tested: a file added to a task's `Files:` line,
+  a signature in `design.md` that no contract names, a task split in two.
 - **Every subagent ends with a status:** `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or
   `BLOCKED`; a reply that stops with work left undone is never `DONE`.
 - Scope changes need the owner. `.claude/gh/vendor/` holds third-party skills unchanged; update

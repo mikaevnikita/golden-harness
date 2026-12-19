@@ -67,7 +67,10 @@ Part of `.claude/gh/WORKFLOW.md`, read on demand: the `/gh-*` skills that move a
   contract; a rule exception for one folder (S311 for a seeded random in a simulator, S603 for
   `subprocess` in autotests) — still an ADR and a line in `.claude/gh/suppressions.txt`;
   choosing among libraries already in the approved stack or already installed (reading YAML
-  with a parser a test tool already pulls in).
+  with a parser a test tool already pulls in). A technical edit that keeps what is built and
+  tested is a ruling too, never a question: a file added to a task's `Files:` line (the
+  platform module a task needs), a signature in `design.md` that no contract names, a task split
+  in two with the same test-plan rows.
 - Progress lives in `openspec status --change <name> --json` and the checkboxes of
   `tasks.md`. A task is `[x]` only with gate evidence.
 - **Owner channel** (`owner.channel` in `.claude/gh/defaults.ini`, asked by `/gh-setup`):

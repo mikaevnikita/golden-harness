@@ -28,7 +28,8 @@ closes (`python3 -I .claude/gh/scripts/gh_guard.py status --short`).
 Every question to the owner in this chat goes through the `AskUserQuestion` tool, in both
 channels: the bootstrap questions, the change's scope and name, every interview question,
 business edge cases, non-functional values, and the decisions of a stop in the `terminal`
-channel. A question to the owner is not written as a numbered list in the
+channel. The one exception is the open "what do we build?" question below. A question to the
+owner is not written as a numbered list in the
 message: answers typed back (`ok, 2: B`) are easy to misread and are not recorded. This is
 about questions to the owner only; a list in a document or a report is fine.
 
@@ -47,9 +48,22 @@ about questions to the owner only; a list in a document or a report is fine.
   **first** option, its label ending with ` (Recommended)`; exactly one per question. Each
   option's `description` says what follows from it (the status code, what is written, the
   cost). Never add an "Other" option: the tool adds it, and the owner types there.
-- An open question ("what do we build?") still gets 2–4 likely options drawn from the task;
-  the owner picks one or types under Other.
+- **What to build is an open question.** When neither the command's words nor the task file
+  say what to build, ask it as one plain sentence in the chat ("Describe in your own words what
+  you want to build or change.") and end the turn. No card and no made-up options: the owner's
+  own words are the input. This is the one question asked without the tool.
 - An answer that changes earlier answers → say so in one line and ask only what is now open.
+- **Never ask a decided question again.** Before each call, check `notes/interview.md`,
+  `notes/rulings.md`, the change's documents and the answers already given in this change. A
+  question they answer is not asked: use the answer. A new question that would change an
+  earlier answer is asked once, and its text quotes that answer and where it is recorded.
+- **Tools in one question.** Several tools needed for one step (a toolchain, its linker, an
+  installer builder) are asked as one question with the full list, never one question per tool.
+- **Tests that touch the real OS.** A question about tests that use the real keychain,
+  clipboard, windows, sound or permissions, or about the CI environment for them (a virtual
+  display, a keyring service), also says what those tests do on the owner's machine when run
+  there: they write to the real keychain, replace the clipboard, open windows, play sound or
+  raise permission prompts.
 - **Enough questions.** Every interview round offers, in every lane, the option "Enough
   questions — decide the rest yourself". Picked → no more rounds: the agent decides what is
   left and lists it in `acceptance.md` → `## Assumed for you` (shown in the plan review under

@@ -107,6 +107,11 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    `make -f .claude/gh/gh.mk gate-traces` (no workflow word in the product's files),
    `openspec validate --all --strict`. All must be green; a red check is fixed in the code or
    in this setup, never by loosening the check.
+   A red `gh-selftest` is a defect of the workflow, not of the product, and never a question
+   to the owner (no "accept and go on?" card). Run it once more; still red → hand back
+   `DONE_WITH_CONCERNS` with one line "workflow defect: <failing tests>, log
+   `docs/build/skeleton/gh-selftest.log`; fix: `/gh-setup update`, else report it to
+   golden-harness", and go on with the other checks. The card states it as a fact.
    Test files and tests are named for the behaviour they check (`test_request_id.py`,
    `test_health.py`), never for the workflow (`test_required_tests.py`, `test_skeleton.py`).
 6. **Gate canaries** — a green gate proves nothing until it has been seen red. Write one small
