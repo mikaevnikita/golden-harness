@@ -25,7 +25,10 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       criterion; the test plan names no unknown check (gate-plan)
   plan   --change C   every scenario of the change's delta specs has a row in test-plan.md and
                       is cited in tasks.md; test-plan.md cites no unknown scenario; every task
-                      has a `Demo:` line; plan.md and tasks.md list the same tasks; the
+                      has a `Demo:` line; plan.md and tasks.md list the same tasks; every
+                      task is wired into the real program: it has a `Wires:` line, or a task
+                      blocked by it (directly or through others) has one (not in the bug
+                      lane); the
                       Quality decisions table is complete and valid, and `## Security tests`
                       holds the owner's yes/no when the llm kit or an llm-app pack is on
                       (gh_quality.py)
@@ -40,7 +43,9 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       --group only those whose path is in that paths.ini group, a path in no
                       group counting as `tests`) ran and passed in the JUnit XML reports under
                       DIR: not absent, skipped, failed or errored (junit_report.py has the
-                      matching rule). No report at all fails, unless test-plan.md ->
+                      matching rule). A row marked `CI only` (a test on the owner's real OS
+                      resources) may be absent from a local report; with the CI variable set
+                      it must pass like any other. No report at all fails, unless test-plan.md ->
                       ## Test results holds the owner's `- none: <reason>` (plan review): then it
                       prints NOT CHECKED and exits 0 (gate-verify, gate-autotests,
                       gate-loadtests, gate-securitytests)
@@ -296,6 +301,24 @@ def tasks_without_demo(tasks):
         if not FOLLOW_UP.match(m.group(1)) and not re.search(r"\bDemo:", block):
             out.append(m.group(1))
     return out
+
+
+WIRES = re.compile(r"\bWires:\s*\S")
+
+
+def unwired_tasks(tasks):
+    """Planned tasks that no `Wires:` line reaches: neither the task nor any task blocked by it,
+    directly or through others, says how the program's entry point reaches what was built."""
+    blocks = task_blocks(uncomment(tasks))
+    blockers, _ = task_graph(tasks)
+    wired = {t for t, block in blocks if WIRES.search(block)}
+    todo = list(wired)
+    while todo:
+        for b in blockers.get(todo.pop(), []):
+            if b in blockers and b not in wired:
+                wired.add(b)
+                todo.append(b)
+    return [t for t, _ in blocks if t not in wired]
 
 
 def change_dir(root, change):
@@ -565,6 +588,9 @@ def cmd_plan(root, change):
     errors += [f"task {t} has no `Demo:` line (what is observable when it is done)"
                for t in tasks_without_demo(tasks)]
     if not lane_bug(root, change):
+        errors += [f"task {t} is not wired into the program: neither it nor a task blocked by "
+                   f"it has a `Wires:` line (the path from the program's entry point to what "
+                   f"was built)" for t in unwired_tasks(tasks)]
         work_plan = read(os.path.join(base, "plan.md"))
         if work_plan is None:
             errors.append("plan.md is missing")
@@ -681,6 +707,18 @@ def plan_rows(test_plan):
     return out
 
 
+CI_ONLY = re.compile(r"\bCI only\b", re.I)
+
+
+def ci_only_tests(root, change):
+    """{(path, test name)} of the rows of ## Tests marked `CI only`: tests on the owner's real
+    OS resources (keychain, clipboard, windows, sound, permission prompts) that the local
+    gates leave out and CI runs."""
+    test_plan = read(os.path.join(change_dir(root, change), "test-plan.md")) or ""
+    return {ref for _, line in plan_rows(test_plan) if CI_ONLY.search(line)
+            for ref in test_refs(line)}
+
+
 def planned_tests(root, change):
     """[(label, path, test name)] of every test the change's test plan names: the rows of
     ## Tests and the required-test (`RT:`) lines."""
@@ -759,12 +797,18 @@ def cmd_results(root, change, junit, group=None):
     said = {"absent": "is not in the test report (not collected, deselected, filtered out "
                       "or not run)",
             "skipped": "was skipped", "failed": "failed"}
+    ci_only = set() if os.environ.get("CI") else ci_only_tests(root, change)
+    left_to_ci = set()
     for label, path, name in planned:
         state = junit_report.outcome(cases, path, name)
-        if state != "passed":
+        if state == "absent" and (path, name) in ci_only:
+            left_to_ci.add((path, name))
+        elif state != "passed":
             errors.append(f"{label}: planned test {path}::{name} {said[state]}")
+    ci_note = (f"; {len(left_to_ci)} marked CI only not run here (CI runs them)"
+               if left_to_ci else "")
     return errors, (f"{len(planned)} planned tests{where} against {len(cases)} test cases in "
-                    f"{len(files)} reports"), False
+                    f"{len(files)} reports{ci_note}"), False
 
 
 def test_globs(root):

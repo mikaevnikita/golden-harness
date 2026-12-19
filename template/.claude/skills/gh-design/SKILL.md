@@ -31,6 +31,8 @@ checks; design and planning run through. Ask the owner on the way only for a rea
 the stack, a new library or tool (WORKFLOW.md rule 5), or a choice that blocks the rest with
 no confident recommendation. Everything else is decided with a recommendation and shown at
 the plan review.
+A platform- or OS-specific library is offered for approval only after a trial build of a
+minimal use of it for every target OS or SDK of the change (`stack.md` → *Trial build*).
 
 **First, in part 1:** if shape left `notes/packs.md`, move its lines into `.claude/gh/PROJECT.md`
 (*Rule packs* lines as code spans, *Security kits*, kit sources in *Approved stack*; each
@@ -74,7 +76,10 @@ recommendation (a new technology always counts). Everything else goes to the pla
    `make -f .claude/gh/gh.mk gate-contract`); `web` / `mobile` / `desktop` — the design system and
    tokens (read through a Figma MCP server when one is available), screens and navigation,
    **a clickable prototype** in `openspec/changes/<name>/notes/prototype/` with every state
-   from the shape screen list, the contract operations the UI calls; `worker` — the message
+   from the shape screen list, the contract operations the UI calls, and **the view model of
+   each screen**: every state of its wireframe and prototype is a field or variant of it, and
+   every reason the specs give for a stop or a refusal maps to the text the user sees; a state
+   with no field is filled in here, not left to build; `worker` — the message
    schemas, delivery and retry, scheduling; `game` — the core loop, scenes, the simulation
    step, save format; `smart-contract` — storage layout, access control, the ABI, upgrade and
    deploy. Every contract between components (WORKFLOW.md rule 7) is written here, before code
@@ -243,7 +248,10 @@ and *Approved stack* row after the plan review.
   criterion; the technical checks the criterion's last line counts get `tech` rows (domain
   branches, input parsing, the errors the owner left unmarked); every scenario has at least
   one row. When the mandatory checks alone would not reach the coverage threshold, add `tech`
-  rows: the threshold is never lowered for it (WORKFLOW.md section 3). Then the
+  rows: the threshold is never lowered for it (WORKFLOW.md section 3). A test that touches
+  the owner's real OS resources (keychain or credential store, clipboard, real windows or a
+  GUI start, sound devices, permission prompts) gets `CI only` in its Level column from the
+  start (the profile's *Test levels*): the local gates leave it out, CI runs it. Then the
   minimal tests per scenario ID at the lowest level that proves it, the
   mandatory groups (integration tests only when `tests.integration = yes`; unit tests of every
   module when `tests.scope = all`; the contract tests that check every response against
@@ -315,7 +323,16 @@ and *Approved stack* row after the plan review.
   ```
   - [ ] N.M title — scenarios: …; tests: …; blocked by: …
     Demo: …
+    Wires: … (on the tasks that wire a wave in)
   ```
+
+  **Wired into the program.** A part that nothing in the running program calls is not done.
+  Each wave ends with what it built reachable from the program's entry point, so the profile's
+  *Try it* shows it: a task of the wave, or the first task after it, has a line
+  `Wires: <entry point> → … → <what was built>` (e.g. `Wires: main → App::new →
+  RecordingService with the real transcriber`), and it wires the real services, not fakes.
+  `gate-plan` fails on a task that neither has a `Wires:` line nor is blocked (directly or
+  through others) by a task that has one (not in the bug lane).
 
   The task's tests must fail before its code exists (RED); a planned test that would pass on
   the current code tests nothing new — drop it or say what it guards.
@@ -325,7 +342,8 @@ and *Approved stack* row after the plan review.
 - `make -f .claude/gh/gh.mk gate-plan` passes (criteria and scenarios match both ways; every
   mandatory check has a test-plan row with its scenario; every scenario has a test-plan row
   and a task; no unknown IDs or checks; `plan.md` and `tasks.md` list the same tasks; every
-  task has a `Demo:` line; the Quality decisions table is complete and valid; the security
+  task has a `Demo:` line; every task is wired in by a `Wires:` line; the Quality decisions
+  table is complete and valid; the security
   tests decision is recorded when the `llm` kit or an `llm-app/` pack is on; every required
   test of the enabled packs is planned or `n/a` with a reason; the contract lints; review.md,
   once assembled, is in order and not older than its sources).

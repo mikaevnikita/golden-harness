@@ -27,6 +27,10 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   the rows built from `acceptance.md`, `## Required tests`, `## Build mode` (`iteratively`,
   `at-once` or `waves`; start from `gh_quality.py lane get build_mode`);
   every row names its test as `<path>::<test name>` in the column `Test`;
+  a test that touches the owner's real OS resources (keychain or credential store, clipboard,
+  real windows or a GUI start, sound devices, permission prompts) says `CI only` in its Level
+  column from the first draft, never on the owner's machine by default (the profile's
+  *Test levels*);
   with the `llm` security kit or an `llm-app/` pack on (lanes with a design step), `## Security tests`:
   `Decision: no — off by default, asked at the plan review` until the owner answers, then the owner's
   `yes` or `no` with their words (`.claude/gh/security-kits/tests.md`);
@@ -36,10 +40,13 @@ Write, in the documents language (`gh_quality.py get owner.documents`):
   tasks by the `to-tickets` rules in that part of the skill (from
   `.claude/gh/vendor/mattpocock/reference/to-tickets/SKILL.md`, step 3; nothing is published
   to a tracker): tracer-bullet vertical slices through every layer they need, each verifiable
-  alone (its `Demo:`), prefactoring first, each small enough for one fresh context window,
+  alone (its `Demo:`), prefactoring first, every wave wired into the real program by a task
+  with a `Wires:` line (from the entry point to what the wave built, with the real services;
+  that task in the wave or right after it, so the profile's *Try it* shows the wave's work), each small enough for one fresh context window,
   `blocked by:` only for the tasks that really gate it, a wide refactor as expand → migrate in
   batches → contract;
-- `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task, `blocked by:`
+- `tasks.md` — derived from `plan.md`, the same numbers, a `Demo:` line per task, a `Wires:`
+  line on each wiring task (gate-plan fails on a task no `Wires:` line reaches), `blocked by:`
   and a `Files:` line (the code and test paths or globs the task writes; required with build
   mode `waves`). Propose `waves` in the medium lane too whenever the tasks do not overlap
   (the large lane always has several); build:merge is part of both. Run `python3 -I .claude/gh/scripts/trace_check.py waves --change <change>`
