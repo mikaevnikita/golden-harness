@@ -88,7 +88,8 @@ on this machine (listed in `.git/info/exclude`); only code, tests and lasting do
    the restart below loads the plugin. Nothing is committed: `git status` shows no change.
 7. Finish with three lines: what was installed (version, languages, channel, models, the
    branch pattern, the first commit if made), that Claude Code must be restarted in this folder once (the workflow rules,
-   agents and plugins load at session start; this is the only restart), and that the next
+   agents, plugins and the main session's context window load at session start; this is the
+   only restart), and that the next
    step is `/gh-shape` with the task (it sets OpenSpec up and the components; for an existing
    codebase it adopts it: the team's own commands become the gates', quality is measured on
    changed code only); for an existing codebase add that `/gh-tour` gives a guided tour of it

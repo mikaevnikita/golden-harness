@@ -35,9 +35,14 @@ Claude Code reads models from its own files, so `apply` writes them there:
 - `model:`, `effort:` and `autoCompactWindow:` in the frontmatter of each `.claude/agents/<agent>.md` (Claude Code
   reloads agent files, so the next subagent uses them without a restart);
 - `"autoCompactWindow"` (the main session's window) in `.claude/settings.local.json`. It wins
-  over the owner's `~/.claude/settings.json` (also its `modelSettings`); only the
-  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable wins over it, and the summary names it when it
-  is set.
+  over a top-level key in the owner's `~/.claude/settings.json`; `--autocompact` and the
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable win over it (the summary names the variable when
+  it is set). The running session keeps the window it started with: a session that
+  wrote 200k at setup still compacted near 368k (the 1M models' `auto` window), and the next
+  session compacted near 167k. So when the main window changes, `apply` prints RESTART_NOTE
+  and the skill passes it to the owner. `/autocompact` with no value shows the window in use.
+  A window the owner saved per model with `/autocompact` (`modelSettings` in user settings)
+  may still win: the docs give that order only within one file.
 The built-in Explore agent (/gh-explain) and the research agents of /gh-tour have no file: the
 skills pass `get explore-model` as the Agent tool's `model`.
 
@@ -83,6 +88,10 @@ WINDOW_STEPS = ["main", *(s for s in STEPS if s != "explore")]
 OLD_KEYS = ("main",)  # [models] keys written before 3.0, now ignored
 WINDOW_MIN, WINDOW_MAX = 100_000, 1_000_000
 ENV_WINDOW = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+RESTART_NOTE = ("The main session's context window ({window}) applies from the next Claude Code "
+                "session; this one keeps its current window. To use it now, quit and run "
+                "`claude --continue` in this folder (the conversation stays). `/autocompact` "
+                "shows the window in use.")
 
 BALANCED = {
     **{s: "sonnet/medium" for s in STEPS},
@@ -282,7 +291,9 @@ def read_agent(root, step):
 
 
 def apply(root):
-    """Write the effective values; returns the problems (missing agent files)."""
+    """Write the effective values; returns the problems (missing agent files). Sets
+    `apply.main_changed` when the main session's window in the settings file changed."""
+    apply.main_changed = False
     values, _, _, problems = effective(root)
     windows, window_problems = effective_windows(root)
     problems += window_problems
@@ -304,6 +315,7 @@ def apply(root):
     settings = json.loads(gh_quality.read(path) or "{}")
     if settings.get("autoCompactWindow") != windows["main"]:
         settings["autoCompactWindow"] = windows["main"]
+        apply.main_changed = True
         with open(path, "w", encoding="utf-8") as f:
             f.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return problems
@@ -448,6 +460,9 @@ def main(argv=None):
                 print(f"gh-models: {p}")
             if not problems:
                 print(summary(a.root))
+                if apply.main_changed:
+                    print(RESTART_NOTE.format(
+                        window=window_text(effective_windows(a.root)[0]["main"])))
             return 1 if problems else 0
         if a.command == "check":
             problems = check(a.root)

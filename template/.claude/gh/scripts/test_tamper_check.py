@@ -347,12 +347,26 @@ class TamperTests(unittest.TestCase):
             "--- FAIL: TestAdd (0.00s)\nFAIL\nFAIL\texample.com/calc 0.01s\n": "TestAdd",
             "  ✕ adds two numbers (3 ms)\nTests:       1 failed, 1 total\n": "adds two numbers",
             "test calc::adds ... FAILED\ntest result: FAILED. 0 passed; 1 failed\n": "calc::adds",
+            # cargo-nextest: the run line, the indented libtest output and the final summary
+            ("    Starting 5 tests across 2 binaries\n"
+             "        PASS [   0.004s] notetaker::bin/notetaker store::tests::opens\n"
+             "        FAIL [   0.012s] notetaker::bin/notetaker store::tests::saves_note\n"
+             "--- STDOUT:              notetaker::bin/notetaker store::tests::saves_note ---\n"
+             "\nrunning 1 test\n    test store::tests::saves_note ... FAILED\n"
+             "------------\n"
+             "     Summary [   0.031s] 5 tests run: 4 passed, 1 failed, 0 skipped\n"
+             "        FAIL [   0.012s] notetaker::bin/notetaker store::tests::saves_note\n"
+             "error: test run failed\n"): "store::tests::saves_note",
+            ("        FAIL [   0.012s] (3/5) notetaker sync::pushes\n"
+             "     Summary [   0.020s] 5 tests run: 4 passed, 1 failed, 0 skipped\n"):
+                "sync::pushes",
         }
         for log, test in logs.items():
             with self.subTest(log=log):
                 failing, recognised, problem = tc.read_red_log(log)
                 self.assertIsNone(problem)
                 self.assertIn(test, failing)
+                self.assertEqual(len(failing), 1, failing)
 
     def test_guard_seals_green_guard_tests_of_a_refactor(self):
         self.stage("build:green")

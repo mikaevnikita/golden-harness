@@ -86,7 +86,10 @@ the scaffold's "not implemented" stub — not on import, compile or syntax error
 test must fail now**: the code it tests does not do the thing yet (for a bug, the test
 reproduces it on the unfixed code). A new test that passes at RED proves nothing — the
 behaviour already exists, or the test cannot fail: name it in the report, do not hand it over
-as RED. End RED with `make -f .claude/gh/gh.mk gate-red TASK=<task id>`: it saves the run to
+as RED. Before it, format your test files with the project's formatter, by path
+(`rustfmt tests/a.rs`, `ruff format tests/test_a.py`): the format check runs in lint and the
+seal freezes them as they are. End RED with `make -f .claude/gh/gh.mk gate-red TASK=<task id>`
+as your last command, after your last edit: it saves the run to
 `docs/build/<change>/red-<task>.log`, passes only when the run failed with failing tests named
 in the log (not a crash or a compile error), and **seals the tests**: after it, a change to a
 test outside RED (or outside a test fix) fails gate-task. Report its last line.

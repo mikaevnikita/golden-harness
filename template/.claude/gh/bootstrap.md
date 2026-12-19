@@ -53,7 +53,7 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
       *Approved stack*. A plugin installed from the shell loads only after `/reload-plugins` (or a
       new session): ask the owner to type `/reload-plugins` now — no restart, the
       conversation stays — and until it is done use the CLI fallbacks of `owner-gate.md` §2.
-      `/gh-shape` never asks for a restart. Install failed, no network, or "use terminal" → `terminal`; it
+      The only restart `/gh-shape` mentions is the main session's context window (step 1). Install failed, no network, or "use terminal" → `terminal`; it
       can be switched later with `gh_quality.py set owner.channel plannotator`.
 
    Second call, two questions. The first — **models per step** (`.claude/gh/scripts/gh_models.py` →
@@ -98,9 +98,10 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    written into `.claude/agents/*.md` (`model:`, `effort:`, `autoCompactWindow:`; Claude Code
    reloads agent files, so the next subagent already uses them) and the main session's window
    into `.claude/settings.local.json` (`autoCompactWindow`: the preset's until `/gh-shape`
-   asks it). The main session's model is not
-   set by the workflow: the owner picks it with `/model`. **Never ask for a restart for
-   this.** From here on talk in the chat language and run gates with
+   asks it). The main session's window reaches only the next session: under `/gh-setup` its
+   restart covers it; under `/gh-shape`, when the command prints that, keep the note for the
+   end of the start screen (its window question may change the value again). The main session's model is not set by the workflow: the owner picks it with
+   `/model`. From here on talk in the chat language and run gates with
    `.claude/gh/owner-gate.md`.
 2. **Output style** — set `"outputStyle": "owner-brief"` in `.claude/settings.local.json` with a
    short `python3 -I -c` through the shell (the settings files are closed to Edit and Write by

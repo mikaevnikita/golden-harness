@@ -302,8 +302,11 @@ steps and when it fits. One `AskUserQuestion` call, two questions:
   model's attention spreads and every turn costs more. Another value comes through "Other"
   (100k to 1m). When the answer differs from the current one: `python3 -I
   .claude/gh/scripts/gh_models.py window main <v>` (it writes `autoCompactWindow` into
-  `.claude/settings.local.json`; Claude Code reloads it, no restart; agents above it run at
-  it). The agents' windows are not asked here (`/gh-setup`, `gh_models.py window`).
+  `.claude/settings.local.json`; agents above it run at it). The running session keeps its
+  window: when this command (or the first-run setup) prints that the window applies from the
+  next session, tell the owner so in one plain line of your next message, in the chat
+  language, with the way to use it now (quit, then `claude --continue` in this folder). The agents' windows are not asked here
+  (`/gh-setup`, `gh_models.py window`).
 
 After the answer: `python3 -I .claude/gh/scripts/gh_quality.py lane set <lane> "<one line why>"`
 once `proposal.md` exists (write it with that line otherwise).
