@@ -6,7 +6,8 @@ For every change that touches a web component, shape also produces, still WHAT n
 - **the screen list**: every screen or dialog the change adds or changes;
 - **the states of every screen**: normal, empty, loading, error, no access, offline (when the
   app can be offline); which apply is asked as behaviour ("what does the user see when there
-  are no orders yet?");
+  are no orders yet?"); each state shows its real text, and every stop or refusal reason
+  has its own state with the words the user reads;
 - **low-fi wireframes**: one plain HTML file per screen (boxes, labels, real text, no styling
   beyond layout) in `openspec/changes/<change>/notes/wireframes/<screen>.html`, with every
   state reachable (tabs or `?state=` links). They are shown at the plan review: in `plannotator` they open

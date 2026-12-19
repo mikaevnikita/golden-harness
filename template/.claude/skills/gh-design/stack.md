@@ -24,6 +24,16 @@ first question.
   feature flags; `web`: framework, rendering, state, styling, component library, …). A
   change with several components runs language and slices per component; a shared
   contract tool is asked once.
+- **Trial build.** A platform- or OS-specific library (a binding to an OS API: screen or
+  sound capture, keychain, notifications, tray, a native SDK wrapper) is offered as an option
+  only after it built. In a temporary folder outside the repository (`mktemp -d`), make the
+  smallest program that uses the call the change needs, at the pinned toolchain, and build
+  it for every target OS or SDK the change names (cross-target where the toolchain is
+  installed). Nothing of it stays. An option that failed is dropped, with the error in one
+  line in `notes/stack-options.md`. A target with no toolchain here is named in the option's
+  description as not tried ("built for macOS; Windows not tried, no toolchain here"), so the
+  owner approves knowing it. The same holds for a library proposed later, in part 2 or in
+  build.
 - Each answer is the owner's "yes" for that technology (WORKFLOW.md rule 5). After the last
   round: ADR `openspec/adr/0001-stack.md` (per slice: the choice, the alternatives
   considered, why; link `notes/stack-options.md`); the rows of *Approved stack* in

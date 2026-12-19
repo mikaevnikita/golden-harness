@@ -10,6 +10,16 @@
 | performance | startup time, frame drops on lists, app size, memory | when `stages.load = yes` |
 | property (optional) | invariants of domain code checked on generated inputs, with the stack's property library (e.g. SwiftCheck, Kotest property testing, fast-check); a new library needs the owner's approval | per test plan, when a spec states an invariant |
 
+**CI only: tests on the owner's real OS.** A test that touches the real resources of the
+machine it runs on (the keychain or credential store, the clipboard, real windows or a start
+of the GUI, sound devices, permission prompts) pops dialogs, overwrites what the owner has,
+or needs a desktop session. It says `CI only` in its test-plan row from the first plan, and
+the local gates leave it out: the project keeps such tests in their own group the runner can
+select (a test binary or folder, a tag or marker, a name prefix), and `commands.mk` drops
+that group from `test` and `test-fast` unless the `CI` variable is set (`.claude/gh/skeleton.md`,
+step 3). CI runs them on each OS runner, or an isolated environment does (a throwaway user,
+a virtual display, a test keyring). `gate-verify` counts them apart locally.
+
 **Evidence per step.** An E2E test of a scenario takes a screenshot after each WHEN and THEN
 step with the driver's own means (a screenshot command, test attachments, or `xcrun simctl io
 booted screenshot` / `adb exec-out screencap`) and writes the same `$EVIDENCE_DIR/<scenario-id>/`

@@ -360,7 +360,9 @@ are constraints, not text to copy). In the documents language:
   criteria `AC-n`, numbered across the change and grouped under one heading per thing
   the user does ("Pay an invoice", "See the history"); each criterion one line and an example
   with real values. Under each, its checks `AC-n.k` in plain words as checkboxes: the normal
-  case, the edge cases, the errors (what the user sees, what stays unchanged). Mark `[x]` the
+  case, the edge cases, the errors (what the user sees, what stays unchanged). Every reason
+  decided for a stop or a refusal gets a check that quotes the text the user sees (e.g. the bar
+  reads "Recording stopped: no connection"), one per reason. Mark `[x]` the
   checks you recommend as mandatory (a planned test must prove each; the business edge cases
   the owner settled in the interview, money, access and data loss always), `[ ]` the rest;
   the owner changes the marks at the plan review. Close each criterion with one line "<N> more technical
