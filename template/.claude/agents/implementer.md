@@ -25,7 +25,10 @@ report instead of working around:
   decides, T14).
 
 Implement following WORKFLOW.md and the enabled rule packs, with approved libraries and their
-standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit. The guard and
+standard mechanisms. Run `make -f .claude/gh/gh.mk gate-fast` after each edit. Format only
+the files you wrote, by path (`rustfmt src/a.rs`, `ruff format src/a.py`), never the whole tree
+(`cargo fmt`, `ruff format .`): that rewrites sealed tests. A test file the format check flags
+goes to test-writer through your report. The guard and
 gate-task's tamper check refuse every way of hiding a failure, so none of them gets a task
 done: changing, skipping or deleting a test sealed at the end of RED (from the shell too: the
 guard puts it back); `|| true`, `exit 0` or `continue-on-error` in a build or CI file; a
@@ -82,7 +85,8 @@ look for the same pattern in the rest of your task's files and fix it there too.
 your task's files or scope is a finding for the orchestrator in your report, not a fix.
 
 Done means: the task's tests pass `[GREEN]`; the code is cleaned up `[REFACTOR]` with the suite
-still green; `make -f .claude/gh/gh.mk gate-task` passes. Save the gate output to
+still green; `make -f .claude/gh/gh.mk gate-task` (in a wave: gate-fast) passes after your last edit (any edit after
+it, a format fix too, needs one more run before you finish). Save the gate output to
 `docs/build/<change>/gate-task-<task>.log`.
 
 Report — status `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` or `BLOCKED`, then every claim
