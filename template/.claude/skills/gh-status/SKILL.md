@@ -27,7 +27,8 @@ Read only; change no file (except `cancel` below). Answer in the owner's languag
    older version keeps working); the criteria and mandatory checks
    (`trace_check.py criteria --change <name>` prints the counts).
 3. Tasks: done / total, the next unchecked task; `R-n`, `S-n`, `FIX-n` still open; the
-   number of rulings in `notes/rulings.md`.
+   number of rulings in `notes/rulings.md`; the tasks that wait for the owner and the tasks
+   held behind them (`python3 -I .claude/gh/scripts/gh_wave.py waiting --change <name>`).
 4. Latest reports with verdicts: `docs/build/<name>/review-*.md`, `ui-review-*.md`, `security-*.md`,
    `docs/verify/<name>/round-*/summary.md`.
 5. The next command:

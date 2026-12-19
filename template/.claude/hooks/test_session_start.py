@@ -58,6 +58,15 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("Lane medium: owner stops plan review, acceptance; size 3-8 tasks", out)
         self.assertIn("Tasks: 1/3 done. Next: 1.2 second task", out)
 
+    def test_tasks_waiting_for_the_owner_are_named(self):
+        self.write(".claude/phase", "build:green\n")
+        self.write(".claude/change", "add-pay\n")
+        self.write(".claude/waiting.json", json.dumps(
+            {"change": "add-pay", "tasks": {"1.2": {"question": "Which folder?", "since": "t"}}}))
+        self.assertIn("Waiting for the owner: 1.2: Which folder?", self.run_hook())
+        self.write(".claude/waiting.json", json.dumps({"change": "other", "tasks": {"1.2": {}}}))
+        self.assertNotIn("Waiting for the owner", self.run_hook())
+
     def test_background_drafts_are_named(self):
         c = "openspec/changes/add-pay"
         self.write(".claude/phase", "shape\n")

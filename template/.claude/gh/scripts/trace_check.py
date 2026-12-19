@@ -323,6 +323,13 @@ def unwired_tasks(tasks):
     return [t for t, _ in blocks if t not in wired]
 
 
+def legacy_unwired(tasks):
+    """A plan made before `Wires:` lines existed: none of its tasks has one and some are already
+    done. Its next replan in build is not failed for them."""
+    text = uncomment(tasks)
+    return not WIRES.search(text) and re.search(r"^\s*- \[[xX]\]", text, re.M) is not None
+
+
 def change_dir(root, change):
     return os.path.join(root, gh_quality.CHANGES, change)
 
@@ -590,9 +597,10 @@ def cmd_plan(root, change):
     errors += [f"task {t} has no `Demo:` line (what is observable when it is done)"
                for t in tasks_without_demo(tasks)]
     if not lane_bug(root, change):
-        errors += [f"task {t} is not wired into the program: neither it nor a task blocked by "
-                   f"it has a `Wires:` line (the path from the program's entry point to what "
-                   f"was built)" for t in unwired_tasks(tasks)]
+        if not legacy_unwired(tasks):
+                errors += [f"task {t} is not wired into the program: neither it nor a task blocked by "
+                           f"it has a `Wires:` line (the path from the program's entry point to what "
+                       f"was built)" for t in unwired_tasks(tasks)]
         work_plan = read(os.path.join(base, "plan.md"))
         if work_plan is None:
             errors.append("plan.md is missing")

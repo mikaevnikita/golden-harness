@@ -485,6 +485,16 @@ Open: none
         for wired in ("1.1", "1.3", "1.4", "1.5"):  # 1.3 and 1.4 through 1.5
             self.assertNotIn(f"task {wired} is not wired", out)
 
+    def test_plan_made_before_wires_lines_is_not_failed_for_them(self):
+        legacy = TASKS.replace("  Wires:", "  Note:").replace("- [ ] 1.1", "- [x] 1.1", 1)
+        self.assertNotEqual(legacy, TASKS.replace("  Wires:", "  Note:"))
+        self.write("openspec/changes/ch/tasks.md", legacy)
+        code, out = self.run_cmd("plan")
+        self.assertNotIn("is not wired", out)
+        self.write("openspec/changes/ch/tasks.md", TASKS.replace("  Wires:", "  Note:"))
+        code, out = self.run_cmd("plan")
+        self.assertIn("is not wired", out)
+
     def test_bug_lane_needs_no_wires_line(self):
         self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
         self.write("openspec/changes/ch/tasks.md", TASKS.replace("  Wires:", "  Note:"))

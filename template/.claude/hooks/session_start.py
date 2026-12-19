@@ -10,6 +10,7 @@ Reads files (and writes only to close a stale unlock); never calls the OpenSpec 
 start must be fast and offline).
 """
 import configparser
+import json
 import os
 import re
 import sys
@@ -200,7 +201,22 @@ def summary():
         todo = re.findall(r"^\s*- \[ \]\s*(.+)$", tasks, re.M)
         lines.append(f"Tasks: {done}/{done + len(todo)} done."
                      + (f" Next: {todo[0].strip()[:100]}" if todo else ""))
+    lines += waiting_lines(change)
     return lines
+
+
+def waiting_lines(change):
+    """Tasks of the active change that wait for the owner (`gh_wave.py wait`)."""
+    try:
+        data = json.loads(read(".claude/waiting.json") or "{}")
+    except ValueError:
+        return ["Waiting tasks: .claude/waiting.json is unreadable."]
+    tasks = data.get("tasks") if isinstance(data, dict) and data.get("change") == change else None
+    if not isinstance(tasks, dict) or not tasks:
+        return []
+    named = "; ".join(f"{t}: {str((v or {}).get('question', ''))[:80]}" for t, v in tasks.items())
+    return [f"Waiting for the owner: {named}. Ask the open question again if it was not answered; "
+            f"the other tasks go on (`gh_wave.py waiting --change {change}`)."]
 
 
 if __name__ == "__main__":
