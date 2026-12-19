@@ -342,48 +342,38 @@ repository and docs:
 [agent-skills](https://github.com/addyosmani/agent-skills). Corrections are welcome.
 
 
-## What's new in 3.4.0
+## What's new in 3.4.1
 
-- At most three stops for you per change: the plan review, an optional contract and domain
-  review, and acceptance. The interview writes the documents as it goes, and design and
-  planning run on their own. You get one plan review document: what and why, acceptance
-  criteria and test scenarios in plain words, stack, architecture diagrams, edge cases and how
-  each is handled, and the tasks with who builds what. Fix rounds after verify run on their
-  own too. You are asked only when a fix would change what you approved.
-- Lanes have names: `chore`, `bug`, `small`, `medium`, `large`. The start screen of
-  `/gh-shape` proposes a lane and the checks (security, UI tests, API tests, load, mutation,
-  parallel build, contract review), each with a recommendation you can switch. Every round of
-  questions has "Enough questions", and nothing caps how many you answer. See
-  [Lanes](#lanes).
-- New `chore` lane for dependency bumps, CI, configs and docs: one or two questions, the
-  existing tests are sealed and must stay green, and acceptance is the only stop. The `bug`
-  lane gains a refactor kind that needs no failing test.
-- Parallel build in `medium` and `large`: each task of a wave works in its own git worktree,
-  and a merger agent resolves conflicts. Work that every task needs goes first as a foundation
-  task.
-- Tests are proven to have run. Every test plan row names its test (`<path>::<test name>`),
-  `gate-trace` checks that the test exists, and verify reads the JUnit reports to check it ran
-  and passed, in every lane.
-- Agents start with about 8k tokens of rules instead of about 26k. The long parts of the
-  workflow, the rule packs, profile sections and security kits are read when needed.
-  Third-party plugins are on only while security checks run.
-- Acceptance is bound to the commit you approved, the cards list new lint suppressions, and
-  `spec_lint` flags vague words in specs before you read them.
+Fixes from a real desktop app built with the workflow, from the interview to review.
 
-### Upgrading to 3.4.0
+- Fewer questions. When you pick an option, the plan change that follows it needs no second
+  approval. A question already answered is not asked again. Small technical edits, such as a
+  file added to a task or a task split in two, are the agent's call and are listed for you to
+  overturn. Tools for one step come in one question.
+- A question no longer stops the build. Only the task it is about waits, with the tasks that
+  depend on it, and the rest of the build goes on. Session start and `/gh-status` show what
+  waits.
+- A subagent that stops responding is noticed. After 10 minutes of silence (20 while its own
+  command runs) the workflow stops it, restarts the step once and tells you in one line.
+- The plan builds a working program. Every task leads to a `Wires:` line, the path from the
+  program's entry point to what was built, and `gate-plan` fails on a task that does not.
+  Every stop or error reason gets the text the user sees, and every screen state on a
+  wireframe gets a place in the design.
+- A platform library is offered for approval only after a small program using it builds for
+  each target OS.
+- Tests that touch your real OS (keychain, clipboard, windows, sound, permission prompts) run
+  only in CI from the first plan, so they do not open dialogs on your machine.
+- `gate-red` reads cargo-nextest output. The workflow's own self-test passes in an installed
+  project, and a red one is reported as a workflow defect instead of a question to you.
+- A new context window takes effect in the next session, and setup says so.
 
-Run `golden-harness update`. Then:
-- Add the `Test` column (`<path>::<test name>`) to the test plan of any change in progress.
-  Older plans fail `gate-trace` without it.
-- Run a full `make -f .claude/gh/gh.mk gate-canary`: it now has JUnit and merge canaries.
-- Changes in progress keep working. Old lane letters map to the new names, and the update
-  rewrites the rule pack lines in `PROJECT.md`.
-- When a change turns security on, type `/reload-plugins` when asked, so the security plugins
-  load.
-- Locally edited profiles are saved to a backup. The update card names the new section file
-  for each edit.
+### Upgrading to 3.4.1
 
-Coming from 3.3.0 or 3.3.1, also follow the [3.3.2 upgrade steps](https://github.com/mikaevnikita/golden-harness/releases/tag/v3.3.2). Earlier versions: [release notes](https://github.com/mikaevnikita/golden-harness/releases).
+Run `golden-harness update`. Changes already in build keep working: a plan with tasks done and
+no `Wires:` lines is not failed for them. A change whose plan is not built yet needs `Wires:`
+lines before its plan review.
+
+Coming from 3.3.x, also follow the [3.4.0 upgrade steps](https://github.com/mikaevnikita/golden-harness/releases/tag/v3.4.0). Earlier versions: [release notes](https://github.com/mikaevnikita/golden-harness/releases).
 
 ## FAQ
 
