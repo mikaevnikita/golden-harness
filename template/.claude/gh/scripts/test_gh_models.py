@@ -174,6 +174,18 @@ class GhModelsTests(unittest.TestCase):
         self.assertEqual(self.run_cli("window", "default")[0], 0)
         self.assertEqual(gh_models.effective_windows(self.root)[0]["reviewer"], 100_000)
 
+    def test_a_changed_main_window_says_it_applies_from_the_next_session(self):
+        code, out = self.run_cli("preset", "economy")
+        self.assertEqual(code, 0, out)
+        self.assertIn("context window (200k) applies from the next Claude Code session", out)
+        self.assertIn("claude --continue", out)
+        code, out = self.run_cli("window", "reviewer", "300k")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("next Claude Code session", out)
+        code, out = self.run_cli("window", "main", "400k")
+        self.assertIn("context window (400k) applies from the next Claude Code session", out)
+        self.assertNotIn("next Claude Code session", self.run_cli("apply")[1])
+
     def test_window_agents_sets_every_agent(self):
         self.run_cli("preset", "balanced")
         self.assertEqual(self.run_cli("window", "agents", "100k")[0], 0)

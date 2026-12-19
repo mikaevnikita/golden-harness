@@ -54,7 +54,8 @@ All steps are done by the main session, except where an agent is named.
      change's starting Quality decisions (`gh_quality.py`). You may save the choice as your own
      lane (`gh_quality.py lane define <name> from=<lane> key=value…`).
    - The main session's context window (200k, 400k or 1m) is asked in the same call
-     (`gh_models.py window main`).
+     (`gh_models.py window main`). A changed window applies from the next session; the agent
+     says so (quit, then `claude --continue`).
 3. **Interview** (§1). Before the first question the agent reads the vendored method with the
    Read tool: `grill-with-docs`, `grilling` and `domain-modeling` under
    `.claude/gh/vendor/mattpocock/plugins/mattpocock/skills/` (Read, not the Skill tool:
