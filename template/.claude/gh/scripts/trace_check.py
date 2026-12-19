@@ -85,6 +85,8 @@ Tests are found by the globs `tests`, `autotests`, `loadtests` and `securitytest
                       git worktree per task (gh_wave.py); --clear removes the worktrees of
                       merged or blocked tasks and the file (--force: every worktree, its work
                       lost; only to cancel a wave). Follow-up tasks (R-, S-, FIX-) are not in waves.
+                      A task that waits for the owner (`gh_wave.py wait`) and the tasks blocked
+                      by it are marked `held` and left out of the wave --write writes.
 
   review --change C   the plan review document review.md: its sections are there, in order
                       (REVIEW_SECTIONS; the bug lane's short version: REVIEW_SECTIONS_BUG), it
@@ -1046,8 +1048,13 @@ def main(argv=None):
             return 0
         errors, summary, waves, files = cmd_waves(args.root, args.change)
         errors = bad_names(args.root, args.change) + errors
+        waiting = gh_wave.read_waiting(args.root, args.change)
+        tasks_text = read(os.path.join(change_dir(args.root, args.change), "tasks.md")) or ""
+        hold = gh_wave.held(task_graph(tasks_text)[0], waiting) if waiting else set()
         for i, wave in enumerate(waves, 1):
             notes = [f"{t} alone: no Files: line" for t in wave if not files[t]]
+            notes += [f"{t} held: waits for the owner" if t in waiting else
+                      f"{t} held: behind a task that waits" for t in wave if t in hold]
             print(f"wave {i}: {', '.join(wave)}" + (f" ({'; '.join(notes)})" if notes else ""))
             for a, b, shared in overlaps(wave, files):
                 print(f"  overlap: {a}/{b}: {', '.join(shared)}")
@@ -1057,8 +1064,12 @@ def main(argv=None):
             if not 1 <= args.write <= len(waves):
                 errors.append(f"--write {args.write}: there are {len(waves)} waves")
                 print(f"FAIL {errors[-1]}")
+            elif not [t for t in waves[args.write - 1] if t not in hold]:
+                errors.append(f"--write {args.write}: every task of the wave waits for the "
+                              "owner or is held behind one that does")
+                print(f"FAIL {errors[-1]}")
             else:
-                wave = waves[args.write - 1]
+                wave = [t for t in waves[args.write - 1] if t not in hold]
                 try:
                     trees = gh_wave.start(args.root, args.change, args.write, len(waves),
                                           {t: files[t] for t in wave})

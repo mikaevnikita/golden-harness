@@ -93,5 +93,82 @@ class TimingTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.root, ".claude/timing.json")))
 
 
+class WatchdogTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.realpath(self.tmp.name)
+        os.makedirs(os.path.join(self.root, ".claude"))
+        self.session = os.path.join(self.root, "projects", "p", "s1.jsonl")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def start(self, agent_id, name="implementer"):
+        gh_timing.on_event(self.root, {"hook_event_name": "SubagentStart", "agent_id": agent_id,
+                                       "agent_type": name, "transcript_path": self.session}, at(0))
+        return os.path.join(self.root, "projects", "p", "s1", "subagents",
+                            f"agent-{agent_id}.jsonl")
+
+    def transcript(self, path, entries, age):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            for e in entries:
+                f.write(json.dumps(e) + "\n")
+        t = 1_000_000.0 - age
+        os.utime(path, (t, t))
+
+    def test_the_transcript_path_is_kept_at_start(self):
+        path = self.start("a1")
+        agents = gh_timing.read_state(self.root)["agents"]
+        self.assertEqual(agents["a1"]["transcript"], path)
+        gh_timing.on_event(self.root, {"hook_event_name": "SubagentStart", "agent_id": "a2",
+                                       "agent_type": "planner",
+                                       "agent_transcript_path": "/x/agent-a2.jsonl"}, at(0))
+        self.assertEqual(gh_timing.read_state(self.root)["agents"]["a2"]["transcript"],
+                         "/x/agent-a2.jsonl")
+
+    def test_a_silent_wait_for_the_model_is_a_stall(self):
+        waiting = self.start("a1")
+        self.transcript(waiting, [{"type": "user", "message": {"content": [
+            {"type": "tool_result"}]}}, {"type": "api-request"}], age=11 * 60)
+        fresh = self.start("a2", "test-writer")
+        self.transcript(fresh, [{"type": "api-request"}], age=60)
+        rows = gh_timing.stalled(self.root, 10, at=1_000_000.0)
+        self.assertEqual([(r[0], r[3]) for r in rows], [("a1", "model")])
+        self.assertIn("TaskStop a1", gh_timing.stall_line(rows[0]))
+
+    def test_a_running_tool_gets_twice_the_time(self):
+        path = self.start("a1")
+        call = {"type": "assistant", "message": {"content": [{"type": "tool_use"}]}}
+        self.transcript(path, [call], age=15 * 60)
+        self.assertEqual(gh_timing.stalled(self.root, 10, at=1_000_000.0), [])
+        self.transcript(path, [call], age=21 * 60)
+        self.assertEqual([r[3] for r in gh_timing.stalled(self.root, 10, at=1_000_000.0)],
+                         ["tool"])
+
+    def test_no_transcript_is_never_a_stall(self):
+        self.start("a1")
+        self.assertEqual(gh_timing.stalled(self.root, 10, at=1_000_000.0), [])
+        self.assertEqual(gh_timing.idle(self.root, at=1_000_000.0)[0][2:4], (None, "unknown"))
+
+    def test_watch_names_a_stall_once(self):
+        path = self.start("a1")
+        self.transcript(path, [{"type": "api-request"}], age=30 * 60)
+        lines = []
+        gh_timing.watch(self.root, 10, 0, rounds=3, sleep=lambda s: None, say=lines.append)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("STALLED a1 implementer"))
+
+    def test_stopped_drops_the_agent_and_its_wave_task(self):
+        self.start("a1")
+        with open(os.path.join(self.root, ".claude/wave-agents.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({"a1": {"task": "1.1", "agent": "implementer"}}, f)
+        gh_timing.stop_agent(self.root, "a1")
+        self.assertEqual(gh_timing.read_state(self.root)["agents"], {})
+        with open(os.path.join(self.root, ".claude/wave-agents.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {})
+
+
 if __name__ == "__main__":
     unittest.main()

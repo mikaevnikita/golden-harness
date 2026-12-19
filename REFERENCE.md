@@ -206,10 +206,11 @@ The first `/gh-shape` asks which it is.
 │                             done_gate.py (no finish with untested edits); SubagentStart runs
 │                             gh_timing.py hook, the done gate drops the subagent on SubagentStop
 ├── output-styles/owner-brief.md   the gate-card format for every message to you
-├── timing.json               the subagents that run now (gh_timing.py)
+├── timing.json               the subagents that run now and their transcripts (gh_timing.py)
 ├── done-gate.json            who changed code or tests after their last test run
 ├── guard-unlock.json         your open unlock of the guard (gh_guard.py; guard-log: every unlock and lock)
 ├── wave, wave-agents.json   the wave being built and its agents (build mode waves)
+├── waiting.json             build tasks that wait for your answer (gh_wave.py wait)
 ├── worktrees/              a parallel wave's git worktrees, one per task (build mode waves)
 └── phase, change, fix-round, amend, phase-log   workflow state (shell only, after a gate)
 openspec/                     every project document: living specs, adr/, architecture.md,

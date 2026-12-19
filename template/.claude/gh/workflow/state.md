@@ -8,7 +8,9 @@ Part of `.claude/gh/WORKFLOW.md`, read on demand: the `/gh-*` skills that move a
   Active change: `.claude/change` (one at a time). Fix rounds: `.claude/fix-round`. The
   running wave: `.claude/wave` (written and cleared by `trace_check.py waves`, with its
   worktrees and branches; merged by `gh_wave.py merge`), its agents in
-  `.claude/wave-agents.json` (written by the guard, released by the `SubagentStop` hook). The
+  `.claude/wave-agents.json` (written by the guard, released by the `SubagentStop` hook). Tasks
+  that wait for the owner's answer: `.claude/waiting.json` (`gh_wave.py wait|answered`; they
+  and the tasks behind them are left out of the build, the stage does not change). The
   hooks of an agent in a wave's worktree read and write the main checkout's `.claude/`. These
   files change only through the shell, by the main agent, after the gate. A stage **back** into
   shape or design (`shape`, `design`, `design:skeleton`, `design:plan`) from build, verify or
@@ -81,6 +83,10 @@ Part of `.claude/gh/WORKFLOW.md`, read on demand: the `/gh-*` skills that move a
   <stop>` — `plan review` in `plan.md` (the `bug` lane: in `test-plan.md`), `contract review`
   in `plan.md`, `acceptance` in `docs/release/<change>/pr.md` with the approved commit
   (`, commit <sha>`; the `chore` lane records only this one). `acceptance.md` and the fix plans carry no approval.
+  A T14 that carries out exactly the option the owner picked on a card is not approved again:
+  the plan keeps its `Status:` line, `gh_phase.py set` records the owner's words as a ruling,
+  and the next owner card lists the change. Only a result that differs from the choice
+  (another behaviour, scope, contract or threshold) goes back to the owner.
 - Agents and what they write (path groups from `.claude/gh/paths.ini`): `domain-scaffolder`
   and `implementer` — `code` and `build`; `merger` — `code`, `build` and `tests` only in `build:merge` (a wave's
   conflicts; a test file only taken whole from both sides); `test-writer` — `tests` (and the component tests'
@@ -109,6 +115,9 @@ Part of `.claude/gh/WORKFLOW.md`, read on demand: the `/gh-*` skills that move a
   reviewers and checkers are never held, and nothing happens without an active change.
 - **Running subagents.** `.claude/gh/scripts/gh_timing.py` keeps the subagents that run now in
   `.claude/timing.json` (never edited by hand): the `SubagentStart` hook adds one, the done
-  gate's `SubagentStop` drops it and frees its wave task. The guard reads the list.
+  gate's `SubagentStop` drops it and frees its wave task. The guard reads the list. The start
+  hook also keeps the path of the subagent's transcript, so `gh_timing.py watch` (the build's
+  watchdog) can tell a subagent that makes no progress; `gh_timing.py stopped <agent_id>`
+  drops one the orchestrator stopped.
 - Scope changes need the owner. `.claude/gh/vendor/` holds third-party skills unchanged; update them only
   by re-vendoring.

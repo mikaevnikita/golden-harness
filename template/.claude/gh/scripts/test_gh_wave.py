@@ -56,6 +56,58 @@ class PathTests(unittest.TestCase):
                         gh_wave.tree_path(root, {"name": name})
 
 
+class WaitingTests(unittest.TestCase):
+    """A task that waits for the owner holds only itself and the tasks behind it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.realpath(self.tmp.name)
+        os.makedirs(os.path.join(self.root, ".claude"))
+        os.makedirs(os.path.join(self.root, "openspec/changes", CH))
+        with open(os.path.join(self.root, "openspec/changes", CH, "tasks.md"), "w",
+                  encoding="utf-8") as f:
+            f.write("- [ ] 1.1 a — blocked by: none\n- [ ] 1.2 b — blocked by: 1.1\n"
+                    "- [ ] 1.3 c — blocked by: 1.2\n- [ ] 1.4 d — blocked by: none\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_held_follows_the_blockers_through_other_tasks(self):
+        blockers = {"1.1": [], "1.2": ["1.1"], "1.3": ["1.2"], "1.4": []}
+        self.assertEqual(gh_wave.held(blockers, {"1.1": {}}), {"1.1", "1.2", "1.3"})
+        self.assertEqual(gh_wave.held(blockers, {}), set())
+
+    def test_wait_needs_a_question_and_answered_a_waiting_task(self):
+        with self.assertRaises(gh_wave.WaveError):
+            gh_wave.wait(self.root, CH, "1.1", " ", "t")
+        with self.assertRaises(gh_wave.WaveError):
+            gh_wave.answered(self.root, CH, "1.1")
+
+    def cli(self, *args):
+        out = io.StringIO()
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        try:
+            with redirect_stdout(out):
+                code = gh_wave.main(list(args))
+        finally:
+            os.chdir(cwd)
+        return code, out.getvalue()
+
+    def test_the_cli_records_lists_and_releases_a_wait_in_any_stage(self):
+        with open(os.path.join(self.root, ".claude/phase"), "w", encoding="utf-8") as f:
+            f.write("build:green\n")
+        code, out = self.cli("wait", "1.1", "--change", CH, "--question", "Round half up?")
+        self.assertEqual(code, 0, out)
+        code, out = self.cli("waiting", "--change", CH)
+        self.assertIn("waiting 1.1", out)
+        self.assertIn("Round half up?", out)
+        self.assertIn("held behind them: 1.2, 1.3\n", out)
+        self.assertEqual(self.cli("answered", "1.1", "--change", CH)[0], 0)
+        self.assertIn("no task waits", self.cli("waiting", "--change", CH)[1])
+        self.assertEqual(self.cli("answered", "1.1", "--change", CH)[0], 1)
+
+
 class WaveTests(unittest.TestCase):
     """A real repository with a wave of two tasks in worktrees."""
 

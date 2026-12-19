@@ -14,10 +14,16 @@ Preconditions, by the current stage:
 - `build:*` (**T14**, the owner agreed to a change of the design):
   - an interface, the database schema or the contract must change → `python3 -I
     .claude/gh/scripts/gh_phase.py set design --reason "<the owner's words>"`, change only what is needed, then `design:plan` for what it touches,
-    a short plan review of the changed part, then back to `build:scaffold`;
+    then back to `build:scaffold`;
   - only the test plan, the work plan, a stage, a threshold or the TDD cycle → `python3 -I
-    .claude/gh/scripts/gh_phase.py set design:plan --reason "<the owner's words>"`, a short plan review of the changed part, then back to `build:red`.
-  Uncheck the tasks the change reopens.
+    .claude/gh/scripts/gh_phase.py set design:plan --reason "<the owner's words>"`, then back to `build:red`.
+  The owner already chose on the card: the `planner` edits the plan for that choice, gate-plan
+  and `plan-checker` (when the lane has it) run, review.md is assembled again, and build goes
+  on **without a second card**; the next owner card lists the change. Show a short plan review
+  of the changed part only when the result differs from what the owner chose (another
+  behaviour, scope, contract or threshold), and ask only about that difference.
+  Uncheck the tasks the change reopens, then `python3 -I .claude/gh/scripts/gh_wave.py
+  answered <task> --change <name>` for the task that waited (`/gh-build`, *Questions*).
 - anything else: stop and say which stage we are in.
 
 **Drafts from shape.** When shape left drafts (`notes/drafts/design.md`,

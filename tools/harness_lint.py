@@ -63,6 +63,7 @@ RUNTIME = (
     ".claude/amend", ".claude/timing.json", ".claude/wave", ".claude/wave-agents.json",
     ".claude/wave-agents.lock", ".claude/wave.lock", ".claude/seal.lock", ".claude/worktrees",
     ".claude/done-gate.json", ".claude/done-gate.lock",
+    ".claude/waiting.json", ".claude/waiting.lock",
     ".claude/guard-unlock.json", ".claude/guard-log",
     ".claude/settings.local.json", ".claude/projects",
     ".claude/gh/traces-allow.txt", ".claude/gh/install.ini", ".claude/gh/installed.txt",

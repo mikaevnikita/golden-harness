@@ -29,12 +29,25 @@ gets one line per gate.
 
 **Trust files, not reports.** Every subagent ends with a status: `DONE`; `DONE_WITH_CONCERNS`
 (read the concerns before going on); `NEEDS_CONTEXT` (answer from the documents and resume it
-with SendMessage, or ask the owner); `BLOCKED` (stop, tell the owner). A reply with no status
+with SendMessage, or ask the owner); `BLOCKED` (its task waits for the owner, *Questions* below). A reply with no status
 that leaves work undone counts as `BLOCKED`, not done. "Done" is a claim, and
 its proof is one `gate-task` run of your own (step 4, *Gate*): green → mark the task `[x]`;
 red → back to the agent with the failing lines. Do not re-read the diff yourself and do not
 start another agent to check it: the gate holds the tests, the tamper check and the
 thresholds, and review comes once, after build.
+
+**Watchdog: a subagent that makes no progress.** While build subagents run, keep a watch
+with the Monitor tool: the command `python3 -I .claude/gh/scripts/gh_timing.py watch --minutes
+10`, the longest timeout the tool allows, and a description such as "build subagents with no
+progress"; start it again when it expires and a subagent still runs. It prints a line
+`STALLED <agent id> <name> …` when a running subagent's transcript has not grown for 10
+minutes while it waits for the model (20 while its own command runs, such as a long build).
+Then stop that subagent with TaskStop (its agent ID), run `python3 -I
+.claude/gh/scripts/gh_timing.py stopped <agent id>` (it frees its wave task), start the same
+step again with a new agent, the same brief and "resume: read what is already on disk", and
+tell the owner in one line: which agent, which task, how long it was silent. A step that
+stalls a second time is `BLOCKED`: its task waits for the owner (*Questions* below).
+`gh_timing.py idle` shows how long each running subagent has been silent.
 
 **Rulings.** Small calls you make without the owner — an ambiguity a sensible builder settles
 without changing what gets built, a refused review finding, an order of tasks — go one line
@@ -84,6 +97,26 @@ heredocs) and a stage written back to shape or design by hand; going back with t
 (T14, T15) is `gh_phase.py set <stage> --reason "<the owner's words>"`. A change of behaviour,
 the contract or the plan is never an amend: ask the owner.
 
+**Questions: only the task waits.** A question for the owner about one task (a change of the
+design or the plan, T14; a new dependency; a test fix without proof; a `NEEDS_CONTEXT` or
+`BLOCKED` the documents do not settle) stops that task and the tasks behind it, not the build.
+The stage stays where it is:
+1. `python3 -I .claude/gh/scripts/gh_wave.py wait <task> --change <name> --question "<the
+   question>"`, and one chat line with the question and your recommendation. No card yet: a
+   card waits for the answer and stops all work.
+2. Build the rest. `gh_wave.py waiting --change <name>` lists the tasks held behind the
+   waiting one; skip them (iteratively and at-once). In waves `trace_check.py waves` marks
+   them `held` and `--write` leaves them out; a held task of the wave that runs now gets no
+   further agent, and `gh_wave.py merge --skip <task>` keeps it out of the merge.
+3. Ask with the owner's card only when nothing else can run (every open task is held, or the
+   build would go on to review); put every waiting question on that one card. An answer the
+   owner types earlier in chat counts as well.
+4. After the answer, at a safe point (no wave running: merged, gate green and cleared; or
+   the current task done): an answer that changes the design or the plan is **T14**
+   (`/gh-design`; it runs without a second card when the plan does exactly what the owner
+   chose), any other answer is a ruling. Then `gh_wave.py answered <task> --change <name>`
+   and build the task and those behind it.
+
 Resume from the stage in `.claude/phase`. `$ARGUMENTS` picks the task (iteratively), else the
 first unchecked task in `tasks.md`.
 
@@ -101,7 +134,7 @@ and `loadtest-writer` with `run_in_background` (each only if its stage is approv
 `draft`: they write the scenarios from the delta specs and `api/openapi.yaml` only, black-box,
 and run nothing yet. The guard lets them write their paths in any build stage. Do not wait for
 them; step 4 finishes and runs what they drafted. The same goes for any wait on the owner
-(T14 and similar): what does not depend on the answer runs meanwhile.
+(*Questions* above): what does not depend on the answer runs meanwhile.
 
 Then per task (iteratively), for all tasks at once (at-once), or per wave (waves, below). With TDD cycle **`test`**
 steps 2–3 run per test-plan row inside the task: `test-writer` gets one row (the guard
@@ -135,7 +168,7 @@ baseline of a screen that does not match the prototype yet.
    seal --change <change>` (reseals only the listed test and refuses a fix that drops a test or
    an assertion), `rm .claude/test-fix`, a ruling line, then `implementer` again; a report without proof, or one that would weaken an assertion → ask the
    owner; if an interface, the contract or
-   the test plan must change → stop and ask the owner for **T14** (`/gh-design`).
+   the test plan must change → the task waits for the owner's **T14** (*Questions* above).
 4. **Gate** — `make -f .claude/gh/gh.mk gate-task` (for UI components the project's `test` target includes visual
    regression at the agreed breakpoints, the axe checks and the performance budgets of the
    plan — bundle size, Web Vitals in a lab run, startup or frame time — as fixed with the
@@ -173,7 +206,8 @@ Per wave, its unfinished tasks only:
   every task of the wave.
 - **GREEN** — `build:green`; one `implementer` per task in one message, the same way; a test
   fix stops only that task's agent (step 3). A wave agent that needs a new dependency stops
-  with `NEEDS_CONTEXT`: ask the owner (rule 5); the dependency goes into a task of its own.
+  with `NEEDS_CONTEXT`: its task waits for the owner (rule 5, *Questions* above); the
+  dependency goes into a task of its own.
 - **Merge** — `printf 'build:merge\n' > .claude/phase`; `python3 -I
   .claude/gh/scripts/gh_wave.py merge --change <change> > docs/build/<change>/merge-<n>.log
   2>&1`. It commits each worktree, then merges the branches into the change's branch in task

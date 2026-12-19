@@ -83,6 +83,7 @@ STATE_FILES = [".claude/phase", ".claude/change", ".claude/fix-round", ".claude/
                ".claude/wave", ".claude/wave-agents.json", ".claude/wave-agents.lock",
                ".claude/wave.lock", ".claude/seal.lock",
                ".claude/done-gate.json", ".claude/done-gate.lock",
+               ".claude/waiting.json", ".claude/waiting.lock",
                ".claude/guard-unlock.json", ".claude/guard-log"]
 UNLOCK_FILE = ".claude/guard-unlock.json"  # gh_guard.py: the owner's unlock, and the deny rules it lifted
 # The static second lock (permissions.deny of the template's settings.json, kept equal to
