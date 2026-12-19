@@ -9,6 +9,7 @@ import unittest
 from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gh_wave  # noqa: E402
 import trace_check  # noqa: E402
 
 LIVING = """# pay Specification
@@ -893,6 +894,28 @@ class WavesTests(unittest.TestCase):
         self.assertEqual(self.run_cmd("--clear")[0], 0)
         for name in ("wave", "wave-agents.json", "wave-agents.lock"):
             self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", name)), name)
+
+    def test_a_task_that_waits_holds_only_itself_and_what_is_behind_it(self):
+        gh_wave.wait(self.root, "ch", "1.1", "Which currency rounding?", "2026-12-19T10:00:00")
+        code, out = self.run_cmd()
+        self.assertEqual(code, 0, out)
+        self.assertIn("wave 1: 1.1 (1.1 held: waits for the owner)\n", out)
+        self.assertIn("1.2 held: behind a task that waits; 1.3 held: behind a task that waits",
+                      out)
+        code, out = self.run_cmd("--write", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("every task of the wave waits for the owner", out)
+        code, out = self.run_cmd("--write", "2")
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.root, ".claude/wave"), encoding="utf-8") as f:
+            self.assertEqual(list(json.load(f)["tasks"]), ["1.4"])
+        gh_wave.answered(self.root, "ch", "1.1")
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude/waiting.json")))
+        self.assertNotIn("held", self.run_cmd()[1])
+
+    def test_a_wait_of_another_change_is_ignored(self):
+        gh_wave.wait(self.root, "other", "1.1", "?", "2026-12-19T10:00:00")
+        self.assertNotIn("held", self.run_cmd()[1])
 
     def test_a_parallel_wave_gets_a_worktree_per_task(self):
         code, out = self.run_cmd("--write", "2")

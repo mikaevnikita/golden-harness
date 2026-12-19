@@ -330,8 +330,9 @@ TEST_DEFS = re.compile(
 # the workflow's state, the RED seal and the rulings (the orchestrator's, through the shell).
 SUBAGENT_REFUSED = re.compile(
     r"tamper_check\.py\b[^;&|\n]*\b(allow|seal|base)\b"
+    r"|gh_wave\.py\b[^;&|\n]*\b(wait|answered)\b|gh_timing\.py\b[^;&|\n]*\bstopped\b"
     r"|(>|\btee\b|\bcp\b|\bmv\b|\bsed\s+-i|\brm\b|\btruncate\b|\bln\b)[^;&|\n]*"
-    r"(\.claude/(phase|change|test-fix|amend|wave|fix-round|guard-unlock|guard-log)\b"
+    r"(\.claude/(phase|change|test-fix|amend|wave|waiting|fix-round|guard-unlock|guard-log)\b"
     r"|tests\.seal\.json|/base\.txt"
     r"|/red-[^/\s]*\.json|notes/rulings\.md)")
 NO_VERIFY = re.compile(r"--no-verify\b|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b"
@@ -425,7 +426,7 @@ ALWAYS_BLOCKED = [".claude/phase", ".claude/change", ".claude/fix-round", TEST_F
                   ".claude/timing.json", ".claude/done-gate.json", ".claude/done-gate.lock",
                   gh_phase.AMEND_FILE, gh_phase.LOG_FILE, UNLOCK_FILE, GUARD_LOG,
                   ".claude/protected-interfaces.txt", ".claude/readonly-files.txt",
-                  gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE,
+                  gh_wave.WAVE_FILE, gh_wave.AGENTS_FILE, gh_wave.WAIT_FILE,
                   ".claude/gh/vendor/*", "openspec/specs/*", "openspec/changes/archive/*",
                   # tamper_check.py: the base of the change, the RED seal and RED results
                   "docs/build/*/base.txt", "docs/build/*/tests.seal.json", "docs/build/*/red-*.json"]

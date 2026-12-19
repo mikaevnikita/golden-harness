@@ -365,6 +365,19 @@ class ContentTests(unittest.TestCase):
                 self.assertIsNone(guard_paths.check_command(cmd))
 
 
+    def test_a_subagent_does_not_park_a_task_or_drop_a_running_agent(self):
+        for cmd in ("python3 -I .claude/gh/scripts/gh_wave.py wait 1.2 --change ch --question x",
+                    "python3 -I .claude/gh/scripts/gh_wave.py answered 1.2 --change ch",
+                    "python3 -I .claude/gh/scripts/gh_timing.py stopped a1",
+                    "echo {} > .claude/waiting.json"):
+            with self.subTest(cmd=cmd):
+                self.assertIn("state files", guard_paths.check_command(cmd, "implementer"))
+                self.assertIsNone(guard_paths.check_command(cmd))
+        self.assertIsNone(guard_paths.check_command(
+            "python3 -I .claude/gh/scripts/gh_wave.py waiting --change ch", "implementer"))
+        self.assertIn("never edited by tools",
+                      guard_paths.decide(".claude/waiting.json", "build:red", CH))
+
 class AgentTests(unittest.TestCase):
     """Rule 11: in build:* stages each stack group is written by its own subagent."""
 

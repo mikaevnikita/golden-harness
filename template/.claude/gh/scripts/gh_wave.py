@@ -52,6 +52,14 @@ checked against the seal (`tamper_check.merged`: both sides taken whole, the tes
 sum) and resealed. `clean` removes the worktrees and branches; it refuses while a branch is
 neither merged nor skipped (`--force` drops them).
 
+Waiting for the owner (any build mode). A question about one task stops only that task and the
+tasks behind it (`blocked by:`, also through other tasks), not the build:
+`gh_wave.py wait <task> --change C --question <text>` records it in `.claude/waiting.json`,
+`gh_wave.py answered <task> --change C` removes it once the owner answered (and the plan was
+changed when the answer needs it), and `gh_wave.py waiting --change C` prints the waiting tasks
+and the tasks held behind them. `trace_check.py waves` names them and `--write` leaves them out
+of the wave it writes. The stage does not change while a task waits.
+
 Standard library only, Python 3.9.
 """
 import argparse
@@ -86,6 +94,8 @@ REGEN_ATTR = "gh-regen"
 MAKE = ("make", "-f", ".claude/gh/gh.mk")
 CONFLICT_MARK = re.compile(r"^(<{7}|>{7})( |$)", re.M)
 TIMEOUT = 1800
+WAIT_FILE = ".claude/waiting.json"
+WAIT_LOCK = ".claude/waiting.lock"
 
 
 class WaveError(Exception):
@@ -718,9 +728,76 @@ def clean(root, force=False, say=print):
         save_wave(root, wave)
 
 
+def read_waiting(root, change):
+    """{task: {"question", "since"}} of the active change's tasks that wait for the owner."""
+    data = read_json(os.path.join(root, WAIT_FILE))
+    if not data or data.get("change") != change or not isinstance(data.get("tasks"), dict):
+        return {}
+    return {str(t): v for t, v in data["tasks"].items() if isinstance(v, dict)}
+
+
+def _save_waiting(root, change, tasks):
+    path = os.path.join(root, WAIT_FILE)
+    if not tasks:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"change": change, "tasks": tasks}, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def wait(root, change, task, question, since):
+    """Record that `task` waits for the owner's answer to `question`."""
+    if not (question or "").strip():
+        raise WaveError("give the owner's question with --question.")
+    with _Lock(root, WAIT_LOCK):
+        tasks = read_waiting(root, change)
+        tasks[task] = {"question": question.strip(), "since": since}
+        _save_waiting(root, change, tasks)
+
+
+def answered(root, change, task):
+    """The owner answered: `task` and the tasks behind it may be built again."""
+    with _Lock(root, WAIT_LOCK):
+        tasks = read_waiting(root, change)
+        if task not in tasks:
+            raise WaveError(f"task {task} does not wait for the owner "
+                            f"(waiting: {', '.join(tasks) or 'none'}).")
+        del tasks[task]
+        _save_waiting(root, change, tasks)
+
+
+def held(blockers, waiting):
+    """The waiting tasks and every task blocked by one of them, directly or through others."""
+    out = set(waiting)
+    grew = True
+    while grew:
+        grew = False
+        for task, bs in blockers.items():
+            if task not in out and any(b in out for b in bs):
+                out.add(task)
+                grew = True
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    w = sub.add_parser("wait", help="a task waits for the owner's answer")
+    w.add_argument("task")
+    w.add_argument("--change", required=True)
+    w.add_argument("--question", required=True)
+    a = sub.add_parser("answered", help="the owner answered the task's question")
+    a.add_argument("task")
+    a.add_argument("--change", required=True)
+    ls_ = sub.add_parser("waiting", help="the tasks that wait and those held behind them")
+    ls_.add_argument("--change", required=True)
     m = sub.add_parser("merge", help="merge the wave's branches (stage build:merge)")
     m.add_argument("--continue", dest="cont", action="store_true")
     m.add_argument("--skip", metavar="TASK")
@@ -731,6 +808,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     root = main_root(os.getcwd())
     try:
+        if args.command in ("wait", "answered", "waiting"):
+            return waiting_command(root, args)
         if args.command == "where":
             for task, path in where(root).items():
                 print(f"{task}\t{path}")
@@ -772,6 +851,34 @@ def main(argv=None):
     else:
         print("merge: PASS; next: make -f .claude/gh/gh.mk gate-task")
     return code
+
+
+def waiting_command(root, args):
+    import datetime
+    if args.command == "wait":
+        since = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        wait(root, args.change, args.task, args.question, since)
+        print(f"task {args.task} waits for the owner; build the rest "
+              f"(`gh_wave.py waiting --change {args.change}`)")
+        return 0
+    if args.command == "answered":
+        answered(root, args.change, args.task)
+        print(f"task {args.task} no longer waits")
+        return 0
+    tasks = read_waiting(root, args.change)
+    if not tasks:
+        print("no task waits for the owner")
+        return 0
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import trace_check  # the task graph of tasks.md (imported here: it imports this module)
+    text = trace_check.read(os.path.join(trace_check.change_dir(root, args.change),
+                                         "tasks.md")) or ""
+    blockers, _files = trace_check.task_graph(text)
+    for task, info in tasks.items():
+        print(f"waiting {task} (since {info.get('since', '?')}): {info.get('question', '')}")
+    behind = sorted(held(blockers, tasks) - set(tasks))
+    print(f"held behind them: {', '.join(behind) or 'none'}")
+    return 0
 
 
 if __name__ == "__main__":

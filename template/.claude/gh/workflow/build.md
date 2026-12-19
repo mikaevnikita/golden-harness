@@ -33,7 +33,11 @@ Part of `.claude/gh/WORKFLOW.md`, read on demand: by `/gh-build` (and `/gh-fix`,
    `DONE` with one gate-task run of its own before marking the task (no re-read of the diff,
    no extra checking agent). After two red gate-task runs in a
    row on one task by the implementer's fault, it reruns `implementer` once on the stronger
-   model (`gh_models.py get escalation`) and records a ruling.
+   model (`gh_models.py get escalation`) and records a ruling. A question for the owner holds
+   only its task and the tasks behind it (`gh_wave.py wait`); the rest is built, the stage
+   stays in build, and the replan (T14) comes after the answer. A watchdog
+   (`gh_timing.py watch` under the Monitor tool) names a subagent whose transcript has not
+   grown for 10 minutes; the orchestrator stops it, starts the step again and tells the owner.
 2. **Interim demo** (`large` lane, iteratively or waves): after the first task (waves: the first wave), a card with what now works end
    to end and how to try it; the owner says "continue" or redirects (T14 / T15). Not an approval:
    nothing is recorded, the owner does not review code. For a UI component the card shows the
