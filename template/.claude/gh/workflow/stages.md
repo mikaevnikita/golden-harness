@@ -122,7 +122,7 @@ checked the condition.
 | T11 | build:e2e → verify | auto | approved writers done; autotests, load scenarios and security tests (if on) build and run |
 | T12 | verify → release | auto | every check that ran is PASS; the release drafts in `docs/release/<change>/drafts/` (if written) go on to `/gh-release` |
 | T13 | verify → build:code | auto, on findings | findings → `FIX-n` in a fix plan; fix round + 1; the fixes are checked by the gates (no second review); **at most 2 rounds**; the owner is asked only when a fix would change something approved (a criterion, the contract, a threshold) or 2 rounds did not fix it; the acceptance card shows "verify found N, fixed in K rounds" |
-| T14 | build → design / design:plan | owner, on the agent's request | an interface, the DB schema or the contract → `design`, then `design:plan`, the plan review for the changed part; only the test plan, the work plan, a stage, a threshold or the TDD cycle → `design:plan`, the plan review for the changed part |
+| T14 | build → design / design:plan | owner, on the agent's request | while the owner has not answered, only the task the question is about and the tasks behind it wait (`gh_wave.py wait`); the stage stays in build and the rest is built; after the answer, at a safe point (no wave running, the current task done): an interface, the DB schema or the contract → `design`, then `design:plan`; only the test plan, the work plan, a stage, a threshold or the TDD cycle → `design:plan`. When the edit does exactly what the owner chose on the card, the planner's edit, gate-plan and the plan-checker pass run without a second card, and the next owner card lists the change; a short plan review of the changed part only when the result differs from the choice (another behaviour, scope, contract or threshold) |
 | T15 | design / build / verify → shape | owner | a requirement, a criterion or a check is wrong or ambiguous; `acceptance.md` and the delta specs fixed, the summary confirmed again, then on through design to the plan review for what changed |
 | T16 | release → idle | **Acceptance**: "Try it" per the profile (UI: screenshots or a short video of the flows; smart-contract: the external audit report before mainnet), the check results, the review findings, the diff with "look here" points, "verify found N, fixed in K rounds", what the agent decided, README/CHANGELOG, the PR text | gate-release green and the branch squashed into one commit before acceptance; the approval names that commit (`release_clean.py approve`); **after** approval: change archived, `openspec validate --all --strict` ok, `release_clean.py approved` (HEAD differs from the approved commit only in `openspec/specs/`, else a new acceptance), PR opened, cleanup done |
 | T17 | any → idle | owner cancels | change archived as `abandoned` or deleted |
@@ -141,3 +141,9 @@ card calls a change ready only when the gates and tests that ran are green (a ch
 not run is "not checked", not clean) and no proven must-fix is open; the reviewer cannot clear
 a red gate, and an unproven finding, a should or a nit never blocks. The card carries one line
 from the ledger: `review: N findings, M fixed, K rejected, …` (`review_check.py summary`).
+
+**One question, one answer.** When the owner has picked an option on a card, the work that
+carries out exactly that option needs no second approval: a T14 replan, the plan-checker pass
+and gate-plan run on, and the next owner card (the interim demo or acceptance) lists what
+changed. A new card is shown only when the result differs from what the owner chose: another
+behaviour, scope, contract or threshold.
