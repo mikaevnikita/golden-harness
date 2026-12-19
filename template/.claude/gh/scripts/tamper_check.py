@@ -820,7 +820,9 @@ FAILED_IDS = [
     re.compile(r"^(?:FAILED|ERROR)\s+(\S+::\S+)", re.M),                       # pytest
     re.compile(r"^\s*--- FAIL: (\S+)", re.M),                                   # go test
     re.compile(r"^\s*(?:✕|×|✗)\s+(.+?)(?:\s+\(\d+(?:\.\d+)?\s*m?s\))?\s*$", re.M),  # jest, vitest
-    re.compile(r"^test (\S+) \.\.\. FAILED", re.M),                             # cargo test
+    re.compile(r"^\s*test (\S+) \.\.\. FAILED", re.M),                          # cargo test (nextest indents it)
+    re.compile(r"^\s*(?:FAIL|TIMEOUT) \[\s*[\d.]+s\] (?:\(\s*\d+/\d+\) )?\S+ (\S+)", re.M),
+    # cargo-nextest: "FAIL [ 0.01s] <binary id> <test>"; the id is the test, as cargo test names it
     re.compile(r"^(\S+ > .+) FAILED$", re.M),                                   # gradle
     re.compile(r"^\[ERROR\]\s+(\S+(?:\.\S+)+)\s.*(?:FAILURE|ERROR)", re.M),      # maven surefire
     re.compile(r"^rspec (\./\S+)", re.M),                                       # rspec
@@ -849,7 +851,8 @@ def read_red_log(text):
                 failing.append(m.group(1).strip())
     summaries = PYTEST_SUMMARY.findall(text)
     summary = summaries[-1][0] if summaries else ""
-    jest = re.search(r"^Tests:\s+(.*)$", text, re.M)
+    jest = re.search(r"^Tests:\s+(.*)$", text, re.M) or re.search(
+        r"^\s*Summary \[.*?\]\s+(.*)$", text, re.M)                            # nextest
     junit = re.findall(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+)", text)
     recognised = bool(failing or summary or jest or junit or re.search(
         r"^(ok|FAIL)\s+\S+|test result:|examples?, \d+ failures?|^OK \(|Ran \d+ tests?", text, re.M))
