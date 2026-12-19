@@ -2,6 +2,9 @@
   <img src="assets/banner.jpg" alt="golden-harness: all the best practices for agentic coding" width="100%">
 </p>
 
+> [!IMPORTANT]
+> **This project has moved to [golden-skills](https://github.com/mikaevnikita/golden-skills).** golden-harness is archived and no longer maintained; all further development happens there. golden-skills keeps the same idea (a disciplined path from idea to pull request) as a lighter, portable set of Agent Skills for Claude Code, Codex, Gemini CLI, Cursor, OpenCode and others.
+
 <p align="center">
   <a href="https://github.com/mikaevnikita/golden-harness/releases"><img src="https://img.shields.io/github/v/release/mikaevnikita/golden-harness?color=B8862B&label=release" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/mikaevnikita/golden-harness?color=2B2B2B" alt="License"></a>
