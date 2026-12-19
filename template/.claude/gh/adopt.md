@@ -87,6 +87,8 @@ does the steps itself only when the subagent cannot run.
      owner** with the log. The workflow does not start on a red baseline; the options are a
      bug lane fix first, or narrowing the command to the changed files (lint, types) with an ADR.
      Never skip or delete a failing test of the team.
+   - A red `gh-selftest` is not the team's code and not a red baseline: it is handled as
+     `.claude/gh/skeleton.md` step 5 says (a workflow defect, never a question to the owner).
 4. **Architecture as-is and target** — `openspec/architecture.md` in two parts: **As is**
    (components, folders, the layers as they actually depend on each other, the known
    deviations from WORKFLOW.md section 2) and **Target** (where new code goes: the profile's

@@ -140,7 +140,9 @@ committed, it is listed in `.git/info/exclude`, and Claude Code settings go to
    step 1 (or right after it), **multi-select**: "What does this project consist of?" with
    options backend, web, mobile, desktop, game, smart-contract, worker (the detected or the
    task's likely kinds marked recommended; the owner types a name or path under Other). Asked as
-   what the product is (a website, a phone app, a game), never as a technology.
+   what the product is (a website, a phone app, a game), never as a technology. When no task
+   is known yet (no `$ARGUMENTS`, no task file), ask the open question of `/gh-shape` *Start*
+   step 1 first, on its own, and take this question's likely kinds from the answer.
    For each component: read its profile index (`.claude/gh/profiles/<profile>.md`: *When*, the section files, *Default rule packs*); write the row
    (default paths: `.` for a single component, else `services/<name>/`, `web/`, `mobile/`,
    `desktop/`, `game/`, `contracts/`, `workers/<name>/`); put the profile's *Default rule

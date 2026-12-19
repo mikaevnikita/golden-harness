@@ -14,7 +14,11 @@ import gh_guard  # noqa: E402
 import gh_install  # noqa: E402
 import gh_phase  # noqa: E402
 
+# The template's settings.json. An install merges it into .claude/settings.local.json and does
+# not copy it, so in a project the tests that read it are skipped (they run in golden-harness).
 TEMPLATE_SETTINGS = os.path.join(HERE, "..", "..", "settings.json")
+IN_TEMPLATE = os.path.isfile(TEMPLATE_SETTINGS)
+NOT_IN_TEMPLATE = "the template's settings.json is not installed in a project"
 USER_DENY = "Bash(rm -rf *)"
 
 
@@ -115,12 +119,14 @@ class GuardUnlockTests(unittest.TestCase):
         self.assertIsNone(self.read(gh_guard.UNLOCK_FILE))
 
     def test_the_deny_rules_are_the_same_everywhere(self):
-        with open(TEMPLATE_SETTINGS, encoding="utf-8") as f:
-            template = json.load(f)["permissions"]["deny"]
-        self.assertEqual(tuple(template), gh_guard.DENY_RULES)
         self.assertEqual(gh_install.OUR_DENY, gh_guard.DENY_RULES)
+        if IN_TEMPLATE:
+            with open(TEMPLATE_SETTINGS, encoding="utf-8") as f:
+                template = json.load(f)["permissions"]["deny"]
+            self.assertEqual(tuple(template), gh_guard.DENY_RULES)
 
 
+@unittest.skipUnless(IN_TEMPLATE, NOT_IN_TEMPLATE)
 class InstallerDenyTests(unittest.TestCase):
     def setUp(self):
         with open(TEMPLATE_SETTINGS, encoding="utf-8") as f:

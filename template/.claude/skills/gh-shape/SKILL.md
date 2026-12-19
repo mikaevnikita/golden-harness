@@ -31,9 +31,10 @@ The owner never has to name the change. Find out what it is about, then name it 
 
 1. **What to build.** Use, in this order: `$ARGUMENTS`; the task in `.claude/gh/PROJECT.md` → *Task* (and
    the file it points to) and the living specs — the first part of the task not yet covered by
-   `openspec/specs/` or an archived change. If neither gives it, ask "What do we build or
-   change?" with `AskUserQuestion` (options: the likely parts of the task; the owner types
-   under Other).
+   `openspec/specs/` or an archived change. If neither gives it, ask an open question in plain
+   text, one sentence: "Describe in your own words what you want to build or change." No
+   `AskUserQuestion` card and no made-up options (`.claude/gh/owner-gate.md` section 0). End
+   the turn and wait; the owner's answer is the task.
 2. **Name it.** One `AskUserQuestion`: the question names the scope in one or two lines (and
    what is left for later changes if the task is big); options are names (kebab-case, English,
    verb first: `add-wallets (Recommended)`) and, for a big task, a narrower or wider first
@@ -148,7 +149,10 @@ not yet asked) waits for the next round; your recommended answer the first optio
 marked " (Recommended)", the other real alternatives after it, each option's description
 saying what follows for the user. Before the first call, list in two or
 three lines what the task already answers. The questions go only through the tool, not as a
-numbered list in the message (`.claude/gh/owner-gate.md` section 0 says why).
+numbered list in the message (`.claude/gh/owner-gate.md` section 0 says why). Before every
+call, check `notes/interview.md`, `notes/rulings.md` and the answers already given: never ask
+again what they settle. A question that would change an earlier answer is asked once, with
+that answer quoted in its text.
 
 **Business edge cases belong to the requirement, inside the interview.** When a requirement is
 settled, propose its exceptions of the business itself — what the rules say when the normal
