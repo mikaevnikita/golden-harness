@@ -47,9 +47,11 @@ securitytests:  ## the app started locally + prompt-injection security tests
 
 def pristine_defaults():
     """The installed defaults.ini with every value emptied: its sections, keys and comments as
-    shipped, without what /gh-setup, the first /gh-shape and the plan review have recorded since."""
+    shipped, without what /gh-setup, the first /gh-shape and the plan review have recorded since,
+    and without the team's own lanes (`[lane.<name>]`, written by `gh_quality.py lane define`)."""
     with open(os.path.join(GH_DIR, "defaults.ini"), encoding="utf-8") as f:
         text = f.read()
+    text = re.sub(r"^\[lane\.[^\]\n]*\](?:\n(?!\[).*)*\n?", "", text, flags=re.M)
     return re.sub(r"^([A-Za-z0-9_-]+\s*=)[^;\n]*", r"\1 ", text, flags=re.M)
 FULL = """## Quality decisions
 
@@ -717,7 +719,8 @@ class PluginsTest(unittest.TestCase):
 
 
 class InstalledFilesTest(unittest.TestCase):
-    """The tests pass in a project whose defaults.ini is recorded and commands.mk is filled."""
+    """The tests pass in a project whose defaults.ini is recorded (with a team lane) and whose
+    commands.mk is filled."""
 
     def test_quality_tests_ignore_the_projects_filled_files(self):
         gh = tempfile.mkdtemp()
@@ -727,13 +730,15 @@ class InstalledFilesTest(unittest.TestCase):
         for key, value in (("chat", "ru"), ("kind", "new"), ("mutation", "40"),
                            ("security", "no"), ("load", "yes"), ("preset", "economy")):
             recorded = re.sub(rf"^{key}\s*=", f"{key} = {value}", recorded, count=1, flags=re.M)
+        recorded += "\n[lane.lean]\nfrom = small\nmutation = 0\nsecurity = no\n"
         with open(os.path.join(gh, "defaults.ini"), "w", encoding="utf-8") as f:
             f.write(recorded)
         with open(os.path.join(gh, "commands.mk"), "w", encoding="utf-8") as f:
             f.write(QualityTest.REAL.replace("$(gh-todo)", "pytest -q"))
         result = unittest.TestResult()
         with mock.patch(f"{__name__}.GH_DIR", gh):
-            unittest.defaultTestLoader.loadTestsFromTestCase(QualityTest).run(result)
+            for case in (QualityTest, LaneTest):
+                unittest.defaultTestLoader.loadTestsFromTestCase(case).run(result)
         self.assertEqual([str(t) for t, _ in result.failures + result.errors], [])
         self.assertGreater(result.testsRun, 10)
 
