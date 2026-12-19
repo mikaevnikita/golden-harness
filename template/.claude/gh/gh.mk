@@ -143,7 +143,8 @@ gate-task: gh-change gate-quality gate-contract gate-tamper
 
 ## gate-plan: scenarios and acceptance criteria match both ways, every mandatory check has a
 ## test-plan row, every scenario has a test-plan row and a task, plan.md and tasks.md list the
-## same tasks, every task has a Demo line, the Quality decisions table is complete and valid,
+## same tasks, every task has a Demo line and is wired in by a Wires line, the Quality
+## decisions table is complete and valid,
 ## the owner's yes/no on security tests is recorded when the llm kit or an llm-app pack is on,
 ## every required test (RT:) of the enabled rule packs names its test in the plan or is marked
 ## n/a with a reason, the tasks form waves (no dependency cycle or unknown blocker; with build

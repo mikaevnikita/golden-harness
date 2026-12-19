@@ -73,7 +73,13 @@ Each component gets its own folder (its *Path*) unless the project has only one.
    runner can (a `file` attribute, or a class or suite name made from the path); the header
    of `commands.mk` lists flags of common runners as hints, to check against the stack's docs.
    A stack whose runner cannot write one is the owner's call at the plan review, never a target that
-   writes nothing. Fill the table in
+   writes nothing. For a `desktop` or `mobile` component, give the tests on the owner's real
+   OS resources (keychain, clipboard, real windows, sound devices, permission prompts) a group
+   the runner selects by a rule, not by a list of tests (a test binary or folder, a tag or
+   marker, a name prefix), and make the local `test` and `test-fast` leave that group out
+   unless `CI` is set, e.g. `$(if $(CI),,-E 'not binary(/^os_/)')` for nextest or
+   `$(if $(CI),,-m "not real_os")` for pytest; CI runs the product's own `test` with
+   everything. Write the group's rule in `.claude/gh/PROJECT.md` → *Commands*. Fill the table in
    `.claude/gh/PROJECT.md` → *Commands* as well. Also fill: the scenario ID marker for tests (any
    form that puts the literal ID in the test file: marker, annotation, comment or test-name
    suffix; required tests `RT:` are never marked in tests, the test plan maps them), the local start and how to try each component (the "Try it" of acceptance is built from it; the

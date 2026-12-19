@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trace_check  # noqa: E402
@@ -108,8 +109,10 @@ PLAN = """## Tests
 
 TASKS = """- [ ] 1.1 refund — scenarios: `pay/refund-a-payment/full-refund`
   Demo: a refund returns the money
+  Wires: main → PaymentsApi → RefundService
 - [ ] 1.2 transfer — scenarios: `pay/transfer-money/valid-transfer`
   Demo: a transfer moves the money
+  Wires: main → PaymentsApi → TransferService
 """
 
 
@@ -464,6 +467,29 @@ Open: none
         self.assertIn("task 1.3 has no `Demo:` line", out)
         self.assertNotIn("R-1", out)
 
+    def test_plan_fails_on_a_task_no_wires_line_reaches(self):
+        self.write("openspec/changes/ch/tasks.md", TASKS.replace(
+            "  Wires: main → PaymentsApi → TransferService\n", "")
+            + "- [ ] 1.3 ledger — blocked by: none\n  Demo: a ledger row\n"
+            + "- [ ] 1.4 fees — blocked by: 1.3\n  Demo: a fee row\n"
+            + "- [ ] 1.5 wire fees — blocked by: 1.4\n  Demo: the fee shows\n"
+            + "  Wires: main → PaymentsApi → FeeService\n"
+            + "- [ ] 1.6 empty — blocked by: none\n  Demo: x\n  Wires:\n")
+        self.write("openspec/changes/ch/plan.md", WORK_PLAN.replace(
+            "| ~1 h |\n", "| ~1 h |\n" + "".join(f"| 1.{n} | x |\n" for n in range(3, 7))))
+        code, out = self.run_cmd("plan")
+        self.assertEqual(code, 1)
+        self.assertIn("task 1.2 is not wired into the program", out)
+        self.assertIn("task 1.6 is not wired into the program", out)  # an empty line
+        for wired in ("1.1", "1.3", "1.4", "1.5"):  # 1.3 and 1.4 through 1.5
+            self.assertNotIn(f"task {wired} is not wired", out)
+
+    def test_bug_lane_needs_no_wires_line(self):
+        self.write("openspec/changes/ch/.openspec.yaml", "schema: tdd-clean\nskip_specs: true\n")
+        self.write("openspec/changes/ch/tasks.md", TASKS.replace("  Wires:", "  Note:"))
+        code, out = self.run_cmd("plan")
+        self.assertEqual(code, 0, out)
+
     def test_plan_fails_on_missing_or_incomplete_quality_decisions(self):
         self.write("openspec/changes/ch/test-plan.md",
                    PLAN.replace("| stages.load | no | no NFR |\n", ""))
@@ -656,6 +682,26 @@ RT:domain/fintech/payments/second — n/a: this change sends no webhooks
                       "report", out)
         self.assertIn("FAIL RT:backend/http-api/first: planned test "
                       "tests/test_api.py::test_rejects_bad_json failed", out)
+
+    def test_results_leave_a_ci_only_test_to_ci_but_not_a_failed_one(self):
+        self.write("openspec/changes/ch/test-plan.md", PLAN.replace(
+            "| e2e | | |", "| e2e, CI only | | |"))
+        self.junit("unit.xml", '<testsuite><testcase classname="tests.test_refund" '
+                   'name="test_refunds_everything"/></testsuite>')
+        with mock.patch.dict(os.environ, {"CI": ""}):
+            code, out = self.results()
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 marked CI only not run here (CI runs them)", out)
+        with mock.patch.dict(os.environ, {"CI": "true"}):
+            code, out = self.results()
+        self.assertEqual(code, 1)
+        self.assertIn("moves the money at once is not in the test report", out)
+        self.junit("e2e.xml", '<testsuite><testcase classname="transfer.spec.ts" '
+                   'name="transfer › moves the money at once"><failure/></testcase></testsuite>')
+        with mock.patch.dict(os.environ, {"CI": ""}):
+            code, out = self.results()
+        self.assertEqual(code, 1)
+        self.assertIn("moves the money at once failed", out)
 
     def test_results_check_only_the_group_asked(self):
         self.junit("unit.xml", '<testsuite><testcase classname="tests.test_refund" '

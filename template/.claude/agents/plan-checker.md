@@ -45,6 +45,17 @@ Look for:
   place where a test at that level can see the result (a function or method with the inputs
   and the output the check needs, an endpoint and its status, a screen state, a row or event
   to read).
+- **Reachable from the start.** For each criterion, follow a path from the program's entry
+  point through the planned tasks to the behaviour it describes: the task that builds each
+  step, and the task whose `Wires:` line connects it to the real services. A step no task
+  builds or wires (a part only tests and fakes call) is a finding.
+- **Screens and texts.** Every reason the documents give for a stop or a refusal has a check
+  in `acceptance.md` that quotes the text the user sees. Every state on a wireframe or the
+  prototype (`notes/wireframes/`, `notes/prototype/`) is a field or variant of a view model in
+  `design.md`. A reason with no visible text, or a state with no field, is a finding.
+- **Tests on the owner's machine.** A planned test that touches the owner's real OS resources
+  (keychain or credential store, clipboard, real windows or a GUI start, sound devices,
+  permission prompts) and is not marked `CI only` in `test-plan.md` is a finding.
 - **Plan against design.** A task builds something the design does not have, or a design part
   no task builds; a task's "what starts working" cannot be shown when the tasks before it are
   done. Each task is a vertical slice through the layers it needs, with a `Demo:` a person can
